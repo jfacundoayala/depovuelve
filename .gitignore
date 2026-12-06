@@ -1,0 +1,18 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+
+# Secretos y claves: nunca al repo
+.env
+.env.*
+!.env.example
+*.key
+.stellar/
+
+# Sistema
+.DS_Store
+Thumbs.db
