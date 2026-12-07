@@ -47,11 +47,11 @@ nació de la misma idea y ahora apunta a Costa Rica.
 | Disputa | Conciliación del MINJUS o laudo | Conciliación (acta) o laudo, según la Ley 7727 |
 | Recibo | No hay | rDEPO: token que solo el contrato acuña, no transferible |
 | Rendimiento | No | Bóveda opcional, cero en Testnet |
-| Historial | Historial público por cuenta | Igual, para inquilino, inmobiliaria y propietario (desde el 7/12) |
+| Historial | Historial público por cuenta | Igual, para inquilino e inmobiliaria, las cuentas que firman (desde el 7/12) |
 | Transparencia | Pantallas por rol | Página con saldo, totales y cada movimiento |
 | Build verificado (SEP-55) | Sí | Workflow listo; falta publicar la etiqueta y desplegar su wasm |
 | `stellar.toml` (SEP-1) | Sí, en su dominio de Vercel | No: GitHub Pages no sirve la raíz del dominio |
-| Pruebas del contrato | 51 | 37 |
+| Pruebas del contrato | 51 | 39 |
 
 **Qué trajimos de Fidedigno** (7/12/2026):
 

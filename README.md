@@ -6,7 +6,7 @@
 
 Un contrato de Stellar guarda el depósito de un alquiler en USDC. La plata no queda en manos del
 propietario ni de la inmobiliaria: queda en el contrato y solo sale por las reglas que firmaron
-todos. Si nadie reclama a tiempo, vuelve sola al inquilino. Si hay un reclamo, se resuelve por
+todos. Si nadie reclama a tiempo, cualquiera la devuelve al inquilino, sin pedir permiso. Si hay un reclamo, se resuelve por
 conciliación o arbitraje, las vías que prevé la Ley 7727.
 
 Tarea "Tu idea, con dinero adentro" del Pura Vida Bootcamp · Stellar Testnet · USDC de prueba.
@@ -113,7 +113,7 @@ antes del depósito). En el código la conciliación se llama `mediacion` y el c
 | `sin_acuerdo(id, huella)` | Conciliador | Certifica que no hubo acuerdo: pasa al árbitro |
 | `pasar_a_arbitraje(id)` | Cualquiera | Si la conciliación venció sin acta |
 | `laudar(id, al_propietario, huella)` | Árbitro | Reparte lo reclamado: entre 0 y el total al propietario, el resto al inquilino |
-| `historial(cuenta)` | Lectura pública | Garantías cerradas de la cuenta como inquilino y como inmobiliaria o propietario, cuántas volvieron completas, cuántas tuvieron reclamo y cuántas disputa |
+| `historial(cuenta)` | Lectura pública | Garantías cerradas de la cuenta como inquilino y como inmobiliaria (las cuentas que firman; el propietario no firma, así que no se le anota nada), cuántas volvieron completas, cuántas tuvieron reclamo y cuántas disputa |
 | `liquidar_sin_laudo(id)` | Cualquiera | Si el árbitro no decidió a tiempo, todo vuelve al inquilino |
 | `retirar(cuenta, destino)` | Dueño del pago | Cobra un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) |
 
@@ -180,10 +180,13 @@ En Testnet, [`scripts/testnet.sh`](scripts/testnet.sh) repite tres intentos cont
 inquilino transfiere su recibo, el conciliador libera una garantía, el propietario lauda en su
 favor) y anota que fueron rechazados en [`docs/testnet.md`](docs/testnet.md).
 
-En total hay 37 tests de contrato: tarifa retenida y devuelta, depósito sin `approve` o con
+En total hay 39 tests de contrato: tarifa retenida y devuelta, depósito sin `approve` o con
 `approve` menor, términos o acta de entrada cambiados, cada plazo antes y después de vencer,
 rubros sin monto, sin prueba o de más, acuerdo, acta, laudo, historial, rendimiento y pérdida,
-pagos retenidos, eventos, y que el recibo siempre cuadra con lo guardado.
+pagos retenidos, una cuenta congelada que no puede cobrar en otra, roles que no pueden ser el
+propio contrato, el tope de un año para toda la disputa, pruebas repetidas, eventos, y que el
+recibo siempre cuadra con lo guardado. La auditoría y lo que se corrigió están en
+[`docs/auditoria.md`](docs/auditoria.md).
 
 ## Transparencia
 
@@ -207,7 +210,7 @@ En la cadena solo quedan montos, direcciones y huellas. Nunca nombres, DNI ni lo
 Contratos, con Docker (en Windows, Control de aplicaciones puede bloquear `cargo test` nativo):
 
 ```bash
-bash scripts/contratos.sh test     # compila los wasm y corre los 37 tests
+bash scripts/contratos.sh test     # compila los wasm y corre los 39 tests
 bash scripts/contratos.sh build    # deja los wasm optimizados en wasm/
 ```
 

@@ -8,7 +8,7 @@ export function ComoFunciona() {
       <p className="bajada">
         En Costa Rica el depósito de garantía queda en manos del propietario, y la Ley de Arrendamientos (7527) no
         dice en qué plazo se devuelve ni qué se puede descontar. Si no lo devuelven, reclamarlo cuesta más que el
-        depósito. {NOMBRE} lo guarda en un contrato de Stellar, en USDC: si nadie reclama a tiempo, vuelve solo, y si
+        depósito. {NOMBRE} lo guarda en un contrato de Stellar, en USDC: si nadie reclama a tiempo, cualquiera lo devuelve, y si
         hay un reclamo, se resuelve por conciliación o arbitraje, como prevé la Ley 7727.
       </p>
 
@@ -64,7 +64,7 @@ export function ComoFunciona() {
               alquiler.
             </li>
             <li>
-              Cada cierre suma al historial público de las cuentas, sin datos personales: el inquilino lo lleva a su
+              Cada cierre suma al historial público del inquilino y de la inmobiliaria, sin datos personales: el inquilino lo lleva a su
               próximo alquiler, aunque no tenga fiador.
             </li>
           </ul>

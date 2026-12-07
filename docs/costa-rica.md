@@ -82,7 +82,7 @@ proyectos en Stellar sigue la ley ni las instituciones costarricenses.
 | :-- | :-- | :-- |
 | Usuario | Inmobiliarias de CABA en dólares | Inquilinos y propietarios que alquilan en dólares: extranjeros y nómadas en Escazú, Santa Ana y Guanacaste primero; inmobiliarias y corredores como canal |
 | Moneda | USDC | USDC, porque la ley permite pactar en dólares y no hay ancla de colones. La web muestra el equivalente en colones al tipo de venta del BCCR (art. 57) |
-| Plazo de devolución | El que se pacte | Por defecto **15 días naturales** desde la entrega, como propone el expediente 25.288. Si nadie reclama, vuelve solo |
+| Plazo de devolución | El que se pacte | Por defecto **15 días naturales** desde la entrega, como propone el expediente 25.288. Si nadie reclama, cualquiera lo devuelve |
 | Monto | Libre | Sugerido: **un mes** de alquiler, la práctica y lo que propone el 25.288 |
 | Qué se descuenta | Lo reclamado con prueba | Lo mismo, sin cobrar el desgaste normal |
 | Conciliación | Mediación previa obligatoria (Ley 26.589) | **Conciliación en una Casa de Justicia**, gratuita. El acta vale como cosa juzgada (Ley 7727, art. 9): el conciliador la registra en el contrato |
