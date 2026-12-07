@@ -767,9 +767,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "garantia-boveda-prueba"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "garantia-recibo"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "garantia-usdc"
 version = "0.1.0"
 dependencies = [
+ "garantia-boveda-prueba",
  "soroban-sdk",
 ]
 
