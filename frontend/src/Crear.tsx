@@ -9,75 +9,99 @@ import {
   huella,
   lectura,
   mensajeDeError,
+  usdc,
+  type Config,
   type Terminos,
 } from "./stellar";
 
 type Unidad = "minutos" | "dias";
 const SEG: Record<Unidad, number> = { minutos: 60, dias: 86_400 };
+const esCuenta = (a: string) => StrKey.isValidEd25519PublicKey(a.trim());
 
-/** El propietario crea la garantía. El inquilino la deposita después. */
+/**
+ * La inmobiliaria crea la garantía y paga la tarifa. El inquilino la deposita
+ * después. Si el propietario alquila directo, él mismo hace de inmobiliaria.
+ */
 export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
+  const [soyPropietario, setSoyPropietario] = useState(false);
+  const [propietario, setPropietario] = useState("");
   const [inquilino, setInquilino] = useState("");
   const [mediador, setMediador] = useState("");
-  const [monto, setMonto] = useState("1200");
+  const [arbitro, setArbitro] = useState("");
+  const [monto, setMonto] = useState("2500");
   const [unidad, setUnidad] = useState<Unidad>("minutos");
   const [fin, setFin] = useState("10");
   const [reclamo, setReclamo] = useState("5");
   const [respuesta, setRespuesta] = useState("5");
-  const [plazoMediador, setPlazoMediador] = useState("5");
+  const [mediacion, setMediacion] = useState("5");
+  const [arbitraje, setArbitraje] = useState("5");
   const [archivo, setArchivo] = useState<File>();
   const [hash, setHash] = useState<Uint8Array>();
-  const [minPlazo, setMinPlazo] = useState<number>();
+  const [config, setConfig] = useState<Config>();
+  const [permiso, setPermiso] = useState<bigint>();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
   const [hecho, setHecho] = useState<{ id: number; hash: string }>();
 
   useEffect(() => {
-    lectura.minPlazo().then(setMinPlazo).catch(() => undefined);
+    lectura.config().then(setConfig).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (yo) lectura.permiso(yo).then(setPermiso).catch(() => setPermiso(0n));
+  }, [yo, ocupado]);
 
   useEffect(() => {
     setHash(undefined);
     if (archivo) huella(archivo).then(setHash);
   }, [archivo]);
 
+  const tarifa = config?.tarifa ?? 0n;
+  const falta = tarifa > 0n && (permiso ?? 0n) < tarifa;
+  const minPlazo = config ? Number(config.min_plazo) : undefined;
+
   function validar(): Terminos | string {
-    if (!yo) return "Conectá tu wallet: vas a firmar como propietario.";
-    if (!StrKey.isValidEd25519PublicKey(inquilino.trim())) return "La dirección del inquilino no es válida.";
-    if (!StrKey.isValidEd25519PublicKey(mediador.trim())) return "La dirección del mediador no es válida.";
-    const partes = new Set([yo, inquilino.trim(), mediador.trim()]);
-    if (partes.size < 3) return "Propietario, inquilino y mediador tienen que ser tres cuentas distintas.";
+    if (!yo) return "Conectá tu wallet: vas a firmar como inmobiliaria.";
+    const prop = soyPropietario ? yo : propietario.trim();
+    if (!esCuenta(prop)) return "La dirección del propietario no es válida.";
+    if (!esCuenta(inquilino)) return "La dirección del inquilino no es válida.";
+    if (!esCuenta(mediador)) return "La dirección del mediador no es válida.";
+    if (!esCuenta(arbitro)) return "La dirección del árbitro no es válida.";
+    const [inq, med, arb] = [inquilino.trim(), mediador.trim(), arbitro.trim()];
+    const ladoDueno = [yo, prop];
+    if ([inq, med, arb].some((x) => ladoDueno.includes(x)) || new Set([inq, med, arb]).size < 3)
+      return "Inquilino, mediador y árbitro tienen que ser cuentas distintas entre sí y de la inmobiliaria y el propietario.";
     const m = aUnidad(monto);
     if (!m || m <= 0n) return "El monto no es válido.";
     const seg = (x: string) => Math.round(Number(x.replace(",", ".")) * SEG[unidad]);
-    const plazos = [seg(reclamo), seg(respuesta), seg(plazoMediador)];
+    const plazos = [reclamo, respuesta, mediacion, arbitraje].map(seg);
     if (plazos.some((p) => !Number.isFinite(p) || p <= 0)) return "Revisá los plazos.";
-    if (minPlazo && plazos.some((p) => p < minPlazo))
-      return `Cada plazo tiene que ser de al menos ${duracion(minPlazo)}.`;
+    if (minPlazo && plazos.some((p) => p < minPlazo)) return `Cada plazo tiene que ser de al menos ${duracion(minPlazo)}.`;
     const finSeg = seg(fin);
     if (!Number.isFinite(finSeg) || finSeg <= 0) return "Revisá la duración del alquiler.";
     if (!hash) return "Subí el contrato de alquiler para calcular su huella.";
     return {
-      inquilino: inquilino.trim(),
-      mediador: mediador.trim(),
+      propietario: prop,
+      inquilino: inq,
+      mediador: med,
+      arbitro: arb,
       monto: m,
       fin: BigInt(Math.floor(Date.now() / 1000) + finSeg),
-      plazos: { reclamo: BigInt(plazos[0]), respuesta: BigInt(plazos[1]), mediador: BigInt(plazos[2]) },
+      plazos: {
+        reclamo: BigInt(plazos[0]),
+        respuesta: BigInt(plazos[1]),
+        mediacion: BigInt(plazos[2]),
+        arbitraje: BigInt(plazos[3]),
+      },
       hash_contrato: hash,
     };
   }
 
-  async function enviar(e: React.FormEvent) {
-    e.preventDefault();
+  async function hacer(f: () => Promise<void>) {
     setError(undefined);
-    setHecho(undefined);
-    const t = validar();
-    if (typeof t === "string") return setError(t);
     setOcupado(true);
     try {
-      const r = await accion.crear(yo!, t);
-      setHecho({ id: Number(r.valor), hash: r.hash });
-      alCrear();
+      await f();
     } catch (err) {
       setError(mensajeDeError(err));
     } finally {
@@ -85,23 +109,42 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
     }
   }
 
+  function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setHecho(undefined);
+    const t = validar();
+    if (typeof t === "string") return setError(t);
+    hacer(async () => {
+      const r = await accion.crear(yo!, t);
+      setHecho({ id: Number(r.valor), hash: r.hash });
+      alCrear();
+    });
+  }
+
+  const campo = (texto: string, valor: string, cambiar: (v: string) => void, ayuda?: string) => (
+    <label>
+      {texto}
+      <input value={valor} onChange={(e) => cambiar(e.target.value)} placeholder="G…" spellCheck={false} />
+      {ayuda && <small>{ayuda}</small>}
+    </label>
+  );
+
   return (
     <section>
       <h1>Crear una garantía</h1>
       <p className="bajada">
-        Firmás como propietario. El contrato guarda los términos y espera que el inquilino deposite. Hasta que
-        deposite, podés cancelarla.
+        Firmás como inmobiliaria. El contrato guarda los términos y espera que el inquilino deposite. Hasta que
+        deposite, podés cancelarla y la tarifa vuelve.
       </p>
       <form className="formulario" onSubmit={enviar}>
-        <label>
-          Inquilino
-          <input value={inquilino} onChange={(e) => setInquilino(e.target.value)} placeholder="G…" spellCheck={false} />
+        <label className="en-linea">
+          <input type="checkbox" checked={soyPropietario} onChange={(e) => setSoyPropietario(e.target.checked)} />
+          Soy el propietario y alquilo directo, sin inmobiliaria
         </label>
-        <label>
-          Mediador
-          <input value={mediador} onChange={(e) => setMediador(e.target.value)} placeholder="G…" spellCheck={false} />
-          <small>Decide solo si hay disputa. Por ejemplo, la inmobiliaria o un centro de mediación.</small>
-        </label>
+        {!soyPropietario && campo("Propietario", propietario, setPropietario, "Recibe lo que se reconozca por daños o deudas.")}
+        {campo("Inquilino", inquilino, setInquilino)}
+        {campo("Mediador", mediador, setMediador, "Mediador matriculado. Solo registra el acta si las partes se ponen de acuerdo ante él.")}
+        {campo("Árbitro", arbitro, setArbitro, "Decide solo si la mediación termina sin acuerdo. Lo pactan las partes en el contrato.")}
         <label>
           Monto de la garantía (USDC)
           <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
@@ -130,8 +173,12 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
               <input value={respuesta} onChange={(e) => setRespuesta(e.target.value)} inputMode="decimal" />
             </label>
             <label>
-              Para que el mediador decida
-              <input value={plazoMediador} onChange={(e) => setPlazoMediador(e.target.value)} inputMode="decimal" />
+              Para la mediación
+              <input value={mediacion} onChange={(e) => setMediacion(e.target.value)} inputMode="decimal" />
+            </label>
+            <label>
+              Para que el árbitro decida
+              <input value={arbitraje} onChange={(e) => setArbitraje(e.target.value)} inputMode="decimal" />
             </label>
           </div>
           {minPlazo !== undefined && <small>Este contrato exige al menos {duracion(minPlazo)} por plazo.</small>}
@@ -146,7 +193,26 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
           </small>
         </label>
 
-        <button disabled={ocupado}>{ocupado ? "Firmando…" : "Crear garantía"}</button>
+        {tarifa > 0n && (
+          <p className="nota">
+            La tarifa es de <strong>{usdc(tarifa)} USDC</strong> por garantía. Queda retenida en el contrato hasta
+            que el inquilino deposita; si cancelás antes, vuelve entera.
+          </p>
+        )}
+        <div className="acciones">
+          {tarifa > 0n && (
+            <button
+              type="button"
+              disabled={ocupado || !yo || !falta}
+              onClick={() => hacer(async () => void (await accion.aprobar(yo!, tarifa)))}
+            >
+              1. Aprobar la tarifa
+            </button>
+          )}
+          <button disabled={ocupado || falta}>
+            {ocupado ? "Firmando…" : tarifa > 0n ? "2. Crear garantía" : "Crear garantía"}
+          </button>
+        </div>
         {error && <p className="error">{error}</p>}
         {hecho && (
           <p className="ok">
