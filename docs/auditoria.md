@@ -2,8 +2,9 @@
 
 Una revisión propia, no una auditoría de una firma. Juntamos cuatro miradas: Stellar Raven, una
 revisión de seguridad con las guías de Stellar y OpenZeppelin, Lighthouse (Google) y la guía de
-performance de Cloudflare. Lo que se corrigió está en el código y en los tests. **El contrato de
-Testnet todavía es la versión anterior: los arreglos llegan con el próximo despliegue.**
+performance de Cloudflare. Lo que se corrigió está en el código, en los tests y en el contrato de
+Testnet [`CBWC…NWQT`](https://stellar.expert/explorer/testnet/contract/CBWCONQYGJMDOY37UVD35TSVO4XSZJTYL6OERKBVWGO5D5GY6TC7NWQT),
+desplegado el 7/12/2026 con los cuatro casos de nuevo (`docs/testnet.md`).
 
 ## 1. Stellar Raven: lo que encontraron en escrows parecidos
 

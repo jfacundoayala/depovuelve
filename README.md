@@ -14,7 +14,7 @@ Tarea "Tu idea, con dinero adentro" del Pura Vida Bootcamp · Stellar Testnet ·
 | | |
 | :-- | :-- |
 | Web | [jfacundoayala.github.io/depovuelve](https://jfacundoayala.github.io/depovuelve/) |
-| Contrato en Testnet | [`CCM7…6M6Z`](https://stellar.expert/explorer/testnet/contract/CCM7SSNFNWHLIAVOX3KQDZEY5YN2LONAUBQXSPB4WWXVEBMKRRM76M6Z) · recibo rDEPO [`CBHY…A3IY`](https://stellar.expert/explorer/testnet/contract/CBHYFX3PAZ3XPF3SQXBPOL7PHQ3DYDWLM2PZUCASWIPJ2RVBES5LA3IY) |
+| Contrato en Testnet | [`CBWC…NWQT`](https://stellar.expert/explorer/testnet/contract/CBWCONQYGJMDOY37UVD35TSVO4XSZJTYL6OERKBVWGO5D5GY6TC7NWQT) · recibo rDEPO [`CB63…FAUW`](https://stellar.expert/explorer/testnet/contract/CB63TY7W6LQ55JSSUNIPKBK4OHGQ5F5OS3LMR3L4C53FLXZQY2YFFAUW) |
 | Probarlo sin billetera | En la web, **Probar sin billetera** crea cuatro cuentas de Testnet en tu navegador, con XLM y USDC de prueba, y cambiás de rol con un clic |
 | Casos reales en la red | [`docs/testnet.md`](docs/testnet.md) |
 | Investigación de Costa Rica | [`docs/costa-rica.md`](docs/costa-rica.md): ley, datos, soluciones que existen y fuentes |

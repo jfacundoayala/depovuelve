@@ -42,7 +42,7 @@ Respuesta: `scripts/testnet.sh` repite tres intentos contra la red (el inquilino
 Respuesta: La sección Transparencia lee el saldo de USDC del contrato, los `totales`, los recibos en circulación y cada movimiento con link a Stellar Expert. Los movimientos salen de los eventos del RPC, que guarda unos 7 días; para lo anterior la web enlaza el explorador, porque la API de Stellar Expert rechaza pedidos desde una página web (README, "Transparencia").
 
 **6. ¿Está desplegado?**
-Respuesta: Sí, en Testnet: contrato `CCM7…6M6Z` y recibo rDEPO `CBHY…A3IY`, los dos con link en el README. La web está en GitHub Pages.
+Respuesta: Sí, en Testnet: contrato `CBWC…NWQT` y recibo rDEPO `CB63…FAUW`, los dos con link en el README. La web está en GitHub Pages.
 
 **7. ¿Cuadran las cuentas después de los casos de prueba?**
 Respuesta: Sí. Entraron 2.500 USDC; volvieron 2.170 a inquilinos y 330 a propietarios (150 del acta, 100 del laudo y 80 del acuerdo). Saldo 0 y recibos en circulación 0. Las tarifas, 120 USDC, fueron a la tesorería (`docs/testnet.md`).
@@ -170,7 +170,7 @@ Respuesta: No lo sabemos. El acuerdo de conciliación tiene autoridad de cosa ju
 Respuesta: Los arts. 18 y 58 de la Ley 7727 admiten el arbitraje para conflictos patrimoniales, con laudo definitivo e inapelable salvo revisión. Si esa cláusula vale en un contrato de adhesión con el inquilino no está investigado.
 
 **46. ¿Cómo garantizan que todo cierre antes del año de prescripción?**
-Respuesta: La web (`Crear.tsx`) y el contrato (`validar`) rechazan plazos de reclamo, respuesta, conciliación y arbitraje que sumen más de un año (art. 120, Ley 7527). El control del contrato está en el código y sus tests; el contrato de Testnet lo tendrá en el próximo despliegue.
+Respuesta: La web (`Crear.tsx`) y el contrato (`validar`) rechazan plazos de reclamo, respuesta, conciliación y arbitraje que sumen más de un año (art. 120, Ley 7527). El contrato de Testnet ya lo controla.
 
 **47. ¿El inquilino renuncia a ir a juicio?** ⚠️
 Respuesta: El README dice que no: el inquilino puede ir igual a la vía judicial. Pero también dice que el laudo es inapelable. Cómo conviven las dos cosas cuando hay cláusula arbitral no está analizado.
