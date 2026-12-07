@@ -13,7 +13,8 @@
 //!    tiene una) hasta que una regla la mueve:
 //!    - la administradora la libera: todo al inquilino;
 //!    - nadie reclama a tiempo: cualquiera devuelve el 100 %;
-//!    - la administradora reclama con prueba: lo no reclamado vuelve en el acto;
+//!    - la administradora reclama por rubro (renta, servicios, daños, limpieza),
+//!      cada uno con su prueba: lo no reclamado vuelve en el acto;
 //!    - el inquilino acepta, o calla y el reclamo queda firme;
 //!    - las partes firman un acuerdo;
 //!    - si el inquilino disputa, hay mediación: el mediador registra el reparto
@@ -24,13 +25,14 @@
 //!    rendimiento (o la pérdida) de la bóveda es del inquilino.
 //!
 //! Cada estado tiene una salida por defecto: nadie traba la plata quedándose
-//! callado.
+//! callado. Cada cierre suma al historial público de las cuentas, sin datos
+//! personales, que el inquilino lleva a su próximo alquiler.
 
 #![no_std]
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, token, Address, BytesN, ContractExecutable, Env, String,
+    panic_with_error, token, Address, BytesN, ContractExecutable, Env, String, Vec,
 };
 
 mod test;
@@ -45,6 +47,8 @@ pub const MAX_PLAZO: u64 = 365 * 24 * 60 * 60;
 pub const MAX_DURACION: u64 = 10 * 365 * 24 * 60 * 60;
 /// La tarifa no puede pasar de 1.000 USDC: un tope contra errores al desplegar.
 pub const MAX_TARIFA: i128 = 1_000 * 10_000_000;
+/// Tope de rubros por reclamo.
+pub const MAX_RUBROS: u32 = 10;
 
 const DIA_EN_LEDGERS: u32 = 17_280;
 const TTL_UMBRAL: u32 = 30 * DIA_EN_LEDGERS;
@@ -78,6 +82,8 @@ enum DataKey {
     Acuerdo(u64),
     /// Pagos que no se pudieron transferir y esperan `retirar`.
     Retirable(Address),
+    /// Historial público de una cuenta.
+    Historial(Address),
 }
 
 /// Lo que fija el despliegue. Nadie lo puede cambiar después.
@@ -144,6 +150,48 @@ pub struct Terminos {
     pub plazos: Plazos,
     /// Huella SHA-256 del contrato de alquiler firmado. Nunca el archivo.
     pub hash_contrato: BytesN<32>,
+    /// Huella del acta de entrada: el estado del inmueble al empezar, contra
+    /// el que se miden los daños y la limpieza. El inquilino la firma al depositar.
+    pub acta_entrada: BytesN<32>,
+}
+
+/// Lo único que se puede descontar. El desgaste normal nunca se descuenta:
+/// los daños y la limpieza se miden contra el acta de entrada.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Concepto {
+    RentaImpaga,
+    /// Agua, luz y otros servicios a cargo del inquilino que quedaron sin pagar.
+    Servicios,
+    /// Daños mayores al desgaste normal.
+    Danos,
+    /// Dejar el inmueble limpio como figura en el acta de entrada.
+    Limpieza,
+}
+
+/// Una parte del reclamo, con la huella de su prueba (foto, recibo, factura).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Rubro {
+    pub concepto: Concepto,
+    pub monto: i128,
+    pub prueba: BytesN<32>,
+}
+
+/// Historial público de una cuenta. Solo cuenta garantías cerradas.
+#[contracttype]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Historial {
+    /// Garantías cerradas como inquilino.
+    pub como_inquilino: u32,
+    /// De esas, cuántas volvieron completas, sin ningún descuento.
+    pub devueltas_completas: u32,
+    /// Garantías cerradas como inmobiliaria o propietario.
+    pub como_dueno: u32,
+    /// De esas, en cuántas hubo un reclamo.
+    pub con_reclamo: u32,
+    /// Garantías cerradas que pasaron por una disputa, con cualquier rol.
+    pub disputas: u32,
 }
 
 #[contracttype]
@@ -160,7 +208,8 @@ pub struct Garantia {
     /// Cuotas de la bóveda que respaldan el saldo (0 si no hay bóveda).
     pub cuotas: i128,
     pub reclamado: i128,
-    pub hash_prueba: Option<BytesN<32>>,
+    /// El reclamo, rubro por rubro.
+    pub rubros: Vec<Rubro>,
     pub reclamo_en: u64,
     pub mediacion_en: u64,
     pub arbitraje_en: u64,
@@ -218,6 +267,7 @@ pub enum Error {
     AcuerdoDistinto = 17,
     MismaParte = 18,
     TarifaInvalida = 19,
+    RubrosInvalidos = 20,
 }
 
 #[contractevent]
@@ -253,7 +303,7 @@ pub struct Reclamo {
     #[topic]
     pub id: u64,
     pub monto: i128,
-    pub hash_prueba: BytesN<32>,
+    pub rubros: Vec<Rubro>,
 }
 
 #[contractevent]
@@ -457,7 +507,7 @@ impl GarantiaContract {
             saldo: 0,
             cuotas: 0,
             reclamado: 0,
-            hash_prueba: None,
+            rubros: Vec::new(&env),
             reclamo_en: 0,
             mediacion_en: 0,
             arbitraje_en: 0,
@@ -556,9 +606,10 @@ impl GarantiaContract {
         Ok(())
     }
 
-    /// Terminado el alquiler y dentro del plazo, la administradora reclama una
-    /// parte con la huella de su prueba. Lo que no reclama vuelve en el acto.
-    pub fn reclamar(env: Env, id: u64, monto: i128, hash_prueba: BytesN<32>) -> Result<(), Error> {
+    /// Terminado el alquiler y dentro del plazo, la administradora reclama por
+    /// rubros, cada uno con la huella de su prueba. Lo que no reclama vuelve en
+    /// el acto.
+    pub fn reclamar(env: Env, id: u64, rubros: Vec<Rubro>) -> Result<(), Error> {
         let mut g = cargar(&env, id)?;
         g.administra.require_auth();
         exigir(&g, Estado::Activa)?;
@@ -569,24 +620,28 @@ impl GarantiaContract {
         if t >= g.terminos.fin + g.terminos.plazos.reclamo {
             return Err(Error::FueraDePlazo);
         }
-        if monto <= 0 {
-            return Err(Error::MontoInvalido);
+        if rubros.is_empty() || rubros.len() > MAX_RUBROS {
+            return Err(Error::RubrosInvalidos);
+        }
+        let mut monto: i128 = 0;
+        for r in rubros.iter() {
+            if r.monto <= 0 {
+                return Err(Error::MontoInvalido);
+            }
+            no_vacio(&r.prueba)?;
+            monto = monto
+                .checked_add(r.monto)
+                .ok_or(Error::ReclamoExcedeSaldo)?;
         }
         if monto > g.saldo {
             return Err(Error::ReclamoExcedeSaldo);
         }
-        no_vacio(&hash_prueba)?;
 
         g.reclamado = monto;
-        g.hash_prueba = Some(hash_prueba.clone());
+        g.rubros = rubros.clone();
         g.reclamo_en = t;
         g.estado = Estado::Reclamada;
-        Reclamo {
-            id,
-            monto,
-            hash_prueba,
-        }
-        .publish(&env);
+        Reclamo { id, monto, rubros }.publish(&env);
 
         let capital = g.saldo - monto;
         if capital > 0 {
@@ -841,6 +896,25 @@ impl GarantiaContract {
         Ok(monto)
     }
 
+    /// Historial público de una cuenta: garantías cerradas como inquilino y
+    /// como inmobiliaria o propietario. Sin datos personales.
+    pub fn historial(env: Env, cuenta: Address) -> Historial {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Historial(cuenta))
+            .unwrap_or_default()
+    }
+
+    /// Cualquiera puede renovar el almacenamiento del historial de una cuenta.
+    pub fn extender_historial(env: Env, cuenta: Address) {
+        let key = DataKey::Historial(cuenta);
+        if env.storage().persistent().has(&key) {
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+        }
+    }
+
     pub fn retirable(env: Env, cuenta: Address) -> i128 {
         env.storage()
             .persistent()
@@ -907,7 +981,8 @@ fn validar(env: &Env, administra: &Address, t: &Terminos) -> Result<(), Error> {
     if t.fin <= now || t.fin > now + MAX_DURACION {
         return Err(Error::FinInvalido);
     }
-    no_vacio(&t.hash_contrato)
+    no_vacio(&t.hash_contrato)?;
+    no_vacio(&t.acta_entrada)
 }
 
 fn exigir(g: &Garantia, estado: Estado) -> Result<(), Error> {
@@ -1070,6 +1145,7 @@ fn cerrar(
     t.rendimiento += rend;
     guardar_totales(env, &t);
 
+    anotar_historial(env, g);
     pagar(env, id, &g.terminos.propietario, al_prop, motivo);
     pagar(env, id, &g.terminos.inquilino, al_inq, motivo);
     Cerrada {
@@ -1080,4 +1156,47 @@ fn cerrar(
         rendimiento: g.rendimiento,
     }
     .publish(env);
+}
+
+/// Suma una garantía cerrada al historial del inquilino, de la administradora
+/// y del propietario (una sola vez si administra el mismo propietario).
+fn anotar_historial(env: &Env, g: &Garantia) {
+    let disputa = g.mediacion_en > 0;
+    let reclamo = g.reclamado > 0;
+
+    anotar(env, &g.terminos.inquilino, |h| {
+        h.como_inquilino += 1;
+        if g.al_propietario == 0 {
+            h.devueltas_completas += 1;
+        }
+        if disputa {
+            h.disputas += 1;
+        }
+    });
+    let mut duenos = Vec::new(env);
+    duenos.push_back(g.administra.clone());
+    if g.terminos.propietario != g.administra {
+        duenos.push_back(g.terminos.propietario.clone());
+    }
+    for d in duenos.iter() {
+        anotar(env, &d, |h| {
+            h.como_dueno += 1;
+            if reclamo {
+                h.con_reclamo += 1;
+            }
+            if disputa {
+                h.disputas += 1;
+            }
+        });
+    }
+}
+
+fn anotar(env: &Env, cuenta: &Address, cambio: impl FnOnce(&mut Historial)) {
+    let key = DataKey::Historial(cuenta.clone());
+    let mut h: Historial = env.storage().persistent().get(&key).unwrap_or_default();
+    cambio(&mut h);
+    env.storage().persistent().set(&key, &h);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
 }

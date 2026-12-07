@@ -110,7 +110,20 @@ fn terminos(t: &T) -> Terminos {
             arbitraje: 30 * DIA,
         },
         hash_contrato: h(&t.env, 1),
+        acta_entrada: h(&t.env, 3),
     }
+}
+
+/// Un reclamo de un solo rubro de daños, con la prueba `n`.
+fn danos(t: &T, monto: i128, n: u8) -> Vec<Rubro> {
+    Vec::from_array(
+        &t.env,
+        [Rubro {
+            concepto: Concepto::Danos,
+            monto,
+            prueba: h(&t.env, n),
+        }],
+    )
 }
 
 fn vence(t: &T) -> u32 {
@@ -146,7 +159,7 @@ fn ir_a(t: &T, ts: u64) {
 fn reclamada(t: &T, monto: i128) -> u64 {
     let id = activa(t);
     ir_a(t, FIN);
-    t.c.reclamar(&id, &monto, &h(&t.env, 2));
+    t.c.reclamar(&id, &danos(t, monto, 2));
     id
 }
 
@@ -287,6 +300,10 @@ fn validaciones_al_crear() {
     x.hash_contrato = BytesN::from_array(&t.env, &[0; 32]);
     probar(x, Error::HashVacio);
 
+    let mut x = terminos(&t);
+    x.acta_entrada = BytesN::from_array(&t.env, &[0; 32]);
+    probar(x, Error::HashVacio);
+
     // El dueño que alquila directo puede ser administradora y propietario.
     let mut x = terminos(&t);
     x.propietario = t.administra.clone();
@@ -327,24 +344,22 @@ fn sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento() {
 fn reclamo_solo_entre_el_fin_y_el_plazo_y_con_prueba() {
     let t = setup();
     let id = activa(&t);
-    let p = h(&t.env, 2);
     assert_eq!(
-        t.c.try_reclamar(&id, &USDC, &p),
+        t.c.try_reclamar(&id, &danos(&t, USDC, 2)),
         Err(Ok(Error::AntesDelFin))
     );
     ir_a(&t, FIN);
-    let vacio = BytesN::from_array(&t.env, &[0; 32]);
     assert_eq!(
-        t.c.try_reclamar(&id, &USDC, &vacio),
+        t.c.try_reclamar(&id, &danos(&t, USDC, 0)),
         Err(Ok(Error::HashVacio))
     );
     assert_eq!(
-        t.c.try_reclamar(&id, &(MONTO + 1), &p),
+        t.c.try_reclamar(&id, &danos(&t, MONTO + 1, 2)),
         Err(Ok(Error::ReclamoExcedeSaldo))
     );
     ir_a(&t, FIN + 7 * DIA);
     assert_eq!(
-        t.c.try_reclamar(&id, &USDC, &p),
+        t.c.try_reclamar(&id, &danos(&t, USDC, 2)),
         Err(Ok(Error::FueraDePlazo))
     );
 }
@@ -524,7 +539,7 @@ fn el_interes_de_la_boveda_es_del_inquilino() {
     assert_eq!(t.c.valor_actual(&id), MONTO + 100 * USDC);
 
     ir_a(&t, FIN);
-    t.c.reclamar(&id, &(500 * USDC), &h(&t.env, 2));
+    t.c.reclamar(&id, &danos(&t, 500 * USDC, 2));
     t.c.aceptar_reclamo(&id);
     // El propietario cobra exactamente lo reclamado; el interés va al inquilino.
     assert_eq!(t.usdc.balance(&t.propietario), 500 * USDC);
@@ -545,7 +560,7 @@ fn si_la_boveda_pierde_la_perdida_es_del_inquilino_y_el_propietario_cobra_primer
     let id = activa(&t);
     b.perder(&(2_400 * USDC));
     ir_a(&t, FIN);
-    t.c.reclamar(&id, &(MONTO), &h(&t.env, 2));
+    t.c.reclamar(&id, &danos(&t, MONTO, 2));
     t.c.aceptar_reclamo(&id);
     // Solo quedaban 100 USDC: van al propietario y el inquilino no recibe nada.
     assert_eq!(t.usdc.balance(&t.propietario), 100 * USDC);
@@ -588,7 +603,7 @@ fn cada_movimiento_deja_un_evento() {
             .events()
             .len()
     };
-    t.c.reclamar(&id, &(300 * USDC), &h(&t.env, 2));
+    t.c.reclamar(&id, &danos(&t, 300 * USDC, 2));
     // Reclamo y Pago de lo no reclamado.
     assert_eq!(contar(&t), 2);
     t.c.aceptar_reclamo(&id);
@@ -622,15 +637,15 @@ fn un_intruso_no_puede_mover_la_garantia() {
     assert!(t.c.try_liberar(&id).is_err());
 
     ir_a(&t, FIN);
-    let p = h(&t.env, 9);
+    let r = danos(&t, MONTO, 9);
     firma(
         &t,
         &intruso,
         &c,
         "reclamar",
-        (id, MONTO, p.clone()).into_val(&t.env),
+        (id, r.clone()).into_val(&t.env),
     );
-    assert!(t.c.try_reclamar(&id, &MONTO, &p).is_err());
+    assert!(t.c.try_reclamar(&id, &r).is_err());
 
     assert_eq!(t.usdc.balance(&t.c.address), MONTO);
     assert_eq!(t.usdc.balance(&intruso), 0);
@@ -744,4 +759,153 @@ fn nadie_retira_lo_retenido_de_otro() {
     firma(&t, &intruso, &t.c.address, "retirar", args);
     assert!(t.c.try_retirar(&t.inquilino, &intruso).is_err());
     assert_eq!(t.c.retirable(&t.inquilino), MONTO);
+}
+
+// ------------------------------------------------- rubros, acta e historial
+
+fn rubro(t: &T, concepto: Concepto, monto: i128, n: u8) -> Rubro {
+    Rubro {
+        concepto,
+        monto,
+        prueba: h(&t.env, n),
+    }
+}
+
+#[test]
+fn el_reclamo_por_rubros_suma_y_queda_guardado() {
+    let t = setup();
+    let id = activa(&t);
+    ir_a(&t, FIN);
+    let rubros = Vec::from_array(
+        &t.env,
+        [
+            rubro(&t, Concepto::RentaImpaga, 200 * USDC, 4),
+            rubro(&t, Concepto::Servicios, 30 * USDC, 5),
+            rubro(&t, Concepto::Danos, 120 * USDC, 6),
+            rubro(&t, Concepto::Limpieza, 50 * USDC, 7),
+        ],
+    );
+    t.c.reclamar(&id, &rubros);
+    let g = t.c.obtener(&id);
+    assert_eq!(g.reclamado, 400 * USDC);
+    assert_eq!(g.rubros, rubros);
+    // Lo no reclamado volvió en el acto.
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + 2_100 * USDC);
+    cuadra(&t);
+}
+
+#[test]
+fn cada_rubro_necesita_monto_y_prueba() {
+    let t = setup();
+    let id = activa(&t);
+    ir_a(&t, FIN);
+    let vacio = Vec::new(&t.env);
+    assert_eq!(
+        t.c.try_reclamar(&id, &vacio),
+        Err(Ok(Error::RubrosInvalidos))
+    );
+
+    let mut once = Vec::new(&t.env);
+    for n in 1..=11u8 {
+        once.push_back(rubro(&t, Concepto::Danos, USDC, n));
+    }
+    assert_eq!(
+        t.c.try_reclamar(&id, &once),
+        Err(Ok(Error::RubrosInvalidos))
+    );
+
+    let cero = Vec::from_array(
+        &t.env,
+        [
+            rubro(&t, Concepto::Servicios, 10 * USDC, 4),
+            rubro(&t, Concepto::Danos, 0, 5),
+        ],
+    );
+    assert_eq!(t.c.try_reclamar(&id, &cero), Err(Ok(Error::MontoInvalido)));
+
+    let sin_prueba = Vec::from_array(
+        &t.env,
+        [
+            rubro(&t, Concepto::Servicios, 10 * USDC, 4),
+            rubro(&t, Concepto::Limpieza, 10 * USDC, 0),
+        ],
+    );
+    assert_eq!(
+        t.c.try_reclamar(&id, &sin_prueba),
+        Err(Ok(Error::HashVacio))
+    );
+
+    // Dos rubros que juntos pasan el saldo.
+    let mucho = Vec::from_array(
+        &t.env,
+        [
+            rubro(&t, Concepto::RentaImpaga, 2_000 * USDC, 4),
+            rubro(&t, Concepto::Danos, 600 * USDC, 5),
+        ],
+    );
+    assert_eq!(
+        t.c.try_reclamar(&id, &mucho),
+        Err(Ok(Error::ReclamoExcedeSaldo))
+    );
+    assert_eq!(t.c.obtener(&id).estado, Estado::Activa);
+}
+
+#[test]
+fn el_inquilino_no_deposita_si_cambio_el_acta_de_entrada() {
+    let t = setup();
+    let id = creada(&t);
+    aprobar(&t, MONTO);
+    let mut x = terminos(&t);
+    x.acta_entrada = h(&t.env, 8);
+    assert_eq!(
+        t.c.try_depositar(&id, &x),
+        Err(Ok(Error::TerminosDistintos))
+    );
+}
+
+#[test]
+fn el_historial_suma_cada_cierre() {
+    let t = setup();
+    let vacio = Historial::default();
+    assert_eq!(t.c.historial(&t.inquilino), vacio);
+
+    // 1. Nadie reclama: vuelve completa.
+    let id = activa(&t);
+    ir_a(&t, FIN + 7 * DIA);
+    t.c.devolver_sin_reclamo(&id);
+    // 2. Reclamo, disputa y laudo.
+    ir_a(&t, INICIO);
+    let id = reclamada(&t, 300 * USDC);
+    t.c.disputar(&id);
+    t.c.sin_acuerdo(&id, &h(&t.env, 4));
+    t.c.laudar(&id, &(100 * USDC), &h(&t.env, 5));
+
+    let hi = t.c.historial(&t.inquilino);
+    assert_eq!(hi.como_inquilino, 2);
+    assert_eq!(hi.devueltas_completas, 1);
+    assert_eq!(hi.disputas, 1);
+    assert_eq!(hi.como_dueno, 0);
+
+    for d in [&t.administra, &t.propietario] {
+        let hd = t.c.historial(d);
+        assert_eq!(hd.como_dueno, 2);
+        assert_eq!(hd.con_reclamo, 1);
+        assert_eq!(hd.disputas, 1);
+    }
+    assert_eq!(t.c.historial(&t.mediador), vacio);
+}
+
+#[test]
+fn el_dueno_que_administra_cuenta_una_sola_vez() {
+    let t = setup();
+    let mut x = terminos(&t);
+    x.propietario = t.administra.clone();
+    t.usdc
+        .approve(&t.administra, &t.c.address, &TARIFA, &vence(&t));
+    let id = t.c.crear(&t.administra, &x);
+    aprobar(&t, MONTO);
+    t.c.depositar(&id, &x);
+    t.c.liberar(&id);
+    assert_eq!(t.c.historial(&t.administra).como_dueno, 1);
+    assert_eq!(t.c.historial(&t.inquilino).devueltas_completas, 1);
 }
