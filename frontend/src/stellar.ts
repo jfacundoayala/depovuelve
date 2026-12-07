@@ -21,7 +21,6 @@ export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const HORIZON_URL = "https://horizon-testnet.stellar.org";
 export const PASSPHRASE = Networks.TESTNET;
 export const EXPLORADOR = "https://stellar.expert/explorer/testnet";
-const API_EXPLORADOR = "https://api.stellar.expert/explorer/testnet";
 
 export const CONTRACT_ID: string = contrato.contractId;
 /** USDC de Circle en Testnet: código y emisor. */
@@ -377,8 +376,6 @@ export type Movimiento = {
   enlace: string;
 };
 
-type RegistroExplorador = { id: string; ts: number; topics: string[]; topicsXdr: string[]; bodyXdr: string };
-
 /** Convierte un evento del contrato en un movimiento legible. */
 export function aMovimiento(
   id: string,
@@ -418,58 +415,50 @@ export function aMovimiento(
   }
 }
 
+/** Ledgers que el RPC revisa como máximo en cada pedido de eventos. */
+const TRAMO = 10_000;
+
 /**
- * Todo el historial de eventos del contrato, desde la API de Stellar Expert
- * (guarda la historia completa). Si no responde, se usa el RPC, que solo
- * guarda los últimos días.
+ * Los movimientos de los últimos días, leídos de los eventos del contrato en el
+ * RPC de Soroban, que guarda unos 7 días. La API de Stellar Expert tiene toda la
+ * historia pero no acepta pedidos desde páginas web, así que la historia
+ * completa queda enlazada a su explorador.
  */
-export async function movimientos(): Promise<{ lista: Movimiento[]; fuente: "explorador" | "rpc" }> {
-  if (!CONTRACT_ID) return { lista: [], fuente: "explorador" };
-  try {
-    const lista: Movimiento[] = [];
-    let url: string | null = `${API_EXPLORADOR}/contract/${CONTRACT_ID}/events?order=desc&limit=100`;
-    for (let i = 0; url && i < 5; i++) {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(String(r.status));
-      const datos = (await r.json()) as {
-        _embedded: { records: RegistroExplorador[] };
-        _links: { next?: { href: string } };
-      };
-      const registros = datos._embedded.records;
-      for (const e of registros) {
-        lista.push(
-          aMovimiento(
-            e.id,
-            e.ts,
-            e.topicsXdr.map((t) => xdr.ScVal.fromXDR(t, "base64")),
-            xdr.ScVal.fromXDR(e.bodyXdr, "base64"),
-            `${EXPLORADOR}/op/${e.id.split("-")[0]}`,
-          ),
-        );
+export async function movimientos(): Promise<{ lista: Movimiento[]; desde?: number }> {
+  if (!CONTRACT_ID) return { lista: [] };
+  const { oldestLedger, latestLedger, oldestLedgerCloseTime } = (await server.getHealth()) as rpc.Api.GetHealthResponse & {
+    oldestLedgerCloseTime?: string;
+  };
+  const filtros: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [CONTRACT_ID] }];
+  // El RPC revisa como mucho un tramo por pedido: se pide cada tramo en paralelo.
+  const inicios: number[] = [];
+  for (let l = oldestLedger + 1; l <= latestLedger; l += TRAMO) inicios.push(l);
+  const tramos = await Promise.all(
+    inicios.map(async (inicio) => {
+      const eventos: rpc.Api.EventResponse[] = [];
+      let r = await server.getEvents({ startLedger: inicio, endLedger: inicio + TRAMO, filters: filtros, limit: 200 });
+      eventos.push(...r.events);
+      // Un tramo con más de 200 eventos sigue por el cursor.
+      for (let i = 0; r.events.length === 200 && i < 10; i++) {
+        r = await server.getEvents({ cursor: r.cursor, filters: filtros, limit: 200 });
+        eventos.push(...r.events.filter((e) => e.ledger < inicio + TRAMO));
       }
-      url = registros.length === 100 && datos._links.next ? `https://api.stellar.expert${datos._links.next.href}` : null;
-    }
-    return { lista, fuente: "explorador" };
-  } catch {
-    const { oldestLedger } = await server.getHealth();
-    const r = await server.getEvents({
-      startLedger: oldestLedger + 120,
-      filters: [{ type: "contract", contractIds: [CONTRACT_ID] }],
-      limit: 200,
-    });
-    const lista = r.events
-      .map((e) =>
-        aMovimiento(
-          e.id,
-          Math.floor(new Date(e.ledgerClosedAt).getTime() / 1000),
-          e.topic,
-          e.value,
-          `${EXPLORADOR}/tx/${e.txHash}`,
-        ),
-      )
-      .reverse();
-    return { lista, fuente: "rpc" };
-  }
+      return eventos;
+    }),
+  );
+  const lista = tramos
+    .flat()
+    .map((e) =>
+      aMovimiento(
+        e.id,
+        Math.floor(new Date(e.ledgerClosedAt).getTime() / 1000),
+        e.topic,
+        e.value,
+        `${EXPLORADOR}/tx/${e.txHash}`,
+      ),
+    )
+    .sort((a, b) => b.ts - a.ts || b.id.localeCompare(a.id));
+  return { lista, desde: oldestLedgerCloseTime ? Number(oldestLedgerCloseTime) : undefined };
 }
 
 // ---------- Formato ----------

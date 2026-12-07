@@ -52,7 +52,7 @@ export function Transparencia({ version }: { version: number }) {
   const [cantidad, setCantidad] = useState<number>();
   const [config, setConfig] = useState<Config>();
   const [recibos, setRecibos] = useState<bigint>();
-  const [movs, setMovs] = useState<{ lista: Movimiento[]; fuente: string }>();
+  const [movs, setMovs] = useState<{ lista: Movimiento[]; desde?: number }>();
   const [soloPlata, setSoloPlata] = useState(true);
   const [error, setError] = useState<string>();
 
@@ -172,8 +172,15 @@ export function Transparencia({ version }: { version: number }) {
       </div>
       {error && <p className="error">{error}</p>}
       {!movs && !error && <p>Leyendo los eventos del contrato…</p>}
-      {movs?.fuente === "rpc" && (
-        <p className="aviso">Stellar Expert no respondió: se muestran solo los últimos días, leídos del RPC.</p>
+      {movs && (
+        <p className="pie-tabla">
+          Se muestran los movimientos de los últimos días{movs.desde ? `, desde el ${fecha(movs.desde)}` : ""}: el RPC
+          de Soroban guarda unos 7 días. La historia completa está en{" "}
+          <a href={`${EXPLORADOR}/contract/${CONTRACT_ID}`} target="_blank" rel="noreferrer">
+            Stellar Expert
+          </a>
+          .
+        </p>
       )}
       {lista?.length === 0 && <p className="vacio">Todavía no hay movimientos.</p>}
       {lista && lista.length > 0 && (
@@ -222,7 +229,7 @@ export function Transparencia({ version }: { version: number }) {
         <a href={`${EXPLORADOR}/contract/${USDC_ID}`} target="_blank" rel="noreferrer">
           {corta(USDC_ID)}
         </a>
-        ). Fuente de los movimientos: {movs?.fuente === "rpc" ? "Soroban RPC" : "API de Stellar Expert"}.
+        ). Fuente de los movimientos: eventos del contrato en el RPC de Soroban.
       </p>
     </section>
   );
