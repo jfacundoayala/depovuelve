@@ -1,0 +1,104 @@
+# Diseño del contrato v2 (borrador)
+
+Decisiones del 6/12/2026: el cliente que paga es la inmobiliaria; en una disputa interviene un
+mediador matriculado; se suman rendimiento, token recibo, acuerdo entre partes y tarifa al
+protocolo. Alcance: profundo pero entregable el miércoles 9/12.
+
+## Roles
+
+| Rol | Quién es | Qué puede hacer |
+| :-- | :-- | :-- |
+| Administradora | La inmobiliaria (o el dueño, si alquila directo) | Crea la garantía, paga la tarifa, reclama con prueba, libera |
+| Propietario | El dueño | Cobra lo que se reconoce por reclamo, acuerdo o acta. Puede ser la misma cuenta que la administradora |
+| Inquilino | Quien pone la plata | Aprueba y deposita, acepta o disputa, firma acuerdos. Recibe el recibo |
+| Mediador | Mediador matriculado elegido al firmar | Registra el reparto del acta de mediación, con su huella. No decide por su cuenta |
+
+**Corrección importante:** en Argentina un mediador no dicta un laudo. La mediación termina con un
+acta de acuerdo firmada por las partes, o con un acta sin acuerdo. Por eso el mediador no "decide":
+**registra en el contrato el reparto que las partes firmaron ante él**. Quien decide es un árbitro o
+un juez.
+
+## Qué fija el despliegue (inmutable, sin admin)
+
+- `token`: USDC de Circle.
+- `tarifa`: monto fijo en USDC por garantía (por ejemplo, 25 USDC).
+- `tesoreria`: cuenta que cobra la tarifa.
+- `recibo_wasm`: el contrato del token recibo, que el contrato de garantías despliega en su propio
+  constructor. Así queda probado en la cadena que solo él puede acuñar.
+- `boveda` (opcional): estrategia de rendimiento. Ver abajo.
+- `min_plazo`.
+
+## Flujo del dinero
+
+1. **Crear** (`administradora`): la tarifa entra al contrato con `approve` + `transfer_from` y
+   queda retenida. Si la garantía se cancela antes del depósito, la tarifa vuelve.
+2. **Depositar** (`inquilino`): el depósito entra con `approve` + `transfer_from`. En el mismo
+   paso la tarifa pasa a la tesorería y se acuñan recibos al inquilino por el monto.
+3. **Guardar**: la plata queda en el contrato (o en la bóveda, si hay rendimiento).
+4. **Salidas**, cada una con su regla:
+   - `liberar` (administradora): todo al inquilino.
+   - `devolver_sin_reclamo` (cualquiera, al vencer el plazo): todo al inquilino.
+   - `reclamar` (administradora, con prueba): lo no reclamado vuelve en el acto.
+   - `aceptar_reclamo` (inquilino), o `ejecutar_reclamo_firme` (cualquiera, si el inquilino calla).
+   - `proponer_acuerdo` / `aceptar_acuerdo` (propietario-administradora e inquilino): reparto
+     firmado por los dos, con la huella del acuerdo.
+   - `registrar_acta` (mediador): el reparto del acta de mediación, entre 0 y lo reclamado.
+   - Vence la mediación sin acta: **decisión pendiente** (ver abajo).
+5. Cada pago quema recibos por el mismo monto. **Invariante:** recibos en circulación = USDC
+   guardado por garantías abiertas.
+
+## Token recibo
+
+- Token SEP-41 propio, por ejemplo `rUSDC`, con 7 decimales.
+- Lo acuña solo el contrato de garantías, que lo despliega en su constructor.
+- **No es transferible**: `transfer`, `transfer_from` y `approve` fallan. Es un comprobante, no un
+  activo para negociar.
+- Sirve para que el inquilino vea en su wallet cuánto tiene guardado, y para la transparencia:
+  el total emitido tiene que coincidir con el saldo guardado.
+
+## Rendimiento
+
+- En Testnet **no se puede** con el USDC de Circle: el USDC de los pools de prueba de Blend es otro
+  token (`CAQC…RCJU`, de `blend-capital/blend-utils/testnet.contracts.json`). El de Circle es `CBIE…DAMA`.
+- Propuesta: el contrato v2 trae la lógica de rendimiento detrás de una interfaz de bóveda
+  (depositar y retirar por cuotas). Los tests la prueban con una bóveda de prueba. En Testnet se
+  despliega **sin bóveda**, y la integración real con Blend en mainnet queda en la hoja de ruta.
+- Reglas: el interés es **del inquilino**, porque es su plata. Si la bóveda pierde, la pérdida
+  también es del inquilino, hasta su parte. El propietario cobra primero lo que se le reconoce.
+  Esto se avisa al firmar.
+
+## Disputa: acuerdo → mediación → árbitro (decidido el 6/12/2026)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Creada: crear (tarifa retenida)
+    Creada --> Cancelada: cancelar (vuelve la tarifa)
+    Creada --> Activa: approve + depositar (recibos)
+    Activa --> Cerrada: liberar / sin reclamo a tiempo
+    Activa --> Reclamada: reclamar con prueba (lo no reclamado vuelve)
+    Reclamada --> Cerrada: aceptar / sin respuesta / acuerdo
+    Reclamada --> EnMediacion: disputar
+    EnMediacion --> Cerrada: acuerdo de las partes / acta del mediador
+    EnMediacion --> EnArbitraje: acta sin acuerdo / vence la mediación
+    EnArbitraje --> Cerrada: acuerdo / laudo del árbitro
+    EnArbitraje --> Cerrada: vence el arbitraje → todo al inquilino
+```
+
+- **Mediador** (matriculado, elegido al firmar): `registrar_acta(id, al_propietario, hash)` carga el
+  reparto que las partes firmaron ante él, entre 0 y lo reclamado. Con `sin_acuerdo(id, hash)`
+  certifica que no hubo acuerdo y pasa al arbitraje sin esperar.
+- **Árbitro** (pactado en la cláusula arbitral, art. 1649 CCyC): `laudar(id, al_propietario, hash)`,
+  entre 0 y lo reclamado. Si no decide a tiempo, todo vuelve al inquilino.
+- **Acuerdo de las partes**: en cualquier momento después del reclamo, una parte propone
+  `(al_propietario, hash)` y la otra lo acepta con los mismos valores. Una propuesta nueva reemplaza
+  a la anterior.
+- **Por qué el árbitro y no "vuelve al inquilino"**: si la mediación fallaba y todo volvía al
+  inquilino, cualquier inquilino podía disputar sin razón y esperar. Con el árbitro hay siempre una
+  decisión de fondo, y la salida por defecto (si el árbitro falla) sigue protegiendo a quien puso
+  la plata.
+
+## Qué queda fuera de la v2
+
+- Integración real con Blend: Testnet no tiene un pool con el USDC de Circle.
+- Lista de mediadores o árbitros habilitados: requeriría un administrador. Se eligen por contrato.
+- Varios activos: solo USDC.
