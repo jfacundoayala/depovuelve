@@ -30,7 +30,7 @@ export function ComoFunciona() {
         </li>
         <li>
           <strong>El inquilino deposita en dos firmas.</strong> Aprueba al contrato por el monto exacto y el
-          contrato lo cobra. Recibe a cambio <em>recibos</em> rUSDC: un token que solo el contrato puede acuñar,
+          contrato lo cobra. Recibe a cambio <em>recibos</em> rDEPO: un token que solo el contrato puede acuñar,
           que no se transfiere y que se quema a medida que la plata sale. En ese momento la tarifa pasa a la
           tesorería.
         </li>

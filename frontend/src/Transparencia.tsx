@@ -143,8 +143,8 @@ export function Transparencia({ version }: { version: number }) {
       {recibos !== undefined && totales && config && (
         <p className={recibosCuadran ? "ok" : "error"}>
           {recibosCuadran
-            ? `Recibos en circulación: ${usdc(recibos)} rUSDC, igual a lo guardado. Cada inquilino tiene uno por cada USDC que depositó.`
-            : `Atención: hay ${usdc(recibos)} rUSDC en circulación y ${usdc(totales.en_guarda)} USDC guardados.`}{" "}
+            ? `Recibos en circulación: ${usdc(recibos)} rDEPO, igual a lo guardado. Cada inquilino tiene uno por cada USDC que depositó.`
+            : `Atención: hay ${usdc(recibos)} rDEPO en circulación y ${usdc(totales.en_guarda)} USDC guardados.`}{" "}
           <a href={`${EXPLORADOR}/contract/${config.recibo}`} target="_blank" rel="noreferrer">
             Ver el recibo
           </a>

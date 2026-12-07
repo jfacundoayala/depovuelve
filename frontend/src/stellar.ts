@@ -248,7 +248,7 @@ export const lectura = {
   acuerdo: (id: number) => leer<Acuerdo | null>(CONTRACT_ID, "acuerdo", arg.u64(id)),
   valorActual: (id: number) => leer<bigint>(CONTRACT_ID, "valor_actual", arg.u64(id)),
   retirable: (quien: string) => leer<bigint>(CONTRACT_ID, "retirable", arg.direccion(quien)),
-  /** Recibos rUSDC de una cuenta: lo que tiene depositado en garantías abiertas. */
+  /** Recibos rDEPO de una cuenta: lo que tiene depositado en garantías abiertas. */
   recibos: async (quien: string) => leer<bigint>((await lectura.config()).recibo, "balance", arg.direccion(quien)),
   /** Recibos en circulación: tiene que ser igual a lo guardado. */
   recibosTotal: async () => leer<bigint>((await lectura.config()).recibo, "total"),

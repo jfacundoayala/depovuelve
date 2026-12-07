@@ -373,8 +373,8 @@ impl GarantiaContract {
                 ContractExecutable::Wasm(recibo_wasm),
                 (
                     env.current_contract_address(),
-                    String::from_str(&env, "Recibo de garantia USDC"),
-                    String::from_str(&env, "rUSDC"),
+                    String::from_str(&env, "Recibo DepoVuelve"),
+                    String::from_str(&env, "rDEPO"),
                 ),
             );
         let config = Config {

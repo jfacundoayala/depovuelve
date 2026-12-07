@@ -49,7 +49,7 @@ un juez.
 
 ## Token recibo
 
-- Token SEP-41 propio, por ejemplo `rUSDC`, con 7 decimales.
+- Token SEP-41 propio, por ejemplo `rDEPO`, con 7 decimales.
 - Lo acuña solo el contrato de garantías, que lo despliega en su constructor.
 - **No es transferible**: `transfer`, `transfer_from` y `approve` fallan. Es un comprobante, no un
   activo para negociar.

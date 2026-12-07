@@ -1,6 +1,6 @@
 <p align="center"><img src="frontend/public/logo.svg" alt="" width="72" /></p>
 
-# Garantía USDC
+# DepoVuelve
 
 **La garantía del alquiler, en dólares y con reglas de devolución que se cumplen solas.**
 
@@ -61,7 +61,7 @@ No es para alquileres en pesos con ajustes por inflación, ni para cobrar el alq
 flowchart LR
     A([Inmobiliaria]) -- "1 approve + crear: paga la tarifa" --> C[Contrato]
     I([Inquilino]) -- "2 approve + depositar" --> C
-    C -- "recibos rUSDC" --> I
+    C -- "recibos rDEPO" --> I
     C -- "tarifa" --> T([Tesorería])
     C -- "sin reclamo: 100 %" --> I
     A -- "3 reclamar con prueba" --> C
@@ -123,7 +123,7 @@ Usa las cuatro:
 | Cobrar con `approve` + `transfer_from` | `crear` (tarifa) y `depositar` (garantía) en [`contracts/garantia/src/lib.rs`](contracts/garantia/src/lib.rs); "1. Aprobar / 2. Crear" y "1. Aprobar / 2. Depositar" en la web |
 | Guardar fondos y pagarlos según reglas | El saldo de cada garantía queda en el contrato hasta `liberar`, `reclamar`, `aceptar_reclamo`, un acuerdo, un acta o un laudo |
 | Repartir o devolver según una condición | `devolver_sin_reclamo`, `ejecutar_reclamo_firme`, `pasar_a_arbitraje` y `liquidar_sin_laudo` dependen de que venza un plazo; el acuerdo, el acta y el laudo reparten |
-| Token propio que solo el contrato acuña | El recibo rUSDC de [`contracts/recibo`](contracts/recibo/src/lib.rs): lo despliega el constructor con el contrato de garantías como único admin |
+| Token propio que solo el contrato acuña | El recibo rDEPO de [`contracts/recibo`](contracts/recibo/src/lib.rs): lo despliega el constructor con el contrato de garantías como único admin |
 
 ### Rendimiento en Testnet
 

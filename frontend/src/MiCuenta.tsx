@@ -65,7 +65,7 @@ export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: numb
             {(datos.recibos ?? 0n) > 0n && (
               <span title="Recibos de lo que tenés depositado en garantías abiertas. No se transfieren.">
                 {" "}
-                · {usdc(datos.recibos!)} rUSDC en garantía
+                · {usdc(datos.recibos!)} rDEPO en garantía
               </span>
             )}
           </span>

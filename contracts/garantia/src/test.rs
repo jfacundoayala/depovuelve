@@ -168,7 +168,7 @@ fn el_recibo_lo_acuna_solo_este_contrato() {
     assert_eq!(t.recibo.admin(), t.c.address);
     assert_eq!(
         t.recibo.symbol(),
-        soroban_sdk::String::from_str(&t.env, "rUSDC")
+        soroban_sdk::String::from_str(&t.env, "rDEPO")
     );
     assert_eq!(t.recibo.decimals(), 7);
 }

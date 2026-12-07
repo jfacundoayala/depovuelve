@@ -180,7 +180,7 @@ mod test {
             (
                 admin.clone(),
                 String::from_str(&env, "Recibo"),
-                String::from_str(&env, "rUSDC"),
+                String::from_str(&env, "rDEPO"),
             ),
         );
         let r = ReciboClient::new(&env, &id);

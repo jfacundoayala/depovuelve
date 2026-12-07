@@ -120,7 +120,7 @@ abrir() {
   id=$(invocar gu-inmobiliaria "${nombre}: la inmobiliaria crea la garantía y paga la tarifa" \
     crear --administra "$(dir gu-inmobiliaria)" --terminos "$t" | tr -d '"')
   aprobar gu-inquilino "$monto" "${nombre}: el inquilino aprueba al contrato por el monto"
-  invocar gu-inquilino "${nombre}: el inquilino deposita (transfer_from) y recibe rUSDC" \
+  invocar gu-inquilino "${nombre}: el inquilino deposita (transfer_from) y recibe rDEPO" \
     depositar --id "$id" --terminos "$t" >/dev/null
   echo "$id"
 }
