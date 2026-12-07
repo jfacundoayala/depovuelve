@@ -13,9 +13,21 @@ import {
   type Config,
   type Terminos,
 } from "./stellar";
+import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
 
 type Unidad = "minutos" | "dias";
 const SEG: Record<Unidad, number> = { minutos: 60, dias: 86_400 };
+/** Prescripción de las acciones del arrendamiento: un año (art. 120, Ley 7527). */
+const UN_ANO = 365 * 86_400;
+
+type Plazos = { fin: string; reclamo: string; respuesta: string; mediacion: string; arbitraje: string };
+const PRESETS: Record<Unidad, Plazos> = {
+  // Para recorrer un caso entero en un rato.
+  minutos: { fin: "10", reclamo: "5", respuesta: "5", mediacion: "5", arbitraje: "5" },
+  // Un contrato de tres años (plazo mínimo de la Ley 7527) y la devolución en
+  // 15 días que propone el expediente 25.288.
+  dias: { fin: "1095", reclamo: "15", respuesta: "10", mediacion: "30", arbitraje: "60" },
+};
 const esCuenta = (a: string) => StrKey.isValidEd25519PublicKey(a.trim());
 
 /**
@@ -28,13 +40,15 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
   const [inquilino, setInquilino] = useState("");
   const [mediador, setMediador] = useState("");
   const [arbitro, setArbitro] = useState("");
-  const [monto, setMonto] = useState("2500");
+  const [alquiler, setAlquiler] = useState("1200");
+  const [monto, setMonto] = useState("1200");
   const [unidad, setUnidad] = useState<Unidad>("minutos");
-  const [fin, setFin] = useState("10");
-  const [reclamo, setReclamo] = useState("5");
-  const [respuesta, setRespuesta] = useState("5");
-  const [mediacion, setMediacion] = useState("5");
-  const [arbitraje, setArbitraje] = useState("5");
+  const [fin, setFin] = useState(PRESETS.minutos.fin);
+  const [reclamo, setReclamo] = useState(PRESETS.minutos.reclamo);
+  const [respuesta, setRespuesta] = useState(PRESETS.minutos.respuesta);
+  const [mediacion, setMediacion] = useState(PRESETS.minutos.mediacion);
+  const [arbitraje, setArbitraje] = useState(PRESETS.minutos.arbitraje);
+  const [tc, setTc] = useState<TipoDeCambio>();
   const [archivo, setArchivo] = useState<File>();
   const [hash, setHash] = useState<Uint8Array>();
   const [config, setConfig] = useState<Config>();
@@ -45,7 +59,22 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
 
   useEffect(() => {
     lectura.config().then(setConfig).catch(() => undefined);
+    tipoDeCambio().then(setTc);
   }, []);
+
+  function cambiarUnidad(u: Unidad) {
+    setUnidad(u);
+    const p = PRESETS[u];
+    setFin(p.fin);
+    setReclamo(p.reclamo);
+    setRespuesta(p.respuesta);
+    setMediacion(p.mediacion);
+    setArbitraje(p.arbitraje);
+  }
+
+  const montoLeido = aUnidad(monto);
+  const alquilerLeido = aUnidad(alquiler);
+  const masDeUnMes = !!montoLeido && !!alquilerLeido && montoLeido > alquilerLeido;
 
   useEffect(() => {
     if (yo) lectura.permiso(yo).then(setPermiso).catch(() => setPermiso(0n));
@@ -65,18 +94,20 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
     const prop = soyPropietario ? yo : propietario.trim();
     if (!esCuenta(prop)) return "La dirección del propietario no es válida.";
     if (!esCuenta(inquilino)) return "La dirección del inquilino no es válida.";
-    if (!esCuenta(mediador)) return "La dirección del mediador no es válida.";
+    if (!esCuenta(mediador)) return "La dirección del conciliador no es válida.";
     if (!esCuenta(arbitro)) return "La dirección del árbitro no es válida.";
     const [inq, med, arb] = [inquilino.trim(), mediador.trim(), arbitro.trim()];
     const ladoDueno = [yo, prop];
     if ([inq, med, arb].some((x) => ladoDueno.includes(x)) || new Set([inq, med, arb]).size < 3)
-      return "Inquilino, mediador y árbitro tienen que ser cuentas distintas entre sí y de la inmobiliaria y el propietario.";
+      return "Inquilino, conciliador y árbitro tienen que ser cuentas distintas entre sí y de la inmobiliaria y el propietario.";
     const m = aUnidad(monto);
     if (!m || m <= 0n) return "El monto no es válido.";
     const seg = (x: string) => Math.round(Number(x.replace(",", ".")) * SEG[unidad]);
     const plazos = [reclamo, respuesta, mediacion, arbitraje].map(seg);
     if (plazos.some((p) => !Number.isFinite(p) || p <= 0)) return "Revisá los plazos.";
     if (minPlazo && plazos.some((p) => p < minPlazo)) return `Cada plazo tiene que ser de al menos ${duracion(minPlazo)}.`;
+    if (plazos.reduce((a, b) => a + b, 0) > UN_ANO)
+      return "Reclamo, respuesta, conciliación y arbitraje suman más de un año: las acciones del alquiler prescriben en un año (art. 120, Ley 7527).";
     const finSeg = seg(fin);
     if (!Number.isFinite(finSeg) || finSeg <= 0) return "Revisá la duración del alquiler.";
     if (!hash) return "Subí el contrato de alquiler para calcular su huella.";
@@ -143,20 +174,51 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
         </label>
         {!soyPropietario && campo("Propietario", propietario, setPropietario, "Recibe lo que se reconozca por daños o deudas.")}
         {campo("Inquilino", inquilino, setInquilino)}
-        {campo("Mediador", mediador, setMediador, "Mediador matriculado. Solo registra el acta si las partes se ponen de acuerdo ante él.")}
-        {campo("Árbitro", arbitro, setArbitro, "Decide solo si la mediación termina sin acuerdo. Lo pactan las partes en el contrato.")}
-        <label>
-          Monto de la garantía (USDC)
-          <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
-        </label>
+        {campo(
+          "Conciliador",
+          mediador,
+          setMediador,
+          "Por ejemplo, de una Casa de Justicia (gratuita) o de un centro de conciliación. No decide: registra el acta si las partes se ponen de acuerdo ante él (Ley 7727, art. 9).",
+        )}
+        {campo(
+          "Árbitro",
+          arbitro,
+          setArbitro,
+          "Decide solo si la conciliación termina sin acuerdo. Lo pactan las partes en el contrato; su laudo es inapelable (Ley 7727, art. 58).",
+        )}
+        <div className="grilla">
+          <label>
+            Alquiler mensual (USDC)
+            <input value={alquiler} onChange={(e) => setAlquiler(e.target.value)} inputMode="decimal" />
+            {tc && alquilerLeido && (
+              <small>
+                {enColones(alquilerLeido, tc)}, {notaCambio(tc)}
+              </small>
+            )}
+          </label>
+          <label>
+            Depósito de garantía (USDC)
+            <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
+            {tc && montoLeido && (
+              <small>
+                {enColones(montoLeido, tc)}, {notaCambio(tc)}
+              </small>
+            )}
+          </label>
+        </div>
+        <small>
+          Sugerimos un mes de alquiler: es lo habitual y lo que propone el expediente 25.288. Un alquiler pactado en
+          dólares no se reajusta durante el contrato y se puede pagar en colones (Ley 7527, arts. 57 y 67).
+        </small>
+        {masDeUnMes && <p className="nota">El depósito supera un mes de alquiler.</p>}
 
         <fieldset>
           <legend>Plazos</legend>
           <label className="en-linea">
             Unidad
-            <select value={unidad} onChange={(e) => setUnidad(e.target.value as Unidad)}>
-              <option value="minutos">minutos (para probar)</option>
-              <option value="dias">días</option>
+            <select value={unidad} onChange={(e) => cambiarUnidad(e.target.value as Unidad)}>
+              <option value="minutos">minutos, para probar</option>
+              <option value="dias">días, los de Costa Rica</option>
             </select>
           </label>
           <div className="grilla">
@@ -173,7 +235,7 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
               <input value={respuesta} onChange={(e) => setRespuesta(e.target.value)} inputMode="decimal" />
             </label>
             <label>
-              Para la mediación
+              Para la conciliación
               <input value={mediacion} onChange={(e) => setMediacion(e.target.value)} inputMode="decimal" />
             </label>
             <label>
@@ -181,7 +243,11 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
               <input value={arbitraje} onChange={(e) => setArbitraje(e.target.value)} inputMode="decimal" />
             </label>
           </div>
-          {minPlazo !== undefined && <small>Este contrato exige al menos {duracion(minPlazo)} por plazo.</small>}
+          <small>
+            En días: devolución en 15 días si nadie reclama, y toda disputa cerrada antes de un año, porque las acciones
+            del alquiler prescriben en un año (art. 120, Ley 7527).
+            {minPlazo !== undefined && ` Este despliegue exige al menos ${duracion(minPlazo)} por plazo.`}
+          </small>
         </fieldset>
 
         <label>
