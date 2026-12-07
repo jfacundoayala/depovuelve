@@ -119,3 +119,8 @@ footer { text-align: center; color: var(--suave); font-size: 0.85rem; padding: 2
   .movimientos th:nth-child(4), .movimientos td:nth-child(4) { display: none; }
   main { padding: 1rem; }
 }
+
+.rubro { display: grid; grid-template-columns: 1.4fr 0.8fr 1.4fr auto; gap: 0.4rem; align-items: center; }
+@media (max-width: 640px) { .rubro { grid-template-columns: 1fr; } }
+.rubros { margin: 0.2rem 0 0; padding-left: 1.1rem; }
+.historial { display: block; color: var(--suave, #555); }

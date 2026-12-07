@@ -24,13 +24,14 @@ export function ComoFunciona() {
       <ol className="pasos">
         <li>
           <strong>La inmobiliaria o el propietario crea la garantía y paga la tarifa.</strong> Carga inquilino,
-          conciliador, árbitro, monto (sugerimos un mes de alquiler), fin del contrato, plazos y la huella del
-          contrato firmado. Aprueba al contrato por la tarifa (<code>approve</code>) y el contrato la cobra (
+          conciliador, árbitro, monto (sugerimos un mes de alquiler), fin del contrato, plazos y las huellas del
+          contrato firmado y del acta de entrada, con el estado de la vivienda. Antes de crear, ve el historial
+          público del inquilino. Aprueba al contrato por la tarifa (<code>approve</code>) y el contrato la cobra (
           <code>transfer_from</code>). Si cancela antes del depósito, la tarifa vuelve.
         </li>
         <li>
-          <strong>El inquilino deposita en dos firmas.</strong> Aprueba al contrato por el monto exacto y el contrato
-          lo cobra. Recibe a cambio <em>recibos</em> rDEPO: un token que solo el contrato puede acuñar, que no se
+          <strong>El inquilino deposita en dos firmas.</strong> Comprueba que el acta de entrada es la que firmó,
+          aprueba al contrato por el monto exacto y el contrato lo cobra. Recibe a cambio <em>recibos</em> rDEPO: un token que solo el contrato puede acuñar, que no se
           transfiere y que se quema a medida que la plata sale. La web muestra cada monto en colones.
         </li>
         <li>
@@ -41,7 +42,11 @@ export function ComoFunciona() {
           <strong>Al terminar el alquiler:</strong>
           <ul>
             <li>Si nadie reclama en 15 días, cualquiera ejecuta la devolución del 100 % al inquilino.</li>
-            <li>Si se reclama, hay que dejar la huella de la prueba. Lo que no se reclama vuelve en el acto.</li>
+            <li>
+              Si se reclama, es por rubro (renta, servicios, daños o limpieza) y cada uno con la huella de su prueba.
+              Los daños se miden contra el acta de entrada, así el desgaste normal no se cobra. Lo que no se reclama
+              vuelve en el acto.
+            </li>
             <li>El inquilino acepta (se paga lo reclamado) o disputa. Si calla, el reclamo queda firme.</li>
             <li>
               En cualquier momento las partes pueden firmar un acuerdo: una lo propone con la huella del documento
@@ -55,6 +60,10 @@ export function ComoFunciona() {
               Sin acuerdo, decide el árbitro que pactaron, entre cero y lo reclamado. Si no decide a tiempo, todo
               vuelve al inquilino. Toda disputa cierra antes de un año, el plazo en que prescriben las acciones del
               alquiler.
+            </li>
+            <li>
+              Cada cierre suma al historial público de las cuentas, sin datos personales: el inquilino lo lleva a su
+              próximo alquiler, aunque no tenga fiador.
             </li>
           </ul>
         </li>

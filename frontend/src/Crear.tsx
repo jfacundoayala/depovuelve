@@ -13,6 +13,7 @@ import {
   type Config,
   type Terminos,
 } from "./stellar";
+import { HistorialDe } from "./Historial";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
 
 type Unidad = "minutos" | "dias";
@@ -51,6 +52,8 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
   const [tc, setTc] = useState<TipoDeCambio>();
   const [archivo, setArchivo] = useState<File>();
   const [hash, setHash] = useState<Uint8Array>();
+  const [actaArchivo, setActaArchivo] = useState<File>();
+  const [acta, setActa] = useState<Uint8Array>();
   const [config, setConfig] = useState<Config>();
   const [permiso, setPermiso] = useState<bigint>();
   const [ocupado, setOcupado] = useState(false);
@@ -85,6 +88,11 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
     if (archivo) huella(archivo).then(setHash);
   }, [archivo]);
 
+  useEffect(() => {
+    setActa(undefined);
+    if (actaArchivo) huella(actaArchivo).then(setActa);
+  }, [actaArchivo]);
+
   const tarifa = config?.tarifa ?? 0n;
   const falta = tarifa > 0n && (permiso ?? 0n) < tarifa;
   const minPlazo = config ? Number(config.min_plazo) : undefined;
@@ -111,6 +119,7 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
     const finSeg = seg(fin);
     if (!Number.isFinite(finSeg) || finSeg <= 0) return "Revisá la duración del alquiler.";
     if (!hash) return "Subí el contrato de alquiler para calcular su huella.";
+    if (!acta) return "Subí el acta de entrada para calcular su huella.";
     return {
       propietario: prop,
       inquilino: inq,
@@ -125,6 +134,7 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
         arbitraje: BigInt(plazos[3]),
       },
       hash_contrato: hash,
+      acta_entrada: acta,
     };
   }
 
@@ -174,6 +184,7 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
         </label>
         {!soyPropietario && campo("Propietario", propietario, setPropietario, "Recibe lo que se reconozca por daños o deudas.")}
         {campo("Inquilino", inquilino, setInquilino)}
+        {esCuenta(inquilino) && <HistorialDe cuenta={inquilino.trim()} titulo="Historial del inquilino" />}
         {campo(
           "Conciliador",
           mediador,
@@ -256,6 +267,16 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
           <small>
             Se calcula su huella SHA-256 en tu navegador. El archivo no se sube a ningún lado.
             {hash && <code className="huella">{hex(hash)}</code>}
+          </small>
+        </label>
+
+        <label>
+          Acta de entrada
+          <input type="file" onChange={(e) => setActaArchivo(e.target.files?.[0])} />
+          <small>
+            El estado de la vivienda al entregarla, con fotos por ambiente, firmada por las dos partes. Los daños y la
+            limpieza se miden contra esta acta, así el desgaste normal nunca se cobra. También queda solo su huella.
+            {acta && <code className="huella">{hex(acta)}</code>}
           </small>
         </label>
 

@@ -58,15 +58,13 @@ describe("movimientos", () => {
     expect(m).toMatchObject({ tipo: "cerrada", garantia: 5, motivo: "ActaMediacion" });
   });
 
-  it("un reclamo no mueve plata", () => {
-    const m = aMovimiento(
-      "3",
-      0,
-      [sym("reclamo"), u64(1)],
-      mapa({ monto: i128(10_000_000n), hash_prueba: xdr.ScVal.scvBytes(Buffer.alloc(32, 1)) }),
-      "x",
-    );
+  it("un reclamo no mueve plata y muestra sus rubros", () => {
+    const rubro = (c: string, n: bigint) =>
+      mapa({ concepto: xdr.ScVal.scvVec([sym(c)]), monto: i128(n), prueba: xdr.ScVal.scvBytes(Buffer.alloc(32, 1)) });
+    const rubros = xdr.ScVal.scvVec([rubro("Servicios", 10_000_000n), rubro("Danos", 20_000_000n)]);
+    const m = aMovimiento("3", 0, [sym("reclamo"), u64(1)], mapa({ monto: i128(30_000_000n), rubros }), "x");
     expect(m.monto).toBeUndefined();
     expect(m.garantia).toBe(1);
+    expect(m.motivo).toBe("Reclamo de 3,00 USDC: servicios 1,00, daños 2,00");
   });
 });

@@ -47,6 +47,25 @@ export type Terminos = {
   fin: bigint;
   plazos: Plazos;
   hash_contrato: Uint8Array;
+  /** Huella del acta de entrada: el estado del inmueble al empezar. */
+  acta_entrada: Uint8Array;
+};
+/** Lo único que se puede descontar del depósito. */
+export type Concepto = "RentaImpaga" | "Servicios" | "Danos" | "Limpieza";
+export const CONCEPTOS: Record<Concepto, string> = {
+  RentaImpaga: "Renta impaga",
+  Servicios: "Servicios impagos (agua, luz)",
+  Danos: "Daños mayores al desgaste normal",
+  Limpieza: "Limpieza según el acta de entrada",
+};
+export type Rubro = { concepto: Concepto; monto: bigint; prueba: Uint8Array };
+/** Historial público de una cuenta: solo garantías cerradas. */
+export type Historial = {
+  como_inquilino: number;
+  devueltas_completas: number;
+  como_dueno: number;
+  con_reclamo: number;
+  disputas: number;
 };
 export type Garantia = {
   id: number;
@@ -58,7 +77,8 @@ export type Garantia = {
   saldo: bigint;
   cuotas: bigint;
   reclamado: bigint;
-  hash_prueba?: Uint8Array | null;
+  /** El reclamo, rubro por rubro. */
+  rubros: Rubro[];
   reclamo_en: bigint;
   mediacion_en: bigint;
   arbitraje_en: bigint;
@@ -145,8 +165,19 @@ export const arg = {
   u32: (n: number) => nativeToScVal(n, { type: "u32" }),
   u64: (n: bigint | number) => nativeToScVal(BigInt(n), { type: "u64" }),
   hash: (b: Uint8Array) => xdr.ScVal.scvBytes(Buffer.from(b)),
+  rubros: (rs: Rubro[]) =>
+    xdr.ScVal.scvVec(
+      rs.map((r) =>
+        xdr.ScVal.scvMap([
+          entrada("concepto", xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(r.concepto)])),
+          entrada("monto", arg.i128(r.monto)),
+          entrada("prueba", arg.hash(r.prueba)),
+        ]),
+      ),
+    ),
   terminos: (t: Terminos) =>
     xdr.ScVal.scvMap([
+      entrada("acta_entrada", arg.hash(t.acta_entrada)),
       entrada("arbitro", arg.direccion(t.arbitro)),
       entrada("fin", arg.u64(t.fin)),
       entrada("hash_contrato", arg.hash(t.hash_contrato)),
@@ -193,6 +224,7 @@ const ERRORES: Record<number, string> = {
   17: "La propuesta cambió: revisá el monto y el documento.",
   18: "La propuesta es de tu lado: la tiene que aceptar la otra parte.",
   19: "La tarifa del contrato no es válida.",
+  20: "El reclamo tiene que tener entre 1 y 10 rubros.",
 };
 
 export function mensajeDeError(e: unknown): string {
@@ -229,10 +261,21 @@ async function leer<T>(contractId: string, metodo: string, ...args: xdr.ScVal[])
   return scValToNative(sim.result!.retval) as T;
 }
 
-function normalizar(id: number, g: Omit<Garantia, "id"> & { estado: unknown }): Garantia {
-  // scValToNative devuelve los enums sin datos como ["Activa"].
-  const estado = (Array.isArray(g.estado) ? g.estado[0] : g.estado) as Estado;
-  return { ...g, id, estado };
+/** scValToNative devuelve los enums sin datos como ["Activa"]. */
+const enumNativo = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+
+/** Los rubros tal como llegan de la red, con el concepto como texto. */
+export function rubrosNativos(v: unknown): Rubro[] {
+  if (!Array.isArray(v)) return [];
+  return v.map((r: { concepto: unknown; monto: bigint; prueba: Uint8Array }) => ({
+    concepto: enumNativo(r.concepto) as Concepto,
+    monto: r.monto,
+    prueba: r.prueba,
+  }));
+}
+
+function normalizar(id: number, g: Omit<Garantia, "id"> & { estado: unknown; rubros: unknown }): Garantia {
+  return { ...g, id, estado: enumNativo(g.estado) as Estado, rubros: rubrosNativos(g.rubros) };
 }
 
 let configPromesa: Promise<Config> | null = null;
@@ -247,6 +290,11 @@ export const lectura = {
   acuerdo: (id: number) => leer<Acuerdo | null>(CONTRACT_ID, "acuerdo", arg.u64(id)),
   valorActual: (id: number) => leer<bigint>(CONTRACT_ID, "valor_actual", arg.u64(id)),
   retirable: (quien: string) => leer<bigint>(CONTRACT_ID, "retirable", arg.direccion(quien)),
+  /** Historial público de una cuenta. */
+  historial: async (quien: string) => {
+    const h = await leer<Record<keyof Historial, number | bigint>>(CONTRACT_ID, "historial", arg.direccion(quien));
+    return Object.fromEntries(Object.entries(h).map(([k, v]) => [k, Number(v)])) as Historial;
+  },
   /** Recibos rDEPO de una cuenta: lo que tiene depositado en garantías abiertas. */
   recibos: async (quien: string) => leer<bigint>((await lectura.config()).recibo, "balance", arg.direccion(quien)),
   /** Recibos en circulación: tiene que ser igual a lo guardado. */
@@ -339,8 +387,7 @@ export const accion = {
   depositar: (inquilino: string, g: Garantia) =>
     llamar(inquilino, "depositar", arg.u64(g.id), arg.terminos(g.terminos)),
   liberar: (quien: string, id: number) => llamar(quien, "liberar", arg.u64(id)),
-  reclamar: (quien: string, id: number, monto: bigint, prueba: Uint8Array) =>
-    llamar(quien, "reclamar", arg.u64(id), arg.i128(monto), arg.hash(prueba)),
+  reclamar: (quien: string, id: number, rubros: Rubro[]) => llamar(quien, "reclamar", arg.u64(id), arg.rubros(rubros)),
   aceptarReclamo: (quien: string, id: number) => llamar(quien, "aceptar_reclamo", arg.u64(id)),
   disputar: (quien: string, id: number) => llamar(quien, "disputar", arg.u64(id)),
   proponerAcuerdo: (quien: string, id: number, alPropietario: bigint, doc: Uint8Array) =>
@@ -376,6 +423,13 @@ export type Movimiento = {
   enlace: string;
 };
 
+const RUBRO_CORTO: Record<Concepto, string> = {
+  RentaImpaga: "renta",
+  Servicios: "servicios",
+  Danos: "daños",
+  Limpieza: "limpieza",
+};
+
 /** Convierte un evento del contrato en un movimiento legible. */
 export function aMovimiento(
   id: string,
@@ -404,8 +458,13 @@ export function aMovimiento(
       return { ...base, monto: -(datos.monto as bigint), cuenta: datos.destino as string };
     case "pago_retenido":
       return { ...base, cuenta: nativo(1) as string, motivo: `Retenido ${usdc(datos.monto as bigint)} USDC` };
-    case "reclamo":
-      return { ...base, garantia, motivo: `Reclamo de ${usdc(datos.monto as bigint)} USDC` };
+    case "reclamo": {
+      const rubros = rubrosNativos(datos.rubros);
+      const detalle = rubros.length
+        ? `: ${rubros.map((r) => `${RUBRO_CORTO[r.concepto] ?? r.concepto} ${usdc(r.monto)}`).join(", ")}`
+        : "";
+      return { ...base, garantia, motivo: `Reclamo de ${usdc(datos.monto as bigint)} USDC${detalle}` };
+    }
     case "cerrada":
       return { ...base, garantia, motivo: motivo(nativo(2)) };
     case "acuerdo_propuesto":

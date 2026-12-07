@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { HistorialDe } from "./Historial";
 import { accion, cuenta, friendbot, lectura, mensajeDeError, usdc } from "./stellar";
 
 type Datos = { existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint; recibos?: bigint };
@@ -69,6 +70,7 @@ export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: numb
               </span>
             )}
           </span>
+          <HistorialDe cuenta={yo} titulo="Tu historial" />
           {(datos.usdc ?? 0n) === 0n && (
             <a href="https://faucet.circle.com/" target="_blank" rel="noreferrer">
               Pedir USDC de prueba a Circle (red Stellar)

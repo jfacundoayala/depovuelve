@@ -11,10 +11,14 @@ import {
   lectura,
   mensajeDeError,
   usdc,
+  CONCEPTOS,
   type Acuerdo,
+  type Concepto,
   type Estado,
   type Garantia,
+  type Rubro,
 } from "./stellar";
+import { HistorialDe } from "./Historial";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
 
 const ESTADOS: Record<Estado, string> = {
@@ -201,10 +205,21 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             <dd>{usdc(g.saldo)} USDC</dd>
           </>
         )}
+        <dt>Acta de entrada</dt>
+        <dd title={hex(t.acta_entrada)}>{hex(t.acta_entrada).slice(0, 12)}…</dd>
         {g.reclamado > 0n && (
           <>
             <dt>Reclamado</dt>
-            <dd title={g.hash_prueba ? hex(g.hash_prueba) : ""}>{usdc(g.reclamado)} USDC con prueba</dd>
+            <dd>
+              {usdc(g.reclamado)} USDC
+              <ul className="rubros">
+                {g.rubros.map((r, i) => (
+                  <li key={i} title={`Prueba ${hex(r.prueba)}`}>
+                    {CONCEPTOS[r.concepto] ?? r.concepto}: {usdc(r.monto)}
+                  </li>
+                ))}
+              </ul>
+            </dd>
           </>
         )}
         {g.estado === "Cerrada" && (
@@ -230,6 +245,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
       </dl>
 
       <Plazo g={g} ahora={ahora} vence={vence} />
+      {g.estado === "Creada" && <HistorialDe cuenta={t.inquilino} titulo="Historial del inquilino" />}
 
       {acuerdo && (
         <p className="nota">
@@ -243,6 +259,10 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         {/* ---- Inicio ---- */}
         {g.estado === "Creada" && soy.inquilino && (
           <>
+            <Comprobar
+              texto="Antes de depositar, subí el acta de entrada que firmaste para comprobar que es la misma"
+              hash={t.acta_entrada}
+            />
             <button
               disabled={ocupado || (permiso ?? 0n) >= t.monto}
               onClick={() => hacer(() => accion.aprobar(yo!, t.monto))}
@@ -270,14 +290,10 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
           </button>
         )}
         {g.estado === "Activa" && soy.administra && ahora >= fin && ahora < vence.reclamo && (
-          <MontoYDocumento
-            etiqueta="Monto a reclamar"
+          <Reclamo
             maximo={g.saldo}
-            documento="la prueba (fotos, facturas o acta de entrega)"
-            boton="Reclamar"
-            nota="Lo que no reclames vuelve al inquilino en el acto."
             ocupado={ocupado}
-            alEnviar={(m, h) => hacer(() => accion.reclamar(yo!, g.id, m, h))}
+            alEnviar={(rubros) => hacer(() => accion.reclamar(yo!, g.id, rubros))}
           />
         )}
         {g.estado === "Activa" && yo && ahora >= vence.reclamo && (
@@ -440,6 +456,98 @@ function MontoYDocumento(p: {
       </button>
       {p.nota && <small>{p.nota}</small>}
       {error && <span className="error">{error}</span>}
+    </div>
+  );
+}
+
+/** Un rubro del reclamo mientras se completa. */
+type Fila = { concepto: Concepto; monto: string; archivo?: File };
+
+/**
+ * El reclamo por rubros: cada uno con su concepto, su monto y su prueba. Solo
+ * se guarda la huella de cada prueba.
+ */
+function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro[]) => void }) {
+  const [filas, setFilas] = useState<Fila[]>([{ concepto: "Danos", monto: "" }]);
+  const [error, setError] = useState<string>();
+  const cambiar = (i: number, f: Partial<Fila>) => setFilas((fs) => fs.map((x, j) => (j === i ? { ...x, ...f } : x)));
+  const montos = filas.map((f) => aUnidad(f.monto));
+  const total = montos.reduce<bigint>((a, m) => a + (m ?? 0n), 0n);
+
+  async function enviar() {
+    if (montos.some((m) => m === null || m <= 0n)) return setError("Cada rubro necesita un monto mayor a 0.");
+    if (total > p.maximo) return setError(`El total no puede pasar de ${usdc(p.maximo)} USDC.`);
+    if (filas.some((f) => !f.archivo)) return setError("Cada rubro necesita su prueba. Solo se guarda su huella.");
+    setError(undefined);
+    const rubros = await Promise.all(
+      filas.map(async (f, i) => ({ concepto: f.concepto, monto: montos[i]!, prueba: await huella(f.archivo!) })),
+    );
+    p.alEnviar(rubros);
+  }
+
+  return (
+    <div className="subform">
+      <small>
+        Reclamá por rubro, cada uno con su prueba: recibos de agua o luz, fotos comparadas con el acta de entrada,
+        facturas. El desgaste normal no se cobra.
+      </small>
+      {filas.map((f, i) => (
+        <div key={i} className="rubro">
+          <select value={f.concepto} onChange={(e) => cambiar(i, { concepto: e.target.value as Concepto })}>
+            {(Object.keys(CONCEPTOS) as Concepto[]).map((c) => (
+              <option key={c} value={c}>
+                {CONCEPTOS[c]}
+              </option>
+            ))}
+          </select>
+          <input
+            placeholder="Monto (USDC)"
+            value={f.monto}
+            onChange={(e) => cambiar(i, { monto: e.target.value })}
+            inputMode="decimal"
+          />
+          <input type="file" aria-label="Prueba" onChange={(e) => cambiar(i, { archivo: e.target.files?.[0] })} />
+          {filas.length > 1 && (
+            <button type="button" className="secundario" onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}>
+              Quitar
+            </button>
+          )}
+        </div>
+      ))}
+      {filas.length < 10 && (
+        <button
+          type="button"
+          className="secundario"
+          onClick={() => setFilas((fs) => [...fs, { concepto: "Servicios", monto: "" }])}
+        >
+          Agregar rubro
+        </button>
+      )}
+      <button disabled={p.ocupado} onClick={enviar}>
+        Reclamar {usdc(total)} USDC
+      </button>
+      <small>Lo que no reclames vuelve al inquilino en el acto.</small>
+      {error && <span className="error">{error}</span>}
+    </div>
+  );
+}
+
+/** Compara un archivo con una huella guardada en el contrato. */
+function Comprobar(p: { texto: string; hash: Uint8Array }) {
+  const [coincide, setCoincide] = useState<boolean>();
+  async function revisar(archivo?: File) {
+    setCoincide(archivo ? hex(await huella(archivo)) === hex(p.hash) : undefined);
+  }
+  return (
+    <div className="subform">
+      <label className="archivo">
+        <small>{p.texto}</small>
+        <input type="file" onChange={(e) => revisar(e.target.files?.[0])} />
+      </label>
+      {coincide === true && <span className="ok">Es la misma acta.</span>}
+      {coincide === false && (
+        <span className="error">Ese archivo no es el acta que cargó la inmobiliaria. No deposites.</span>
+      )}
     </div>
   );
 }
