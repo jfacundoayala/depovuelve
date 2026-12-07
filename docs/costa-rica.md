@@ -100,5 +100,5 @@ textos, el README y quién es el usuario.
    nuestro contrato? Con Trustless Work se gana afinidad con el jurado y se pierden el recibo, la
    tarifa y las reglas propias.
 2. ¿Quién paga en Costa Rica? No sabemos cómo trabajan los corredores de bienes raíces con los depósitos (**sin verificar**).
-   Hay que validarlo con conversaciones reales.
+   Hay que validarlo con conversaciones reales. La competencia y la comparación con Fidedigno están en `competencia.md`.
 3. ¿Hay que limitar el monto a un mes en el contrato o solo sugerirlo en la web?
