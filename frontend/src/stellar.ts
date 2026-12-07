@@ -37,11 +37,13 @@ const horizon = new Horizon.Server(HORIZON_URL);
 
 // ---------- Tipos del contrato ----------
 
-export type Estado = "Creada" | "Activa" | "Reclamada" | "EnDisputa" | "Cerrada" | "Cancelada";
-export type Plazos = { reclamo: bigint; respuesta: bigint; mediador: bigint };
+export type Estado = "Creada" | "Activa" | "Reclamada" | "EnMediacion" | "EnArbitraje" | "Cerrada" | "Cancelada";
+export type Plazos = { reclamo: bigint; respuesta: bigint; mediacion: bigint; arbitraje: bigint };
 export type Terminos = {
+  propietario: string;
   inquilino: string;
   mediador: string;
+  arbitro: string;
   monto: bigint;
   fin: bigint;
   plazos: Plazos;
@@ -49,18 +51,40 @@ export type Terminos = {
 };
 export type Garantia = {
   id: number;
-  propietario: string;
+  /** La inmobiliaria (o el propietario, si alquila directo). */
+  administra: string;
   terminos: Terminos;
   estado: Estado;
+  tarifa: bigint;
   saldo: bigint;
+  cuotas: bigint;
   reclamado: bigint;
-  hash_prueba?: Uint8Array;
+  hash_prueba?: Uint8Array | null;
   reclamo_en: bigint;
-  disputa_en: bigint;
+  mediacion_en: bigint;
+  arbitraje_en: bigint;
   al_propietario: bigint;
   al_inquilino: bigint;
+  rendimiento: bigint;
+  hash_cierre?: Uint8Array | null;
 };
-export type Totales = { depositado: bigint; al_inquilino: bigint; al_propietario: bigint; en_guarda: bigint };
+export type Config = {
+  token: string;
+  tesoreria: string;
+  tarifa: bigint;
+  min_plazo: bigint;
+  recibo: string;
+  boveda?: string | null;
+};
+export type Acuerdo = { por: string; al_propietario: bigint; hash: Uint8Array };
+export type Totales = {
+  depositado: bigint;
+  al_inquilino: bigint;
+  al_propietario: bigint;
+  en_guarda: bigint;
+  tarifas: bigint;
+  rendimiento: bigint;
+};
 
 // ---------- Wallet (Stellar Wallets Kit, cargado aparte) ----------
 
@@ -124,6 +148,7 @@ export const arg = {
   hash: (b: Uint8Array) => xdr.ScVal.scvBytes(Buffer.from(b)),
   terminos: (t: Terminos) =>
     xdr.ScVal.scvMap([
+      entrada("arbitro", arg.direccion(t.arbitro)),
       entrada("fin", arg.u64(t.fin)),
       entrada("hash_contrato", arg.hash(t.hash_contrato)),
       entrada("inquilino", arg.direccion(t.inquilino)),
@@ -132,11 +157,13 @@ export const arg = {
       entrada(
         "plazos",
         xdr.ScVal.scvMap([
-          entrada("mediador", arg.u64(t.plazos.mediador)),
+          entrada("arbitraje", arg.u64(t.plazos.arbitraje)),
+          entrada("mediacion", arg.u64(t.plazos.mediacion)),
           entrada("reclamo", arg.u64(t.plazos.reclamo)),
           entrada("respuesta", arg.u64(t.plazos.respuesta)),
         ]),
       ),
+      entrada("propietario", arg.direccion(t.propietario)),
     ]),
 };
 
@@ -149,19 +176,24 @@ function entrada(clave: string, valor: xdr.ScVal) {
 
 const ERRORES: Record<number, string> = {
   1: "El monto no es válido.",
-  2: "Propietario, inquilino y mediador tienen que ser tres cuentas distintas.",
+  2: "Inquilino, mediador y árbitro tienen que ser cuentas distintas entre sí y de la inmobiliaria y el propietario.",
   3: "Algún plazo es más corto que el mínimo de este contrato o pasa de un año.",
   4: "La fecha de fin no es válida (ya pasó o está a más de 10 años).",
   5: "Esa garantía no existe.",
   6: "La garantía no está en el estado que necesita esta acción.",
-  7: "Los términos no coinciden con los que creó el propietario.",
+  7: "Los términos no coinciden con los que cargó la inmobiliaria.",
   8: "Todavía no terminó el alquiler.",
   9: "El plazo para esta acción ya venció.",
   10: "Todavía corre el plazo: esta acción se habilita cuando venza.",
   11: "El reclamo no puede superar lo que hay guardado.",
-  12: "El laudo no puede superar lo reclamado.",
+  12: "El reparto no puede darle al propietario más de lo reclamado.",
   13: "Falta la huella del documento.",
   14: "No hay nada para retirar.",
+  15: "Esa cuenta no es parte de esta garantía.",
+  16: "No hay una propuesta de acuerdo abierta.",
+  17: "La propuesta cambió: revisá el monto y el documento.",
+  18: "La propuesta es de tu lado: la tiene que aceptar la otra parte.",
+  19: "La tarifa del contrato no es válida.",
 };
 
 export function mensajeDeError(e: unknown): string {
@@ -204,12 +236,22 @@ function normalizar(id: number, g: Omit<Garantia, "id"> & { estado: unknown }): 
   return { ...g, id, estado };
 }
 
+let configPromesa: Promise<Config> | null = null;
+
 export const lectura = {
   cantidad: async () => Number(await leer<bigint>(CONTRACT_ID, "cantidad")),
   totales: () => leer<Totales>(CONTRACT_ID, "totales"),
-  minPlazo: async () => Number(await leer<bigint>(CONTRACT_ID, "min_plazo")),
+  /** Token, tesorería, tarifa, plazo mínimo, recibo y bóveda. No cambia nunca. */
+  config: () => (configPromesa ??= leer<Config>(CONTRACT_ID, "config")),
   garantia: async (id: number) => normalizar(id, await leer(CONTRACT_ID, "obtener", arg.u64(id))),
+  /** La propuesta de acuerdo abierta de una garantía, o null. */
+  acuerdo: (id: number) => leer<Acuerdo | null>(CONTRACT_ID, "acuerdo", arg.u64(id)),
+  valorActual: (id: number) => leer<bigint>(CONTRACT_ID, "valor_actual", arg.u64(id)),
   retirable: (quien: string) => leer<bigint>(CONTRACT_ID, "retirable", arg.direccion(quien)),
+  /** Recibos rUSDC de una cuenta: lo que tiene depositado en garantías abiertas. */
+  recibos: async (quien: string) => leer<bigint>((await lectura.config()).recibo, "balance", arg.direccion(quien)),
+  /** Recibos en circulación: tiene que ser igual a lo guardado. */
+  recibosTotal: async () => leer<bigint>((await lectura.config()).recibo, "total"),
   saldoUsdc: (quien: string) => leer<bigint>(USDC_ID, "balance", arg.direccion(quien)),
   permiso: (de: string) => leer<bigint>(USDC_ID, "allowance", arg.direccion(de), arg.direccion(CONTRACT_ID)),
   /** Las últimas `n` garantías, de la más nueva a la más vieja. */
@@ -273,20 +315,21 @@ export const accion = {
     const r = await horizon.submitTransaction(TransactionBuilder.fromXDR(firmada, PASSPHRASE));
     return { hash: r.hash };
   },
-  crear: (propietario: string, t: Terminos) =>
-    llamar<bigint>(propietario, "crear", arg.direccion(propietario), arg.terminos(t)),
+  /** La inmobiliaria crea la garantía. Antes aprueba al contrato por la tarifa. */
+  crear: (administra: string, t: Terminos) =>
+    llamar<bigint>(administra, "crear", arg.direccion(administra), arg.terminos(t)),
   cancelar: (quien: string, id: number) => llamar(quien, "cancelar", arg.u64(id)),
   /**
-   * Paso 1 del depósito: el inquilino aprueba al contrato en el token USDC por
+   * Paso 1 de cada cobro: quien paga aprueba al contrato en el token USDC por
    * el monto exacto. El permiso vence en un día si no se usa.
    */
-  aprobar: async (inquilino: string, monto: bigint) => {
+  aprobar: async (quien: string, monto: bigint) => {
     const vence = (await lectura.ledger()) + LEDGERS_POR_DIA;
     return enviarSoroban(
-      inquilino,
+      quien,
       new Contract(USDC_ID).call(
         "approve",
-        arg.direccion(inquilino),
+        arg.direccion(quien),
         arg.direccion(CONTRACT_ID),
         arg.i128(monto),
         arg.u32(vence),
@@ -301,8 +344,16 @@ export const accion = {
     llamar(quien, "reclamar", arg.u64(id), arg.i128(monto), arg.hash(prueba)),
   aceptarReclamo: (quien: string, id: number) => llamar(quien, "aceptar_reclamo", arg.u64(id)),
   disputar: (quien: string, id: number) => llamar(quien, "disputar", arg.u64(id)),
-  laudar: (quien: string, id: number, alPropietario: bigint) =>
-    llamar(quien, "laudar", arg.u64(id), arg.i128(alPropietario)),
+  proponerAcuerdo: (quien: string, id: number, alPropietario: bigint, doc: Uint8Array) =>
+    llamar(quien, "proponer_acuerdo", arg.u64(id), arg.direccion(quien), arg.i128(alPropietario), arg.hash(doc)),
+  aceptarAcuerdo: (quien: string, id: number, a: Acuerdo) =>
+    llamar(quien, "aceptar_acuerdo", arg.u64(id), arg.direccion(quien), arg.i128(a.al_propietario), arg.hash(a.hash)),
+  registrarActa: (quien: string, id: number, alPropietario: bigint, acta: Uint8Array) =>
+    llamar(quien, "registrar_acta", arg.u64(id), arg.i128(alPropietario), arg.hash(acta)),
+  sinAcuerdo: (quien: string, id: number, acta: Uint8Array) => llamar(quien, "sin_acuerdo", arg.u64(id), arg.hash(acta)),
+  pasarAArbitraje: (quien: string, id: number) => llamar(quien, "pasar_a_arbitraje", arg.u64(id)),
+  laudar: (quien: string, id: number, alPropietario: bigint, laudo: Uint8Array) =>
+    llamar(quien, "laudar", arg.u64(id), arg.i128(alPropietario), arg.hash(laudo)),
   devolverSinReclamo: (quien: string, id: number) => llamar(quien, "devolver_sin_reclamo", arg.u64(id)),
   ejecutarReclamoFirme: (quien: string, id: number) => llamar(quien, "ejecutar_reclamo_firme", arg.u64(id)),
   liquidarSinLaudo: (quien: string, id: number) => llamar(quien, "liquidar_sin_laudo", arg.u64(id)),
@@ -343,6 +394,11 @@ export function aMovimiento(
   const garantia = typeof nativo(1) === "bigint" ? Number(nativo(1)) : undefined;
   const motivo = (v: unknown) => (Array.isArray(v) ? String(v[0]) : v === undefined ? undefined : String(v));
   switch (tipo) {
+    case "creada": {
+      // La tarifa entra al contrato al crear y queda retenida hasta el depósito.
+      const tarifa = datos.tarifa as bigint;
+      return { ...base, garantia, monto: tarifa > 0n ? tarifa : undefined, cuenta: nativo(2) as string, motivo: "Tarifa" };
+    }
     case "depositada":
       return { ...base, garantia, monto: datos.monto as bigint, cuenta: nativo(2) as string };
     case "pago":
@@ -355,6 +411,8 @@ export function aMovimiento(
       return { ...base, garantia, motivo: `Reclamo de ${usdc(datos.monto as bigint)} USDC` };
     case "cerrada":
       return { ...base, garantia, motivo: motivo(nativo(2)) };
+    case "acuerdo_propuesto":
+      return { ...base, garantia, cuenta: nativo(2) as string, motivo: `Propone ${usdc(datos.al_propietario as bigint)} USDC al propietario` };
     default:
       return { ...base, garantia };
   }

@@ -43,6 +43,21 @@ describe("movimientos", () => {
     expect(m).toMatchObject({ tipo: "pago", garantia: 3, monto: -7n, cuenta, motivo: "Laudo" });
   });
 
+  it("la tarifa entra al crear la garantía", () => {
+    const m = aMovimiento("4", 0, [sym("creada"), u64(2), dir, dir], mapa({ monto: i128(9n), tarifa: i128(300n) }), "x");
+    expect(m).toMatchObject({ tipo: "creada", garantia: 2, monto: 300n, cuenta });
+  });
+
+  it("sin tarifa, crear no mueve plata", () => {
+    const m = aMovimiento("5", 0, [sym("creada"), u64(2), dir, dir], mapa({ monto: i128(9n), tarifa: i128(0n) }), "x");
+    expect(m.monto).toBeUndefined();
+  });
+
+  it("el cierre trae su motivo", () => {
+    const m = aMovimiento("6", 0, [sym("cerrada"), u64(5), xdr.ScVal.scvVec([sym("ActaMediacion")])], mapa({}), "x");
+    expect(m).toMatchObject({ tipo: "cerrada", garantia: 5, motivo: "ActaMediacion" });
+  });
+
   it("un reclamo no mueve plata", () => {
     const m = aMovimiento(
       "3",
