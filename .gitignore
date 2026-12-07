@@ -22,3 +22,6 @@ test_snapshots/
 
 # Wasm compilado (se genera con scripts/contratos.sh build)
 wasm/
+
+# Cache de TypeScript
+*.tsbuildinfo
