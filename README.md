@@ -20,6 +20,10 @@ garantía aparece en el capítulo de reglas especiales para la vivienda de cará
 Fuente: [texto de la Ley 7527 en Justia Costa Rica](https://costa-rica.justia.com/nacionales/leyes/ley-7527/gdoc)
 (copia no oficial; el texto oficial está en el SCIJ de la Procuraduría General de la República).
 
+**Para quién es.** Para las inmobiliarias de Costa Rica que alquilan en dólares: dejan de custodiar
+depósitos ajenos y pagan una tarifa fija por garantía. Para el inquilino, que ve su depósito a salvo
+y lo recupera sin depender de nadie, y para el propietario que alquila directo, que hace él de inmobiliaria.
+
 **El caso de ejemplo.** Una inquilina deposita 1.200 USDC. Al terminar el alquiler la inmobiliaria
 reclama 300 en tres rubros (renta, agua y daños), cada uno con la huella de su prueba, y en la
 misma transacción vuelven 900 a la inquilina. Ella disputa, van a conciliación y el conciliador
