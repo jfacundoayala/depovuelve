@@ -288,7 +288,10 @@ const ERRORES: Record<number, string> = {
   17: "La propuesta cambió: revisá el monto y el documento.",
   18: "La propuesta es de tu lado: la tiene que aceptar la otra parte.",
   19: "La tarifa del contrato no es válida.",
-  20: "El reclamo tiene que tener entre 1 y 10 rubros.",
+  20: "El reclamo tiene que tener entre 1 y 10 rubros, cada uno con su propia prueba.",
+  21: "Ninguna parte puede ser el propio contrato ni el recibo.",
+  22: "La bóveda no aceptó el depósito.",
+  23: "La cuenta está congelada por el emisor del USDC: solo puede cobrar en ella misma.",
 };
 
 export function mensajeDeError(e: unknown): string {

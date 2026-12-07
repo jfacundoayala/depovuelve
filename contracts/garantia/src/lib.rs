@@ -268,6 +268,12 @@ pub enum Error {
     MismaParte = 18,
     TarifaInvalida = 19,
     RubrosInvalidos = 20,
+    /// Un rol es el propio contrato, el recibo o la bóveda.
+    CuentaInvalida = 21,
+    /// La bóveda no entregó cuotas por el depósito.
+    BovedaInvalida = 22,
+    /// La cuenta está congelada por el emisor: solo puede cobrar en ella misma.
+    CuentaCongelada = 23,
 }
 
 #[contractevent]
@@ -562,6 +568,9 @@ impl GarantiaContract {
         if let Some(b) = &cfg.boveda {
             usdc.transfer(&contrato, b, &monto);
             g.cuotas = BovedaClient::new(&env, b).depositar(&contrato, &monto);
+            if g.cuotas <= 0 {
+                return Err(Error::BovedaInvalida);
+            }
         }
         g.saldo = monto;
         g.estado = Estado::Activa;
@@ -624,11 +633,15 @@ impl GarantiaContract {
             return Err(Error::RubrosInvalidos);
         }
         let mut monto: i128 = 0;
-        for r in rubros.iter() {
+        for (i, r) in rubros.iter().enumerate() {
             if r.monto <= 0 {
                 return Err(Error::MontoInvalido);
             }
             no_vacio(&r.prueba)?;
+            // La misma prueba no puede sostener dos rubros.
+            if rubros.iter().skip(i + 1).any(|o| o.prueba == r.prueba) {
+                return Err(Error::RubrosInvalidos);
+            }
             monto = monto
                 .checked_add(r.monto)
                 .ok_or(Error::ReclamoExcedeSaldo)?;
@@ -873,8 +886,15 @@ impl GarantiaContract {
 
     /// Cobra un pago que quedó retenido porque la cuenta no podía recibir el
     /// token (por ejemplo, borró su línea de confianza). Lo manda a `destino`.
+    /// Una cuenta que el emisor congeló solo puede cobrar en ella misma: el
+    /// contrato no sirve para saltear un congelamiento.
     pub fn retirar(env: Env, cuenta: Address, destino: Address) -> Result<i128, Error> {
         cuenta.require_auth();
+        if destino != cuenta
+            && !token::StellarAssetClient::new(&env, &config(&env).token).authorized(&cuenta)
+        {
+            return Err(Error::CuentaCongelada);
+        }
         let key = DataKey::Retirable(cuenta.clone());
         let monto: i128 = env.storage().persistent().get(&key).unwrap_or(0);
         if monto <= 0 {
@@ -970,12 +990,30 @@ fn validar(env: &Env, administra: &Address, t: &Terminos) -> Result<(), Error> {
     {
         return Err(Error::PartesRepetidas);
     }
-    let min = config(env).min_plazo;
+    // Ningún rol puede ser el propio contrato, el recibo o la bóveda: lo que
+    // se les pagara quedaría trabado o regalado.
+    let cfg = config(env);
+    let mut internas = Vec::new(env);
+    internas.push_back(env.current_contract_address());
+    internas.push_back(cfg.recibo.clone());
+    if let Some(b) = &cfg.boveda {
+        internas.push_back(b.clone());
+    }
+    for rol in [&t.propietario, &t.inquilino, &t.mediador, &t.arbitro] {
+        if internas.contains(rol) {
+            return Err(Error::CuentaInvalida);
+        }
+    }
     let p = &t.plazos;
     for x in [p.reclamo, p.respuesta, p.mediacion, p.arbitraje] {
-        if x < min || x > MAX_PLAZO {
+        if x < cfg.min_plazo || x > MAX_PLAZO {
             return Err(Error::PlazoInvalido);
         }
+    }
+    // Las acciones del alquiler prescriben en un año (art. 120, Ley 7527):
+    // reclamo, respuesta, conciliación y arbitraje tienen que entrar en ese año.
+    if p.reclamo + p.respuesta + p.mediacion + p.arbitraje > MAX_PLAZO {
+        return Err(Error::PlazoInvalido);
     }
     let now = ahora(env);
     if t.fin <= now || t.fin > now + MAX_DURACION {
@@ -1053,13 +1091,19 @@ fn sacar(env: &Env, g: &mut Garantia, capital: i128) -> i128 {
     let cfg = config(env);
     let real = match &cfg.boveda {
         Some(b) if g.cuotas > 0 => {
+            // Redondea hacia arriba para no pedir 0 cuotas, con tope en las que hay.
             let cuotas = if capital == g.saldo {
                 g.cuotas
             } else {
-                g.cuotas * capital / g.saldo
+                ((g.cuotas * capital + g.saldo - 1) / g.saldo).min(g.cuotas)
             };
             g.cuotas -= cuotas;
-            BovedaClient::new(env, b).retirar(&env.current_contract_address(), &cuotas)
+            // Lo que vale es el USDC que llegó de verdad, no lo que dice la bóveda.
+            let contrato = env.current_contract_address();
+            let usdc = token::TokenClient::new(env, &cfg.token);
+            let antes = usdc.balance(&contrato);
+            BovedaClient::new(env, b).retirar(&contrato, &cuotas);
+            usdc.balance(&contrato) - antes
         }
         _ => capital,
     };
@@ -1158,8 +1202,9 @@ fn cerrar(
     .publish(env);
 }
 
-/// Suma una garantía cerrada al historial del inquilino, de la administradora
-/// y del propietario (una sola vez si administra el mismo propietario).
+/// Suma una garantía cerrada al historial del inquilino y de la administradora,
+/// las dos cuentas que firmaron. El propietario no firma al crear, así que no
+/// se le anota nada: nadie puede ensuciar el historial de un tercero.
 fn anotar_historial(env: &Env, g: &Garantia) {
     let disputa = g.mediacion_en > 0;
     let reclamo = g.reclamado > 0;
@@ -1173,22 +1218,15 @@ fn anotar_historial(env: &Env, g: &Garantia) {
             h.disputas += 1;
         }
     });
-    let mut duenos = Vec::new(env);
-    duenos.push_back(g.administra.clone());
-    if g.terminos.propietario != g.administra {
-        duenos.push_back(g.terminos.propietario.clone());
-    }
-    for d in duenos.iter() {
-        anotar(env, &d, |h| {
-            h.como_dueno += 1;
-            if reclamo {
-                h.con_reclamo += 1;
-            }
-            if disputa {
-                h.disputas += 1;
-            }
-        });
-    }
+    anotar(env, &g.administra, |h| {
+        h.como_dueno += 1;
+        if reclamo {
+            h.con_reclamo += 1;
+        }
+        if disputa {
+            h.disputas += 1;
+        }
+    });
 }
 
 fn anotar(env: &Env, cuenta: &Address, cambio: impl FnOnce(&mut Historial)) {

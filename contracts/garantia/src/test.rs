@@ -304,6 +304,20 @@ fn validaciones_al_crear() {
     x.acta_entrada = BytesN::from_array(&t.env, &[0; 32]);
     probar(x, Error::HashVacio);
 
+    let mut x = terminos(&t);
+    x.propietario = t.c.address.clone();
+    probar(x, Error::CuentaInvalida);
+
+    let mut x = terminos(&t);
+    x.arbitro = t.c.config().recibo;
+    probar(x, Error::CuentaInvalida);
+
+    // Reclamo, respuesta, conciliación y arbitraje no pueden pasar de un año.
+    let mut x = terminos(&t);
+    x.plazos.mediacion = 200 * DIA;
+    x.plazos.arbitraje = 200 * DIA;
+    probar(x, Error::PlazoInvalido);
+
     // El dueño que alquila directo puede ser administradora y propietario.
     let mut x = terminos(&t);
     x.propietario = t.administra.clone();
@@ -581,13 +595,33 @@ fn un_pago_que_no_entra_queda_para_retirar() {
     t.c.liberar(&id);
     assert_eq!(t.c.obtener(&id).estado, Estado::Cerrada);
     assert_eq!(t.c.retirable(&t.inquilino), MONTO);
+    // Congelada, no puede mandar la plata a otra cuenta.
     let otra = Address::generate(&t.env);
+    assert_eq!(
+        t.c.try_retirar(&t.inquilino, &otra),
+        Err(Ok(Error::CuentaCongelada))
+    );
+    assert_eq!(t.c.retirable(&t.inquilino), MONTO);
+    // Cuando el emisor la vuelve a autorizar, cobra.
+    StellarAssetClient::new(&t.env, &t.usdc.address).set_authorized(&t.inquilino, &true);
     assert_eq!(t.c.retirar(&t.inquilino, &otra), MONTO);
     assert_eq!(t.usdc.balance(&otra), MONTO);
     assert_eq!(
         t.c.try_retirar(&t.inquilino, &otra),
         Err(Ok(Error::NadaQueRetirar))
     );
+}
+
+#[test]
+fn la_cuenta_congelada_puede_cobrar_en_ella_misma() {
+    let t = setup();
+    t.sac.issuer().set_flag(IssuerFlags::RevocableFlag);
+    let id = activa(&t);
+    StellarAssetClient::new(&t.env, &t.usdc.address).set_authorized(&t.inquilino, &false);
+    t.c.liberar(&id);
+    // A sí misma no hay chequeo del contrato; el token decide (hoy la rechaza).
+    assert!(t.c.try_retirar(&t.inquilino, &t.inquilino).is_err());
+    assert_eq!(t.c.retirable(&t.inquilino), MONTO);
 }
 
 #[test]
@@ -886,12 +920,12 @@ fn el_historial_suma_cada_cierre() {
     assert_eq!(hi.disputas, 1);
     assert_eq!(hi.como_dueno, 0);
 
-    for d in [&t.administra, &t.propietario] {
-        let hd = t.c.historial(d);
-        assert_eq!(hd.como_dueno, 2);
-        assert_eq!(hd.con_reclamo, 1);
-        assert_eq!(hd.disputas, 1);
-    }
+    let hd = t.c.historial(&t.administra);
+    assert_eq!(hd.como_dueno, 2);
+    assert_eq!(hd.con_reclamo, 1);
+    assert_eq!(hd.disputas, 1);
+    // El propietario no firmó nada: nadie puede escribir en su historial.
+    assert_eq!(t.c.historial(&t.propietario), vacio);
     assert_eq!(t.c.historial(&t.mediador), vacio);
 }
 
@@ -908,4 +942,31 @@ fn el_dueno_que_administra_cuenta_una_sola_vez() {
     t.c.liberar(&id);
     assert_eq!(t.c.historial(&t.administra).como_dueno, 1);
     assert_eq!(t.c.historial(&t.inquilino).devueltas_completas, 1);
+}
+
+#[test]
+fn la_misma_prueba_no_sostiene_dos_rubros() {
+    let t = setup();
+    let id = activa(&t);
+    ir_a(&t, FIN);
+    let p = h(&t.env, 7);
+    let rubros = Vec::from_array(
+        &t.env,
+        [
+            Rubro {
+                concepto: Concepto::Danos,
+                monto: 100 * USDC,
+                prueba: p.clone(),
+            },
+            Rubro {
+                concepto: Concepto::Limpieza,
+                monto: 50 * USDC,
+                prueba: p,
+            },
+        ],
+    );
+    assert_eq!(
+        t.c.try_reclamar(&id, &rubros),
+        Err(Ok(Error::RubrosInvalidos))
+    );
 }
