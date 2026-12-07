@@ -15,12 +15,13 @@ import {
   type Estado,
   type Garantia,
 } from "./stellar";
+import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
 
 const ESTADOS: Record<Estado, string> = {
   Creada: "Esperando el depósito",
   Activa: "Plata guardada",
   Reclamada: "Reclamo abierto",
-  EnMediacion: "En mediación",
+  EnMediacion: "En conciliación",
   EnArbitraje: "En arbitraje",
   Cerrada: "Cerrada",
   Cancelada: "Cancelada",
@@ -94,6 +95,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
   const [ultima, setUltima] = useState<string>();
   const [permiso, setPermiso] = useState<bigint>();
   const [acuerdo, setAcuerdo] = useState<Acuerdo | null>();
+  const [tc, setTc] = useState<TipoDeCambio>();
 
   const ahora = Math.floor(Date.now() / 1000);
   const t = g.terminos;
@@ -119,6 +121,10 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
   }, [g.estado, soy.inquilino, yo, ultima]);
 
   useEffect(() => {
+    tipoDeCambio().then(setTc);
+  }, []);
+
+  useEffect(() => {
     if (enDisputa) lectura.acuerdo(g.id).then(setAcuerdo).catch(() => setAcuerdo(null));
   }, [enDisputa, g.id, ultima]);
 
@@ -140,7 +146,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
     soy.administra && (soy.propietario ? "propietario (alquila directo)" : "inmobiliaria"),
     soy.propietario && !soy.administra && "propietario",
     soy.inquilino && "inquilino",
-    soy.mediador && "mediador",
+    soy.mediador && "conciliador",
     soy.arbitro && "árbitro",
   ].filter(Boolean) as string[];
 
@@ -161,6 +167,11 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         ))}
       </header>
       <p className="monto">{usdc(t.monto)} USDC</p>
+      {tc && (
+        <small>
+          {enColones(t.monto, tc)}, {notaCambio(tc)}
+        </small>
+      )}
       <dl>
         {g.administra !== t.propietario && (
           <>
@@ -172,7 +183,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         <dd>{corta(t.propietario)}</dd>
         <dt>Inquilino</dt>
         <dd>{corta(t.inquilino)}</dd>
-        <dt>Mediador</dt>
+        <dt>Conciliador</dt>
         <dd>{corta(t.mediador)}</dd>
         <dt>Árbitro</dt>
         <dd>{corta(t.arbitro)}</dd>
@@ -282,7 +293,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
               Aceptar el reclamo
             </button>
             <button className="secundario" disabled={ocupado} onClick={() => hacer(() => accion.disputar(yo!, g.id))}>
-              Disputar: ir a mediación
+              Disputar: ir a conciliación
             </button>
           </>
         )}
@@ -309,7 +320,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
           />
         )}
 
-        {/* ---- Mediación ---- */}
+        {/* ---- Conciliación (en el contrato, "mediación") ---- */}
         {g.estado === "EnMediacion" && soy.mediador && ahora < vence.mediacion && (
           <>
             <MontoYDocumento
@@ -317,7 +328,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
               maximo={g.reclamado}
               documento="el acta de acuerdo"
               boton="Registrar acta de acuerdo"
-              nota="Registrás lo que las partes acordaron ante vos. El resto vuelve al inquilino."
+              nota="Registrás lo que las partes acordaron ante vos. El acta vale como cosa juzgada (Ley 7727, art. 9). El resto vuelve al inquilino."
               permiteCero
               ocupado={ocupado}
               alEnviar={(m, h) => hacer(() => accion.registrarActa(yo!, g.id, m, h))}
@@ -332,7 +343,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         )}
         {g.estado === "EnMediacion" && yo && ahora >= vence.mediacion && (
           <button disabled={ocupado} onClick={() => hacer(() => accion.pasarAArbitraje(yo, g.id))}>
-            Venció la mediación: pasar al árbitro
+            Venció la conciliación: pasar al árbitro
           </button>
         )}
 
@@ -343,7 +354,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             maximo={g.reclamado}
             documento="el laudo firmado"
             boton="Registrar laudo"
-            nota="Entre cero y lo reclamado. El resto vuelve al inquilino."
+            nota="Entre cero y lo reclamado. El laudo es inapelable (Ley 7727, art. 58). El resto vuelve al inquilino."
             permiteCero
             ocupado={ocupado}
             alEnviar={(m, h) => hacer(() => accion.laudar(yo!, g.id, m, h))}
@@ -378,7 +389,7 @@ function Plazo({ g, ahora, vence }: { g: Garantia; ahora: number; vence: Record<
   const textos: Partial<Record<Estado, string>> = {
     Activa: ahora < fin ? linea("Fin del alquiler", fin) : linea("Plazo para reclamar", vence.reclamo),
     Reclamada: linea("Plazo para responder", vence.respuesta),
-    EnMediacion: linea("Plazo de la mediación", vence.mediacion),
+    EnMediacion: linea("Plazo de la conciliación", vence.mediacion),
     EnArbitraje: linea("Plazo del árbitro", vence.arbitraje),
   };
   const texto = textos[g.estado];

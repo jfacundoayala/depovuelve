@@ -175,7 +175,7 @@ function entrada(clave: string, valor: xdr.ScVal) {
 
 const ERRORES: Record<number, string> = {
   1: "El monto no es válido.",
-  2: "Inquilino, mediador y árbitro tienen que ser cuentas distintas entre sí y de la inmobiliaria y el propietario.",
+  2: "Inquilino, conciliador y árbitro tienen que ser cuentas distintas entre sí y de la inmobiliaria y el propietario.",
   3: "Algún plazo es más corto que el mínimo de este contrato o pasa de un año.",
   4: "La fecha de fin no es válida (ya pasó o está a más de 10 años).",
   5: "Esa garantía no existe.",
