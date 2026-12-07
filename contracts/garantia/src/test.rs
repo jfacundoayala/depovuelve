@@ -1,84 +1,138 @@
 #![cfg(test)]
 
 use super::*;
+use garantia_boveda_prueba::{BovedaPrueba, BovedaPruebaClient};
 use soroban_sdk::{
     testutils::{
         Address as _, Events, IssuerFlags, Ledger, MockAuth, MockAuthInvoke, StellarAssetContract,
     },
     token::{StellarAssetClient, TokenClient},
-    Address, BytesN, Env, IntoVal,
+    Address, BytesN, Env, IntoVal, Val, Vec,
 };
+
+mod recibo {
+    soroban_sdk::contractimport!(file = "../../wasm/garantia_recibo.wasm");
+}
 
 /// 1 USDC con sus 7 decimales.
 const USDC: i128 = 10_000_000;
-/// Dos meses de un alquiler de 600 dólares.
-const MONTO: i128 = 1_200 * USDC;
+/// Un mes de un alquiler de USD 2.500.
+const MONTO: i128 = 2_500 * USDC;
+const TARIFA: i128 = 30 * USDC;
 const DIA: u64 = 24 * 60 * 60;
 const INICIO: u64 = 1_800_000_000;
-const FIN: u64 = INICIO + 365 * DIA;
+const FIN: u64 = INICIO + 730 * DIA;
 
 struct T<'a> {
     env: Env,
     c: GarantiaContractClient<'a>,
     usdc: TokenClient<'a>,
+    recibo: recibo::Client<'a>,
     sac: StellarAssetContract,
+    tesoreria: Address,
+    administra: Address,
     propietario: Address,
     inquilino: Address,
     mediador: Address,
+    arbitro: Address,
+    boveda: Option<BovedaPruebaClient<'a>>,
+    banco: Address,
 }
 
 fn h(env: &Env, n: u8) -> BytesN<32> {
     BytesN::from_array(env, &[n; 32])
 }
 
-fn setup<'a>() -> T<'a> {
+fn armar<'a>(con_boveda: bool) -> T<'a> {
     let env = Env::default();
     env.mock_all_auths();
     env.ledger().with_mut(|l| l.timestamp = INICIO);
 
-    let emisor = Address::generate(&env);
-    let sac = env.register_stellar_asset_contract_v2(emisor);
-    let propietario = Address::generate(&env);
-    let inquilino = Address::generate(&env);
-    let mediador = Address::generate(&env);
-    StellarAssetClient::new(&env, &sac.address()).mint(&inquilino, &(MONTO * 2));
+    let sac = env.register_stellar_asset_contract_v2(Address::generate(&env));
+    let mint = StellarAssetClient::new(&env, &sac.address());
+    let [tesoreria, administra, propietario, inquilino, mediador, arbitro, banco] =
+        core::array::from_fn(|_| Address::generate(&env));
+    mint.mint(&inquilino, &(MONTO * 2));
+    mint.mint(&administra, &(TARIFA * 10));
+    mint.mint(&banco, &(MONTO * 10));
 
-    let id = env.register(GarantiaContract, (sac.address(), MIN_PLAZO_PRODUCCION));
+    let boveda = con_boveda.then(|| {
+        let id = env.register(BovedaPrueba, (sac.address(), banco.clone()));
+        BovedaPruebaClient::new(&env, &id)
+    });
+    let wasm = env.deployer().upload_contract_wasm(recibo::WASM);
+    let id = env.register(
+        GarantiaContract,
+        (
+            sac.address(),
+            tesoreria.clone(),
+            TARIFA,
+            MIN_PLAZO_PRODUCCION,
+            wasm,
+            boveda.as_ref().map(|b| b.address.clone()),
+        ),
+    );
+    let c = GarantiaContractClient::new(&env, &id);
+    let recibo = recibo::Client::new(&env, &c.config().recibo);
     T {
-        c: GarantiaContractClient::new(&env, &id),
         usdc: TokenClient::new(&env, &sac.address()),
+        c,
+        recibo,
         env,
         sac,
+        tesoreria,
+        administra,
         propietario,
         inquilino,
         mediador,
+        arbitro,
+        boveda,
+        banco,
     }
+}
+
+fn setup<'a>() -> T<'a> {
+    armar(false)
 }
 
 fn terminos(t: &T) -> Terminos {
     Terminos {
+        propietario: t.propietario.clone(),
         inquilino: t.inquilino.clone(),
         mediador: t.mediador.clone(),
+        arbitro: t.arbitro.clone(),
         monto: MONTO,
         fin: FIN,
         plazos: Plazos {
             reclamo: 7 * DIA,
             respuesta: 7 * DIA,
-            mediador: 30 * DIA,
+            mediacion: 30 * DIA,
+            arbitraje: 30 * DIA,
         },
         hash_contrato: h(&t.env, 1),
     }
 }
 
-/// El inquilino aprueba al contrato por el monto, como hace la web.
+fn vence(t: &T) -> u32 {
+    t.env.ledger().sequence() + 1_000
+}
+
+/// La inmobiliaria aprueba la tarifa y crea la garantía.
+fn creada(t: &T) -> u64 {
+    t.usdc
+        .approve(&t.administra, &t.c.address, &TARIFA, &vence(t));
+    t.c.crear(&t.administra, &terminos(t))
+}
+
+/// El inquilino aprueba el monto, como hace la web.
 fn aprobar(t: &T, monto: i128) {
-    let vence = t.env.ledger().sequence() + 1_000;
-    t.usdc.approve(&t.inquilino, &t.c.address, &monto, &vence);
+    t.usdc
+        .approve(&t.inquilino, &t.c.address, &monto, &vence(t));
 }
 
 /// Crea y deposita una garantía. Devuelve el id.
 fn activa(t: &T) -> u64 {
-    let id = t.c.crear(&t.propietario, &terminos(t));
+    let id = creada(t);
     aprobar(t, MONTO);
     t.c.depositar(&id, &terminos(t));
     id
@@ -88,64 +142,111 @@ fn ir_a(t: &T, ts: u64) {
     t.env.ledger().with_mut(|l| l.timestamp = ts);
 }
 
-// ---------------------------------------------------------------- depósito
+/// Pasa a reclamo de `monto` justo al terminar el alquiler.
+fn reclamada(t: &T, monto: i128) -> u64 {
+    let id = activa(t);
+    ir_a(t, FIN);
+    t.c.reclamar(&id, &monto, &h(&t.env, 2));
+    id
+}
+
+/// La invariante central: recibos en circulación = capital guardado, y el
+/// contrato tiene al menos ese USDC (sin bóveda).
+fn cuadra(t: &T) {
+    let tot = t.c.totales();
+    assert_eq!(t.recibo.total(), tot.en_guarda);
+    if t.boveda.is_none() {
+        assert!(t.usdc.balance(&t.c.address) >= tot.en_guarda);
+    }
+}
+
+// ---------------------------------------------------------- despliegue
 
 #[test]
-fn deposito_con_approve_y_transfer_from() {
+fn el_recibo_lo_acuna_solo_este_contrato() {
     let t = setup();
-    let id = activa(&t);
-
-    assert_eq!(t.usdc.balance(&t.c.address), MONTO);
-    assert_eq!(t.usdc.balance(&t.inquilino), MONTO);
-    // El contrato usó todo lo aprobado: no le queda permiso para cobrar más.
-    assert_eq!(t.usdc.allowance(&t.inquilino, &t.c.address), 0);
-
-    let g = t.c.obtener(&id);
-    assert_eq!(g.estado, Estado::Activa);
-    assert_eq!(g.saldo, MONTO);
+    assert_eq!(t.recibo.admin(), t.c.address);
     assert_eq!(
-        t.c.totales(),
-        Totales {
-            depositado: MONTO,
-            al_inquilino: 0,
-            al_propietario: 0,
-            en_guarda: MONTO,
-        }
+        t.recibo.symbol(),
+        soroban_sdk::String::from_str(&t.env, "rUSDC")
+    );
+    assert_eq!(t.recibo.decimals(), 7);
+}
+
+// ------------------------------------------------------- tarifa y depósito
+
+#[test]
+fn la_tarifa_queda_retenida_hasta_el_deposito() {
+    let t = setup();
+    let id = creada(&t);
+    assert_eq!(t.usdc.balance(&t.c.address), TARIFA);
+    assert_eq!(t.usdc.balance(&t.tesoreria), 0);
+
+    aprobar(&t, MONTO);
+    t.c.depositar(&id, &terminos(&t));
+    assert_eq!(t.usdc.balance(&t.tesoreria), TARIFA);
+    assert_eq!(t.usdc.balance(&t.c.address), MONTO);
+    assert_eq!(t.c.totales().tarifas, TARIFA);
+}
+
+#[test]
+fn sin_aprobar_la_tarifa_no_se_crea() {
+    let t = setup();
+    assert!(t.c.try_crear(&t.administra, &terminos(&t)).is_err());
+    assert_eq!(t.c.cantidad(), 0);
+}
+
+#[test]
+fn cancelar_devuelve_la_tarifa() {
+    let t = setup();
+    let id = creada(&t);
+    t.c.cancelar(&id);
+    assert_eq!(t.usdc.balance(&t.administra), TARIFA * 10);
+    assert_eq!(t.usdc.balance(&t.c.address), 0);
+    aprobar(&t, MONTO);
+    assert_eq!(
+        t.c.try_depositar(&id, &terminos(&t)),
+        Err(Ok(Error::EstadoInvalido))
     );
 }
 
 #[test]
-fn sin_approve_el_deposito_falla() {
+fn deposito_con_approve_y_transfer_from_y_recibos() {
     let t = setup();
-    let id = t.c.crear(&t.propietario, &terminos(&t));
-    assert!(t.c.try_depositar(&id, &terminos(&t)).is_err());
-    assert_eq!(t.usdc.balance(&t.c.address), 0);
-    assert_eq!(t.c.obtener(&id).estado, Estado::Creada);
+    let id = activa(&t);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO);
+    // El contrato usó todo lo aprobado: no le queda permiso para cobrar más.
+    assert_eq!(t.usdc.allowance(&t.inquilino, &t.c.address), 0);
+    assert_eq!(t.recibo.balance(&t.inquilino), MONTO);
+    let g = t.c.obtener(&id);
+    assert_eq!((g.estado, g.saldo), (Estado::Activa, MONTO));
+    cuadra(&t);
 }
 
 #[test]
-fn approve_menor_al_monto_no_alcanza() {
+fn sin_approve_o_con_approve_menor_el_deposito_falla() {
     let t = setup();
-    let id = t.c.crear(&t.propietario, &terminos(&t));
+    let id = creada(&t);
+    assert!(t.c.try_depositar(&id, &terminos(&t)).is_err());
     aprobar(&t, MONTO - 1);
     assert!(t.c.try_depositar(&id, &terminos(&t)).is_err());
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
+    assert_eq!(t.recibo.total(), 0);
 }
 
 #[test]
 fn el_contrato_cobra_solo_el_monto_aunque_el_approve_sea_mayor() {
     let t = setup();
-    let id = t.c.crear(&t.propietario, &terminos(&t));
+    let id = creada(&t);
     aprobar(&t, MONTO * 2);
     t.c.depositar(&id, &terminos(&t));
-    assert_eq!(t.usdc.balance(&t.c.address), MONTO);
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO);
 }
 
 #[test]
 fn terminos_cambiados_no_se_depositan() {
     let t = setup();
-    let id = t.c.crear(&t.propietario, &terminos(&t));
+    let id = creada(&t);
     aprobar(&t, MONTO * 2);
     let mut otros = terminos(&t);
     otros.monto = MONTO * 2;
@@ -156,114 +257,81 @@ fn terminos_cambiados_no_se_depositan() {
 }
 
 #[test]
-fn no_se_deposita_dos_veces() {
-    let t = setup();
-    let id = activa(&t);
-    aprobar(&t, MONTO);
-    assert_eq!(
-        t.c.try_depositar(&id, &terminos(&t)),
-        Err(Ok(Error::EstadoInvalido))
-    );
-}
-
-#[test]
 fn validaciones_al_crear() {
     let t = setup();
+    t.usdc
+        .approve(&t.administra, &t.c.address, &(TARIFA * 10), &vence(&t));
+    let probar = |x: Terminos, e: Error| assert_eq!(t.c.try_crear(&t.administra, &x), Err(Ok(e)));
+
     let mut x = terminos(&t);
     x.monto = 0;
-    assert_eq!(
-        t.c.try_crear(&t.propietario, &x),
-        Err(Ok(Error::MontoInvalido))
-    );
+    probar(x, Error::MontoInvalido);
 
     let mut x = terminos(&t);
-    x.mediador = t.propietario.clone();
-    assert_eq!(
-        t.c.try_crear(&t.propietario, &x),
-        Err(Ok(Error::PartesRepetidas))
-    );
+    x.arbitro = t.mediador.clone();
+    probar(x, Error::PartesRepetidas);
 
     let mut x = terminos(&t);
-    x.plazos.reclamo = DIA;
-    assert_eq!(
-        t.c.try_crear(&t.propietario, &x),
-        Err(Ok(Error::PlazoInvalido))
-    );
+    x.inquilino = t.administra.clone();
+    probar(x, Error::PartesRepetidas);
+
+    let mut x = terminos(&t);
+    x.plazos.mediacion = DIA;
+    probar(x, Error::PlazoInvalido);
 
     let mut x = terminos(&t);
     x.fin = INICIO;
-    assert_eq!(
-        t.c.try_crear(&t.propietario, &x),
-        Err(Ok(Error::FinInvalido))
-    );
+    probar(x, Error::FinInvalido);
 
     let mut x = terminos(&t);
     x.hash_contrato = BytesN::from_array(&t.env, &[0; 32]);
-    assert_eq!(t.c.try_crear(&t.propietario, &x), Err(Ok(Error::HashVacio)));
+    probar(x, Error::HashVacio);
+
+    // El dueño que alquila directo puede ser administradora y propietario.
+    let mut x = terminos(&t);
+    x.propietario = t.administra.clone();
+    assert!(t.c.try_crear(&t.administra, &x).is_ok());
 }
 
-#[test]
-fn cancelar_antes_del_deposito() {
-    let t = setup();
-    let id = t.c.crear(&t.propietario, &terminos(&t));
-    t.c.cancelar(&id);
-    aprobar(&t, MONTO);
-    assert_eq!(
-        t.c.try_depositar(&id, &terminos(&t)),
-        Err(Ok(Error::EstadoInvalido))
-    );
-}
-
-// ------------------------------------------------------------------ salidas
+// ------------------------------------------------------------- salidas
 
 #[test]
-fn el_propietario_libera_y_vuelve_todo() {
+fn liberar_devuelve_todo_y_quema_los_recibos() {
     let t = setup();
     let id = activa(&t);
     t.c.liberar(&id);
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
-    assert_eq!(t.usdc.balance(&t.c.address), 0);
+    assert_eq!(t.recibo.balance(&t.inquilino), 0);
     assert_eq!(t.c.obtener(&id).estado, Estado::Cerrada);
+    cuadra(&t);
 }
 
 #[test]
 fn sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento() {
     let t = setup();
     let id = activa(&t);
-
     ir_a(&t, FIN + 7 * DIA - 1);
     assert_eq!(
         t.c.try_devolver_sin_reclamo(&id),
         Err(Ok(Error::TodaviaEnPlazo))
     );
-
     ir_a(&t, FIN + 7 * DIA);
-    // Lo ejecuta un tercero cualquiera, sin firmar nada.
+    // Lo ejecuta cualquiera, sin firmar nada.
     t.env.set_auths(&[]);
     t.c.devolver_sin_reclamo(&id);
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
-    assert_eq!(t.c.totales().en_guarda, 0);
+    cuadra(&t);
 }
 
 #[test]
-fn no_se_reclama_antes_del_fin_ni_despues_del_plazo() {
+fn reclamo_solo_entre_el_fin_y_el_plazo_y_con_prueba() {
     let t = setup();
     let id = activa(&t);
+    let p = h(&t.env, 2);
     assert_eq!(
-        t.c.try_reclamar(&id, &USDC, &h(&t.env, 2)),
+        t.c.try_reclamar(&id, &USDC, &p),
         Err(Ok(Error::AntesDelFin))
     );
-    ir_a(&t, FIN + 7 * DIA);
-    assert_eq!(
-        t.c.try_reclamar(&id, &USDC, &h(&t.env, 2)),
-        Err(Ok(Error::FueraDePlazo))
-    );
-}
-
-#[test]
-fn reclamo_sin_prueba_o_mayor_al_saldo_falla() {
-    let t = setup();
-    let id = activa(&t);
     ir_a(&t, FIN);
     let vacio = BytesN::from_array(&t.env, &[0; 32]);
     assert_eq!(
@@ -271,44 +339,40 @@ fn reclamo_sin_prueba_o_mayor_al_saldo_falla() {
         Err(Ok(Error::HashVacio))
     );
     assert_eq!(
-        t.c.try_reclamar(&id, &(MONTO + 1), &h(&t.env, 2)),
+        t.c.try_reclamar(&id, &(MONTO + 1), &p),
         Err(Ok(Error::ReclamoExcedeSaldo))
+    );
+    ir_a(&t, FIN + 7 * DIA);
+    assert_eq!(
+        t.c.try_reclamar(&id, &USDC, &p),
+        Err(Ok(Error::FueraDePlazo))
     );
 }
 
 #[test]
 fn lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta() {
     let t = setup();
-    let id = activa(&t);
-    ir_a(&t, FIN + DIA);
-    t.c.reclamar(&id, &(300 * USDC), &h(&t.env, 2));
-
-    // 900 vuelven al inquilino apenas hay reclamo.
-    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + 900 * USDC);
-    assert_eq!(t.usdc.balance(&t.c.address), 300 * USDC);
+    let id = reclamada(&t, 400 * USDC);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + 2_100 * USDC);
+    assert_eq!(t.recibo.balance(&t.inquilino), 400 * USDC);
+    cuadra(&t);
 
     t.c.aceptar_reclamo(&id);
-    assert_eq!(t.usdc.balance(&t.propietario), 300 * USDC);
-    assert_eq!(t.usdc.balance(&t.c.address), 0);
-    let g = t.c.obtener(&id);
-    assert_eq!((g.al_propietario, g.al_inquilino), (300 * USDC, 900 * USDC));
+    assert_eq!(t.usdc.balance(&t.propietario), 400 * USDC);
+    // La administradora no cobra lo reclamado: va al propietario.
+    assert_eq!(t.usdc.balance(&t.administra), TARIFA * 9);
+    let tot = t.c.totales();
     assert_eq!(
-        t.c.totales(),
-        Totales {
-            depositado: MONTO,
-            al_inquilino: 900 * USDC,
-            al_propietario: 300 * USDC,
-            en_guarda: 0,
-        }
+        (tot.al_propietario, tot.al_inquilino, tot.en_guarda),
+        (400 * USDC, 2_100 * USDC, 0)
     );
+    cuadra(&t);
 }
 
 #[test]
 fn si_el_inquilino_calla_el_reclamo_queda_firme() {
     let t = setup();
-    let id = activa(&t);
-    ir_a(&t, FIN);
-    t.c.reclamar(&id, &(500 * USDC), &h(&t.env, 2));
+    let id = reclamada(&t, 500 * USDC);
     assert_eq!(
         t.c.try_ejecutar_reclamo_firme(&id),
         Err(Ok(Error::TodaviaEnPlazo))
@@ -319,54 +383,189 @@ fn si_el_inquilino_calla_el_reclamo_queda_firme() {
     assert_eq!(t.usdc.balance(&t.propietario), 500 * USDC);
 }
 
+// ------------------------------------------------------------ acuerdo
+
 #[test]
-fn disputa_y_laudo_reparten() {
+fn las_partes_cierran_con_un_acuerdo() {
     let t = setup();
-    let id = activa(&t);
-    ir_a(&t, FIN);
-    t.c.reclamar(&id, &(600 * USDC), &h(&t.env, 2));
-    t.c.disputar(&id);
+    let id = reclamada(&t, 600 * USDC);
+    let acta = h(&t.env, 7);
+    t.c.proponer_acuerdo(&id, &t.inquilino, &(300 * USDC), &acta);
+    // Quien propuso no puede aceptar su propia propuesta.
     assert_eq!(
-        t.c.try_laudar(&id, &(601 * USDC)),
-        Err(Ok(Error::LaudoExcedeReclamo))
+        t.c.try_aceptar_acuerdo(&id, &t.inquilino, &(300 * USDC), &acta),
+        Err(Ok(Error::MismaParte))
     );
-    t.c.laudar(&id, &(250 * USDC));
-    assert_eq!(t.usdc.balance(&t.propietario), 250 * USDC);
-    assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2 - 250 * USDC);
-    assert_eq!(t.c.totales().en_guarda, 0);
+    // La otra parte tiene que aceptar exactamente lo mismo.
+    assert_eq!(
+        t.c.try_aceptar_acuerdo(&id, &t.administra, &(400 * USDC), &acta),
+        Err(Ok(Error::AcuerdoDistinto))
+    );
+    t.c.aceptar_acuerdo(&id, &t.administra, &(300 * USDC), &acta);
+    let g = t.c.obtener(&id);
+    assert_eq!((g.estado, g.hash_cierre), (Estado::Cerrada, Some(acta)));
+    assert_eq!(t.usdc.balance(&t.propietario), 300 * USDC);
+    assert!(t.c.acuerdo(&id).is_none());
 }
 
 #[test]
-fn si_el_mediador_no_decide_vuelve_todo_al_inquilino() {
+fn el_acuerdo_no_supera_lo_reclamado_ni_lo_firma_un_tercero() {
     let t = setup();
-    let id = activa(&t);
-    ir_a(&t, FIN);
-    t.c.reclamar(&id, &(600 * USDC), &h(&t.env, 2));
+    let otra = activa(&t);
+    let id = reclamada(&t, 600 * USDC);
+    let acta = h(&t.env, 7);
+    assert_eq!(
+        t.c.try_proponer_acuerdo(&id, &t.administra, &(601 * USDC), &acta),
+        Err(Ok(Error::ExcedeReclamo))
+    );
+    assert_eq!(
+        t.c.try_proponer_acuerdo(&id, &t.mediador, &USDC, &acta),
+        Err(Ok(Error::NoEsParte))
+    );
+    // Sin reclamo no hay acuerdo.
+    assert_eq!(
+        t.c.try_proponer_acuerdo(&otra, &t.administra, &0, &acta),
+        Err(Ok(Error::EstadoInvalido))
+    );
+}
+
+// ------------------------------------------------ mediación y arbitraje
+
+#[test]
+fn el_mediador_registra_el_acta_de_acuerdo() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
     t.c.disputar(&id);
+    assert_eq!(
+        t.c.try_registrar_acta(&id, &(601 * USDC), &h(&t.env, 8)),
+        Err(Ok(Error::ExcedeReclamo))
+    );
+    t.c.registrar_acta(&id, &(200 * USDC), &h(&t.env, 8));
+    assert_eq!(t.usdc.balance(&t.propietario), 200 * USDC);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2 - 200 * USDC);
+    cuadra(&t);
+}
+
+#[test]
+fn sin_acuerdo_decide_el_arbitro() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
+    t.c.disputar(&id);
+    // El árbitro no puede decidir mientras hay mediación.
+    assert_eq!(
+        t.c.try_laudar(&id, &USDC, &h(&t.env, 9)),
+        Err(Ok(Error::EstadoInvalido))
+    );
+    t.c.sin_acuerdo(&id, &h(&t.env, 8));
+    assert_eq!(t.c.obtener(&id).estado, Estado::EnArbitraje);
+    // El mediador ya no puede registrar un acta.
+    assert_eq!(
+        t.c.try_registrar_acta(&id, &USDC, &h(&t.env, 8)),
+        Err(Ok(Error::EstadoInvalido))
+    );
+    t.c.laudar(&id, &(450 * USDC), &h(&t.env, 9));
+    assert_eq!(t.usdc.balance(&t.propietario), 450 * USDC);
+    assert_eq!(t.c.obtener(&id).hash_cierre, Some(h(&t.env, 9)));
+}
+
+#[test]
+fn si_la_mediacion_vence_pasa_al_arbitraje_y_si_el_arbitro_no_decide_vuelve_todo() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
+    t.c.disputar(&id);
+    assert_eq!(
+        t.c.try_pasar_a_arbitraje(&id),
+        Err(Ok(Error::TodaviaEnPlazo))
+    );
+    ir_a(&t, FIN + 30 * DIA);
+    assert_eq!(
+        t.c.try_registrar_acta(&id, &USDC, &h(&t.env, 8)),
+        Err(Ok(Error::FueraDePlazo))
+    );
+    t.c.pasar_a_arbitraje(&id);
     assert_eq!(
         t.c.try_liquidar_sin_laudo(&id),
         Err(Ok(Error::TodaviaEnPlazo))
     );
-    ir_a(&t, FIN + 30 * DIA);
-    assert_eq!(t.c.try_laudar(&id, &USDC), Err(Ok(Error::FueraDePlazo)));
+    ir_a(&t, FIN + 60 * DIA);
+    assert_eq!(
+        t.c.try_laudar(&id, &USDC, &h(&t.env, 9)),
+        Err(Ok(Error::FueraDePlazo))
+    );
     t.c.liquidar_sin_laudo(&id);
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
     assert_eq!(t.usdc.balance(&t.propietario), 0);
+    cuadra(&t);
 }
+
+#[test]
+fn en_arbitraje_todavia_se_puede_firmar_un_acuerdo() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
+    t.c.disputar(&id);
+    t.c.sin_acuerdo(&id, &h(&t.env, 8));
+    t.c.proponer_acuerdo(&id, &t.propietario, &(100 * USDC), &h(&t.env, 5));
+    t.c.aceptar_acuerdo(&id, &t.inquilino, &(100 * USDC), &h(&t.env, 5));
+    assert_eq!(t.usdc.balance(&t.propietario), 100 * USDC);
+}
+
+// ------------------------------------------------------------ rendimiento
+
+#[test]
+fn el_interes_de_la_boveda_es_del_inquilino() {
+    let t = armar(true);
+    let b = t.boveda.as_ref().unwrap();
+    let id = activa(&t);
+    assert_eq!(t.usdc.balance(&b.address), MONTO);
+    assert_eq!(t.usdc.balance(&t.c.address), 0);
+
+    // La bóveda gana 100 USDC mientras dura el alquiler.
+    b.rendir(&(100 * USDC));
+    assert_eq!(t.c.valor_actual(&id), MONTO + 100 * USDC);
+
+    ir_a(&t, FIN);
+    t.c.reclamar(&id, &(500 * USDC), &h(&t.env, 2));
+    t.c.aceptar_reclamo(&id);
+    // El propietario cobra exactamente lo reclamado; el interés va al inquilino.
+    assert_eq!(t.usdc.balance(&t.propietario), 500 * USDC);
+    assert_eq!(
+        t.usdc.balance(&t.inquilino),
+        MONTO * 2 - 500 * USDC + 100 * USDC
+    );
+    let g = t.c.obtener(&id);
+    assert_eq!(g.rendimiento, 100 * USDC);
+    assert_eq!(t.c.totales().rendimiento, 100 * USDC);
+    cuadra(&t);
+}
+
+#[test]
+fn si_la_boveda_pierde_la_perdida_es_del_inquilino_y_el_propietario_cobra_primero() {
+    let t = armar(true);
+    let b = t.boveda.as_ref().unwrap();
+    let id = activa(&t);
+    b.perder(&(2_400 * USDC));
+    ir_a(&t, FIN);
+    t.c.reclamar(&id, &(MONTO), &h(&t.env, 2));
+    t.c.aceptar_reclamo(&id);
+    // Solo quedaban 100 USDC: van al propietario y el inquilino no recibe nada.
+    assert_eq!(t.usdc.balance(&t.propietario), 100 * USDC);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO);
+    assert_eq!(t.c.obtener(&id).rendimiento, -2_400 * USDC);
+    cuadra(&t);
+    let _ = &t.banco;
+}
+
+// ---------------------------------------------------------- pagos trabados
 
 #[test]
 fn un_pago_que_no_entra_queda_para_retirar() {
     let t = setup();
     t.sac.issuer().set_flag(IssuerFlags::RevocableFlag);
     let id = activa(&t);
-    // El inquilino queda sin poder recibir USDC.
     StellarAssetClient::new(&t.env, &t.usdc.address).set_authorized(&t.inquilino, &false);
-
     t.c.liberar(&id);
     assert_eq!(t.c.obtener(&id).estado, Estado::Cerrada);
     assert_eq!(t.c.retirable(&t.inquilino), MONTO);
-    assert_eq!(t.usdc.balance(&t.c.address), MONTO);
-
     let otra = Address::generate(&t.env);
     assert_eq!(t.c.retirar(&t.inquilino, &otra), MONTO);
     assert_eq!(t.usdc.balance(&otra), MONTO);
@@ -389,7 +588,6 @@ fn cada_movimiento_deja_un_evento() {
             .events()
             .len()
     };
-
     t.c.reclamar(&id, &(300 * USDC), &h(&t.env, 2));
     // Reclamo y Pago de lo no reclamado.
     assert_eq!(contar(&t), 2);
@@ -398,14 +596,14 @@ fn cada_movimiento_deja_un_evento() {
     assert_eq!(contar(&t), 2);
 }
 
-// ------------------------------------------------------- intentos sin permiso
+// ------------------------------------------------- intentos sin permiso
 
-/// Firma solo `quien`, para la llamada `fn_name` de este contrato.
-fn firma(t: &T, quien: &Address, fn_name: &str, args: soroban_sdk::Vec<soroban_sdk::Val>) {
+/// Firma solo `quien`, para la llamada `fn_name` del contrato `contrato`.
+fn firma(t: &T, quien: &Address, contrato: &Address, fn_name: &str, args: Vec<Val>) {
     t.env.mock_auths(&[MockAuth {
         address: quien,
         invoke: &MockAuthInvoke {
-            contract: &t.c.address,
+            contract: contrato,
             fn_name,
             args,
             sub_invokes: &[],
@@ -418,30 +616,28 @@ fn un_intruso_no_puede_mover_la_garantia() {
     let t = setup();
     let id = activa(&t);
     let intruso = Address::generate(&t.env);
+    let c = t.c.address.clone();
 
-    // Liberar la garantía en nombre del propietario.
-    firma(&t, &intruso, "liberar", (id,).into_val(&t.env));
+    firma(&t, &intruso, &c, "liberar", (id,).into_val(&t.env));
     assert!(t.c.try_liberar(&id).is_err());
 
-    // Reclamar al terminar el alquiler.
     ir_a(&t, FIN);
-    let prueba = h(&t.env, 9);
-    let monto = MONTO;
+    let p = h(&t.env, 9);
     firma(
         &t,
         &intruso,
+        &c,
         "reclamar",
-        (id, monto, prueba.clone()).into_val(&t.env),
+        (id, MONTO, p.clone()).into_val(&t.env),
     );
-    assert!(t.c.try_reclamar(&id, &monto, &prueba).is_err());
+    assert!(t.c.try_reclamar(&id, &MONTO, &p).is_err());
 
-    // Nada se movió.
     assert_eq!(t.usdc.balance(&t.c.address), MONTO);
     assert_eq!(t.usdc.balance(&intruso), 0);
     assert_eq!(t.c.obtener(&id).estado, Estado::Activa);
 
-    // Con la firma del propietario, la misma llamada sí funciona.
-    firma(&t, &t.propietario, "liberar", (id,).into_val(&t.env));
+    // Con la firma de la administradora, la misma llamada sí funciona.
+    firma(&t, &t.administra, &c, "liberar", (id,).into_val(&t.env));
     t.c.liberar(&id);
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
 }
@@ -451,69 +647,88 @@ fn un_intruso_no_puede_sacar_usdc_del_contrato_por_el_token() {
     let t = setup();
     activa(&t);
     let intruso = Address::generate(&t.env);
-
-    // Pide al token que pase USDC del contrato a su cuenta, firmando él.
-    t.env.mock_auths(&[MockAuth {
-        address: &intruso,
-        invoke: &MockAuthInvoke {
-            contract: &t.usdc.address,
-            fn_name: "transfer",
-            args: (t.c.address.clone(), intruso.clone(), MONTO).into_val(&t.env),
-            sub_invokes: &[],
-        },
-    }]);
+    let args = (t.c.address.clone(), intruso.clone(), MONTO).into_val(&t.env);
+    firma(&t, &intruso, &t.usdc.address, "transfer", args);
     assert!(t.usdc.try_transfer(&t.c.address, &intruso, &MONTO).is_err());
     assert_eq!(t.usdc.balance(&t.c.address), MONTO);
-    assert_eq!(t.usdc.balance(&intruso), 0);
 }
 
 #[test]
 fn un_intruso_no_puede_usar_el_approve_del_inquilino() {
     let t = setup();
-    let id = t.c.crear(&t.propietario, &terminos(&t));
+    let id = creada(&t);
     aprobar(&t, MONTO);
     let intruso = Address::generate(&t.env);
-
-    // El approve es para el contrato, no para él.
-    t.env.mock_auths(&[MockAuth {
-        address: &intruso,
-        invoke: &MockAuthInvoke {
-            contract: &t.usdc.address,
-            fn_name: "transfer_from",
-            args: (intruso.clone(), t.inquilino.clone(), intruso.clone(), MONTO).into_val(&t.env),
-            sub_invokes: &[],
-        },
-    }]);
+    let args = (intruso.clone(), t.inquilino.clone(), intruso.clone(), MONTO).into_val(&t.env);
+    firma(&t, &intruso, &t.usdc.address, "transfer_from", args);
     assert!(t
         .usdc
         .try_transfer_from(&intruso, &t.inquilino, &intruso, &MONTO)
         .is_err());
 
-    // Ni puede depositar en nombre del inquilino para disparar el cobro.
-    firma(
-        &t,
-        &intruso,
-        "depositar",
-        (id, terminos(&t)).into_val(&t.env),
-    );
+    let args = (id, terminos(&t)).into_val(&t.env);
+    firma(&t, &intruso, &t.c.address, "depositar", args);
     assert!(t.c.try_depositar(&id, &terminos(&t)).is_err());
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
 }
 
 #[test]
-fn el_propietario_no_puede_laudar_en_lugar_del_mediador() {
+fn nadie_acuna_recibos_por_fuera_del_contrato() {
     let t = setup();
-    let id = activa(&t);
-    ir_a(&t, FIN);
-    t.c.reclamar(&id, &(600 * USDC), &h(&t.env, 2));
-    // Sin disputa no hay laudo.
-    assert_eq!(t.c.try_laudar(&id, &USDC), Err(Ok(Error::EstadoInvalido)));
+    let intruso = Address::generate(&t.env);
+    let args = (intruso.clone(), MONTO).into_val(&t.env);
+    firma(&t, &intruso, &t.recibo.address, "mint", args);
+    assert!(t.recibo.try_mint(&intruso, &MONTO).is_err());
+    // Y el inquilino no puede pasar sus recibos a otro.
+    let id = {
+        t.env.mock_all_auths();
+        activa(&t)
+    };
+    let _ = id;
+    assert!(t
+        .recibo
+        .try_transfer(
+            &t.inquilino,
+            soroban_sdk::MuxedAddress::from(intruso.clone()),
+            &1
+        )
+        .is_err());
+    assert_eq!(t.recibo.total(), MONTO);
+}
 
+#[test]
+fn ni_el_propietario_ni_el_mediador_hacen_de_arbitro() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
     t.c.disputar(&id);
-    // El propietario intenta decidir a su favor.
+    t.c.sin_acuerdo(&id, &h(&t.env, 8));
     let monto = 600 * USDC;
-    firma(&t, &t.propietario, "laudar", (id, monto).into_val(&t.env));
-    assert!(t.c.try_laudar(&id, &monto).is_err());
+    let laudo = h(&t.env, 9);
+    for quien in [
+        t.propietario.clone(),
+        t.administra.clone(),
+        t.mediador.clone(),
+    ] {
+        let args = (id, monto, laudo.clone()).into_val(&t.env);
+        firma(&t, &quien, &t.c.address, "laudar", args);
+        assert!(t.c.try_laudar(&id, &monto, &laudo).is_err());
+    }
+    assert_eq!(t.usdc.balance(&t.propietario), 0);
+}
+
+#[test]
+fn nadie_acepta_un_acuerdo_en_nombre_del_inquilino() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
+    let acta = h(&t.env, 7);
+    t.c.proponer_acuerdo(&id, &t.administra, &(600 * USDC), &acta);
+    // La administradora intenta aceptar como si fuera el inquilino.
+    let args = (id, t.inquilino.clone(), 600 * USDC, acta.clone()).into_val(&t.env);
+    firma(&t, &t.administra, &t.c.address, "aceptar_acuerdo", args);
+    assert!(t
+        .c
+        .try_aceptar_acuerdo(&id, &t.inquilino, &(600 * USDC), &acta)
+        .is_err());
     assert_eq!(t.usdc.balance(&t.propietario), 0);
 }
 
@@ -524,14 +739,9 @@ fn nadie_retira_lo_retenido_de_otro() {
     let id = activa(&t);
     StellarAssetClient::new(&t.env, &t.usdc.address).set_authorized(&t.inquilino, &false);
     t.c.liberar(&id);
-
     let intruso = Address::generate(&t.env);
-    firma(
-        &t,
-        &intruso,
-        "retirar",
-        (t.inquilino.clone(), intruso.clone()).into_val(&t.env),
-    );
+    let args = (t.inquilino.clone(), intruso.clone()).into_val(&t.env);
+    firma(&t, &intruso, &t.c.address, "retirar", args);
     assert!(t.c.try_retirar(&t.inquilino, &intruso).is_err());
     assert_eq!(t.c.retirable(&t.inquilino), MONTO);
 }
