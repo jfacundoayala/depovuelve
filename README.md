@@ -3,7 +3,7 @@
 # DepoVuelve — la garantía del alquiler en USDC, con reglas de devolución que se cumplen solas
 
 > [!NOTE]
-> **Por qué existe:** tarea del **Pura Vida Bootcamp** (Stellar), consigna "Tu idea, con dinero adentro". Es un ejercicio del curso, en Testnet y con USDC de prueba.
+> **Por qué existe:** tarea de la **semana 4 del Pura Vida Bootcamp** (Stellar), consigna "Tu idea, con dinero adentro". Es un ejercicio del curso, en Testnet y con USDC de prueba.
 
 > Un contrato de Stellar guarda el depósito de garantía de un alquiler en USDC: no queda en manos del propietario ni de la inmobiliaria, solo sale por las reglas que firmaron todos y, si nadie reclama a tiempo, vuelve entero al inquilino.
 
