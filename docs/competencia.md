@@ -42,27 +42,29 @@ nació de la misma idea y ahora apunta a Costa Rica.
 | Quién paga | La administradora, tarifa fija fuera del contrato | La inmobiliaria, tarifa cobrada por el contrato (`approve` + `transfer_from`) |
 | Tope | El contrato rechaza más de tres rentas | Sugiere un mes; el contrato no lo limita |
 | Fin anticipado y prórroga | Dos firmas sobre la misma acta | No hay |
-| Reclamo | Por rubro (renta, servicios, daños, limpieza), cada uno con su prueba | Un monto con una prueba |
-| Acta de entrada | Huella del acta por ambiente | Solo la huella del contrato firmado |
+| Reclamo | Por rubro (renta, servicios, daños, limpieza), cada uno con su prueba | Igual, desde el 7/12 |
+| Acta de entrada | Huella del acta por ambiente | Huella del acta, que el inquilino firma al depositar (desde el 7/12) |
 | Disputa | Conciliación del MINJUS o laudo | Conciliación (acta) o laudo, según la Ley 7727 |
 | Recibo | No hay | rDEPO: token que solo el contrato acuña, no transferible |
 | Rendimiento | No | Bóveda opcional, cero en Testnet |
-| Historial | Historial público por cuenta | No hay |
+| Historial | Historial público por cuenta | Igual, para inquilino, inmobiliaria y propietario (desde el 7/12) |
 | Transparencia | Pantallas por rol | Página con saldo, totales y cada movimiento |
-| Build verificado (SEP-55) y `stellar.toml` | Sí | No |
-| Pruebas del contrato | 51 | 32 |
+| Build verificado (SEP-55) | Sí | Workflow listo; falta publicar la etiqueta y desplegar su wasm |
+| `stellar.toml` (SEP-1) | Sí, en su dominio de Vercel | No: GitHub Pages no sirve la raíz del dominio |
+| Pruebas del contrato | 51 | 37 |
 
-**Qué conviene traer de Fidedigno** (orden sugerido):
+**Qué trajimos de Fidedigno** (7/12/2026):
 
 1. **Reclamo por rubro.** En Costa Rica lo que se descuenta en la práctica es renta y servicios
    impagos (AyA, ICE o CNFL) y daños más allá del desgaste normal. Separar el reclamo por rubro
-   lo muestra en la cadena. Toca el contrato: hay que redesplegar.
+   lo muestra en la cadena. Hecho, con un contrato nuevo en Testnet.
 2. **Acta de entrada.** Sin estado inicial no se puede probar un daño. Es una huella más en
-   `crear`.
+   los términos, y la web deja que el inquilino compruebe que es la que firmó. Hecho.
 3. **Historial del inquilino.** BeTrusty vende "sin garante" gracias a la reputación; un
    historial de devoluciones limpias sirve para el próximo alquiler y para el extranjero sin
-   fiador.
-4. **Build verificado y `stellar.toml`.** No cambia el contrato y suma confianza.
+   fiador. Hecho.
+4. **Build verificado.** Está el workflow; se completa al publicar una etiqueta y desplegar
+   el wasm del release. El `stellar.toml` necesita un dominio propio.
 
 ## 3. El problema en Costa Rica: lo nuevo
 

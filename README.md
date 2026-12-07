@@ -14,9 +14,11 @@ Tarea "Tu idea, con dinero adentro" del Pura Vida Bootcamp · Stellar Testnet ·
 | | |
 | :-- | :-- |
 | Web | [jfacundoayala.github.io/depovuelve](https://jfacundoayala.github.io/depovuelve/) |
-| Contrato en Testnet | [`CDKI…EWHP`](https://stellar.expert/explorer/testnet/contract/CDKIJEGTDWCPPVT5MQDAUTXELG2B3BTVOYCG3T7D3EQ2VTTJFJXYEWHP) · recibo rDEPO [`CDFD…SUGP`](https://stellar.expert/explorer/testnet/contract/CDFDFVHPZMFOYJ23O3R3YFLWFNG3LG3CYCWI6455R3AZ7LHHBMRUSUGP) |
+| Contrato en Testnet | [`CCM7…6M6Z`](https://stellar.expert/explorer/testnet/contract/CCM7SSNFNWHLIAVOX3KQDZEY5YN2LONAUBQXSPB4WWXVEBMKRRM76M6Z) · recibo rDEPO [`CBHY…A3IY`](https://stellar.expert/explorer/testnet/contract/CBHYFX3PAZ3XPF3SQXBPOL7PHQ3DYDWLM2PZUCASWIPJ2RVBES5LA3IY) |
+| Probarlo sin billetera | En la web, **Probar sin billetera** crea cuatro cuentas de Testnet en tu navegador, con XLM y USDC de prueba, y cambiás de rol con un clic |
 | Casos reales en la red | [`docs/testnet.md`](docs/testnet.md) |
 | Investigación de Costa Rica | [`docs/costa-rica.md`](docs/costa-rica.md): ley, datos, soluciones que existen y fuentes |
+| Competencia | [`docs/competencia.md`](docs/competencia.md): Trustless Work, SafeTrust, BeTrusty y otros, y qué tomamos de Fidedigno |
 | Diseño del contrato | [`docs/diseno-v2.md`](docs/diseno-v2.md) |
 
 ## El problema
@@ -98,11 +100,11 @@ antes del depósito). En el código la conciliación se llama `mediacion` y el c
 
 | Acción | Quién firma | Qué hace |
 | :-- | :-- | :-- |
-| `approve` + `crear(administra, términos)` | Inmobiliaria | Fija propietario, inquilino, conciliador, árbitro, monto, fin, plazos y la huella del contrato. Cobra la tarifa, que queda retenida |
+| `approve` + `crear(administra, términos)` | Inmobiliaria | Fija propietario, inquilino, conciliador, árbitro, monto, fin, plazos y las huellas del contrato y del acta de entrada. Cobra la tarifa, que queda retenida |
 | `cancelar(id)` | Inmobiliaria | Antes del depósito. La tarifa vuelve |
-| `approve` + `depositar(id, términos)` | Inquilino | El contrato cobra el monto con `transfer_from`, le acuña recibos y pasa la tarifa a la tesorería |
+| `approve` + `depositar(id, términos)` | Inquilino | Firma los mismos términos, acta de entrada incluida. El contrato cobra el monto con `transfer_from`, le acuña recibos y pasa la tarifa a la tesorería |
 | `liberar(id)` | Inmobiliaria | Devuelve todo al inquilino, cuando quiera |
-| `reclamar(id, monto, huella)` | Inmobiliaria | Después del fin y dentro del plazo. Lo no reclamado vuelve en el acto |
+| `reclamar(id, rubros)` | Inmobiliaria | Después del fin y dentro del plazo, de 1 a 10 rubros (renta impaga, servicios, daños o limpieza), cada uno con la huella de su prueba. Lo no reclamado vuelve en el acto |
 | `devolver_sin_reclamo(id)` | Cualquiera | Si nadie reclamó a tiempo, devuelve el 100 % al inquilino |
 | `aceptar_reclamo(id)` / `disputar(id)` | Inquilino | Paga lo reclamado o abre la conciliación |
 | `ejecutar_reclamo_firme(id)` | Cualquiera | Si el inquilino no respondió a tiempo, paga el reclamo |
@@ -111,6 +113,7 @@ antes del depósito). En el código la conciliación se llama `mediacion` y el c
 | `sin_acuerdo(id, huella)` | Conciliador | Certifica que no hubo acuerdo: pasa al árbitro |
 | `pasar_a_arbitraje(id)` | Cualquiera | Si la conciliación venció sin acta |
 | `laudar(id, al_propietario, huella)` | Árbitro | Reparte lo reclamado: entre 0 y el total al propietario, el resto al inquilino |
+| `historial(cuenta)` | Lectura pública | Garantías cerradas de la cuenta como inquilino y como inmobiliaria o propietario, cuántas volvieron completas, cuántas tuvieron reclamo y cuántas disputa |
 | `liquidar_sin_laudo(id)` | Cualquiera | Si el árbitro no decidió a tiempo, todo vuelve al inquilino |
 | `retirar(cuenta, destino)` | Dueño del pago | Cobra un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) |
 
@@ -126,7 +129,9 @@ Lecturas sin firmar: `config`, `obtener`, `acuerdo`, `valor_actual`, `cantidad`,
 | **La tarifa la paga la inmobiliaria y queda retenida hasta el depósito** | El inquilino nunca paga por el servicio. Si la garantía no llega a depositarse, la inmobiliaria recupera la tarifa |
 | **El inquilino recibe recibos que no se transfieren** | Es su comprobante en la wallet: ve cuánto tiene depositado sin entrar a ninguna web. No se puede vender ni prestar, y el total en circulación es igual a lo guardado |
 | **Sin reclamo a tiempo, vuelve el 100 %** | El caso normal (no hay daños) no depende de que alguien quiera devolver. Cualquiera ejecuta la devolución. En la web, el plazo por defecto es de 15 días, como propone el expediente 25.288 |
-| **El reclamo necesita una prueba y lo no reclamado vuelve en el acto** | La inmobiliaria no puede retener todo para negociar. Solo queda trabado lo que reclama, con la huella SHA-256 de su prueba |
+| **El reclamo va por rubro, cada uno con su prueba, y lo no reclamado vuelve en el acto** | El abuso más común en Costa Rica es cobrar el desgaste normal o recibos ya pagados, porque el art. 59 de la Ley 7527 habla de "todas las demás obligaciones". El contrato solo acepta renta impaga, servicios, daños y limpieza, cada uno con la huella SHA-256 de su prueba. La inmobiliaria no puede retener todo para negociar |
+| **Acta de entrada firmada por las dos partes** | Sin el estado inicial no se puede probar un daño. La huella del acta queda en los términos y el inquilino la firma al depositar: los daños y la limpieza se miden contra ella |
+| **Historial público, sin datos personales** | El inquilino extranjero no tiene fiador local. Un historial de garantías devueltas completas le sirve en el próximo alquiler, y el de la inmobiliaria muestra cuántas veces reclamó |
 | **Si el inquilino calla, el reclamo queda firme** | El inquilino no puede trabar el pago con solo no responder |
 | **Primero acuerdo y conciliación, después árbitro** | Sigue la Ley 7727 de resolución alterna de conflictos: el acuerdo de conciliación tiene "autoridad y eficacia de cosa juzgada" (art. 9) y el laudo es "definitivo, vinculante" e inapelable salvo revisión (art. 58). El conciliador no decide: registra el acta o certifica que no hubo acuerdo |
 | **Toda disputa cierra antes de un año** | Las acciones del alquiler prescriben en un año (art. 120, Ley 7527). La web no deja crear una garantía cuyas etapas de disputa sumen más |
@@ -175,9 +180,10 @@ En Testnet, [`scripts/testnet.sh`](scripts/testnet.sh) repite tres intentos cont
 inquilino transfiere su recibo, el conciliador libera una garantía, el propietario lauda en su
 favor) y anota que fueron rechazados en [`docs/testnet.md`](docs/testnet.md).
 
-En total hay 32 tests de contrato: tarifa retenida y devuelta, depósito sin `approve` o con
-`approve` menor, términos cambiados, cada plazo antes y después de vencer, acuerdo, acta, laudo,
-rendimiento y pérdida, pagos retenidos, eventos, y que el recibo siempre cuadra con lo guardado.
+En total hay 37 tests de contrato: tarifa retenida y devuelta, depósito sin `approve` o con
+`approve` menor, términos o acta de entrada cambiados, cada plazo antes y después de vencer,
+rubros sin monto, sin prueba o de más, acuerdo, acta, laudo, historial, rendimiento y pérdida,
+pagos retenidos, eventos, y que el recibo siempre cuadra con lo guardado.
 
 ## Transparencia
 
@@ -201,7 +207,7 @@ En la cadena solo quedan montos, direcciones y huellas. Nunca nombres, DNI ni lo
 Contratos, con Docker (en Windows, Control de aplicaciones puede bloquear `cargo test` nativo):
 
 ```bash
-bash scripts/contratos.sh test     # compila los wasm y corre los 32 tests
+bash scripts/contratos.sh test     # compila los wasm y corre los 37 tests
 bash scripts/contratos.sh build    # deja los wasm optimizados en wasm/
 ```
 
@@ -223,9 +229,13 @@ npm test
 ```
 
 Para probar la web hacen falta cuatro cuentas de Testnet: inmobiliaria (puede ser el
-propietario), inquilino, conciliador y árbitro. La web activa la cuenta con Friendbot, agrega la
-línea de confianza de USDC y enlaza el [faucet de Circle](https://faucet.circle.com/) para
-conseguir USDC de prueba. Con plazos en minutos, un caso entero se recorre en un rato.
+propietario), inquilino, conciliador y árbitro. Lo más rápido es **Probar sin billetera**: la web
+crea las cuatro en tu navegador (las claves quedan solo ahí), las activa con Friendbot, les
+agrega la línea de confianza de USDC y les compra USDC de prueba con XLM en el DEX de Testnet.
+En "Crear", un botón completa las cuentas y los documentos de ejemplo. Con una wallet propia, la
+web activa la cuenta, agrega la línea de confianza y enlaza el
+[faucet de Circle](https://faucet.circle.com/). Con plazos en minutos, un caso entero se recorre
+en un rato.
 
 ## Qué no hace
 
