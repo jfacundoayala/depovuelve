@@ -143,7 +143,7 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
         </label>
         {!soyPropietario && campo("Propietario", propietario, setPropietario, "Recibe lo que se reconozca por daños o deudas.")}
         {campo("Inquilino", inquilino, setInquilino)}
-        {campo("Mediador", mediador, setMediador, "Mediador matriculado. Solo registra el acta si las partes se ponen de acuerdo ante él.")}
+        {campo("Mediador", mediador, setMediador, "Mediador elegido al firmar. Solo registra el acta si las partes se ponen de acuerdo ante él.")}
         {campo("Árbitro", arbitro, setArbitro, "Decide solo si la mediación termina sin acuerdo. Lo pactan las partes en el contrato.")}
         <label>
           Monto de la garantía (USDC)

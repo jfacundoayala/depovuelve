@@ -1,8 +1,8 @@
-# Diseño del contrato v2 (borrador)
+# Diseño del contrato
 
-Decisiones del 6/12/2026: el cliente que paga es la inmobiliaria; en una disputa interviene un
-mediador matriculado; se suman rendimiento, token recibo, acuerdo entre partes y tarifa al
-protocolo. Alcance: profundo pero entregable el miércoles 9/12.
+El cliente que paga es la inmobiliaria; en una disputa interviene primero un mediador y después un
+árbitro; el contrato suma rendimiento opcional, token recibo, acuerdo entre partes y tarifa al
+protocolo.
 
 ## Roles
 
@@ -11,17 +11,16 @@ protocolo. Alcance: profundo pero entregable el miércoles 9/12.
 | Administradora | La inmobiliaria (o el dueño, si alquila directo) | Crea la garantía, paga la tarifa, reclama con prueba, libera |
 | Propietario | El dueño | Cobra lo que se reconoce por reclamo, acuerdo o acta. Puede ser la misma cuenta que la administradora |
 | Inquilino | Quien pone la plata | Aprueba y deposita, acepta o disputa, firma acuerdos. Recibe el recibo |
-| Mediador | Mediador matriculado elegido al firmar | Registra el reparto del acta de mediación, con su huella. No decide por su cuenta |
+| Mediador | Mediador elegido al firmar | Registra el reparto del acta de mediación, con su huella. No decide por su cuenta |
 
-**Corrección importante:** en Argentina un mediador no dicta un laudo. La mediación termina con un
-acta de acuerdo firmada por las partes, o con un acta sin acuerdo. Por eso el mediador no "decide":
-**registra en el contrato el reparto que las partes firmaron ante él**. Quien decide es un árbitro o
-un juez.
+Un mediador no dicta un laudo. La mediación termina con un acta de acuerdo firmada por las partes,
+o con un acta sin acuerdo. Por eso el mediador no "decide": **registra en el contrato el reparto que
+las partes firmaron ante él**. Quien decide es un árbitro o un juez.
 
 ## Qué fija el despliegue (inmutable, sin admin)
 
 - `token`: USDC de Circle.
-- `tarifa`: monto fijo en USDC por garantía (por ejemplo, 25 USDC).
+- `tarifa`: monto fijo en USDC por garantía (30 USDC en el despliegue de Testnet).
 - `tesoreria`: cuenta que cobra la tarifa.
 - `recibo_wasm`: el contrato del token recibo, que el contrato de garantías despliega en su propio
   constructor. Así queda probado en la cadena que solo él puede acuñar.
@@ -43,7 +42,8 @@ un juez.
    - `proponer_acuerdo` / `aceptar_acuerdo` (propietario-administradora e inquilino): reparto
      firmado por los dos, con la huella del acuerdo.
    - `registrar_acta` (mediador): el reparto del acta de mediación, entre 0 y lo reclamado.
-   - Vence la mediación sin acta: **decisión pendiente** (ver abajo).
+   - `sin_acuerdo` (mediador) o vence la mediación sin acta (`pasar_a_arbitraje`): pasa al árbitro.
+   - `laudar` (árbitro), o `liquidar_sin_laudo` (cualquiera, si el árbitro no decide a tiempo).
 5. Cada pago quema recibos por el mismo monto. **Invariante:** recibos en circulación = USDC
    guardado por garantías abiertas.
 
@@ -60,14 +60,14 @@ un juez.
 
 - En Testnet **no se puede** con el USDC de Circle: el USDC de los pools de prueba de Blend es otro
   token (`CAQC…RCJU`, de `blend-capital/blend-utils/testnet.contracts.json`). El de Circle es `CBIE…DAMA`.
-- Propuesta: el contrato v2 trae la lógica de rendimiento detrás de una interfaz de bóveda
+- El contrato trae la lógica de rendimiento detrás de una interfaz de bóveda
   (depositar y retirar por cuotas). Los tests la prueban con una bóveda de prueba. En Testnet se
   despliega **sin bóveda**, y la integración real con Blend en mainnet queda en la hoja de ruta.
 - Reglas: el interés es **del inquilino**, porque es su plata. Si la bóveda pierde, la pérdida
   también es del inquilino, hasta su parte. El propietario cobra primero lo que se le reconoce.
   Esto se avisa al firmar.
 
-## Disputa: acuerdo → mediación → árbitro (decidido el 6/12/2026)
+## Disputa: acuerdo → mediación → árbitro
 
 ```mermaid
 stateDiagram-v2
@@ -84,10 +84,10 @@ stateDiagram-v2
     EnArbitraje --> Cerrada: vence el arbitraje → todo al inquilino
 ```
 
-- **Mediador** (matriculado, elegido al firmar): `registrar_acta(id, al_propietario, hash)` carga el
+- **Mediador** (elegido al firmar): `registrar_acta(id, al_propietario, hash)` carga el
   reparto que las partes firmaron ante él, entre 0 y lo reclamado. Con `sin_acuerdo(id, hash)`
   certifica que no hubo acuerdo y pasa al arbitraje sin esperar.
-- **Árbitro** (pactado en la cláusula arbitral, art. 1649 CCyC): `laudar(id, al_propietario, hash)`,
+- **Árbitro** (pactado en la cláusula arbitral del contrato de alquiler): `laudar(id, al_propietario, hash)`,
   entre 0 y lo reclamado. Si no decide a tiempo, todo vuelve al inquilino.
 - **Acuerdo de las partes**: en cualquier momento después del reclamo, una parte propone
   `(al_propietario, hash)` y la otra lo acepta con los mismos valores. Una propuesta nueva reemplaza
@@ -97,7 +97,7 @@ stateDiagram-v2
   decisión de fondo, y la salida por defecto (si el árbitro falla) sigue protegiendo a quien puso
   la plata.
 
-## Qué queda fuera de la v2
+## Qué queda fuera
 
 - Integración real con Blend: Testnet no tiene un pool con el USDC de Circle.
 - Lista de mediadores o árbitros habilitados: requeriría un administrador. Se eligen por contrato.

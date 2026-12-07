@@ -6,16 +6,15 @@ export function ComoFunciona() {
     <section className="portada">
       <h1>La garantía del alquiler, en dólares y con reglas que se cumplen solas</h1>
       <p className="bajada">
-        Desde el DNU 70/2023, el Código Civil y Comercial deja que inquilino y propietario pacten libremente el
-        monto, la moneda y <em>la forma en que se devuelve</em> el depósito en garantía (art. 1196). Hoy ese
-        depósito queda en el bolsillo del propietario o de la inmobiliaria, y al irse el inquilino espera su buena
-        voluntad. {NOMBRE} escribe la forma de devolverlo en un contrato de Stellar: la plata queda guardada en
+        Al alquilar, el inquilino deja un depósito de garantía. Mientras dura el contrato ese depósito queda en
+        manos del propietario o de la inmobiliaria, y al irse el inquilino espera su buena voluntad para recuperarlo.
+        {NOMBRE} escribe la forma de devolverlo en un contrato de Stellar: la plata queda guardada en
         USDC y solo sale por las reglas que firmaron todos.
       </p>
 
       <h2>Para quién</h2>
       <p>
-        Para las inmobiliarias que alquilan en dólares en CABA: dejan de custodiar depósitos ajenos y le ofrecen al
+        Para las inmobiliarias de Costa Rica que alquilan en dólares: dejan de custodiar depósitos ajenos y le ofrecen al
         inquilino una garantía que no depende de nadie. La inmobiliaria paga una tarifa fija por garantía. Si el
         propietario alquila directo, hace él de inmobiliaria.
       </p>
@@ -50,8 +49,8 @@ export function ComoFunciona() {
               y la otra lo acepta con el mismo documento.
             </li>
             <li>
-              Si disputa, hay mediación previa, como pide la Ley 26.589. El mediador no decide: registra el acta si
-              hay acuerdo, o certifica que no lo hubo.
+              Si disputa, primero hay mediación. El mediador no decide: registra el acta si hay acuerdo, o certifica
+              que no lo hubo.
             </li>
             <li>
               Sin acuerdo, decide el árbitro que pactaron en el contrato, entre cero y lo reclamado. Si no decide a
