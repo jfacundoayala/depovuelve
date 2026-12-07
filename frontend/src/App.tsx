@@ -172,7 +172,7 @@ export default function App() {
 
       <main>
         {yo && ruta !== "como" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} />}
-        {ruta === "como" && <ComoFunciona />}
+        {ruta === "como" && <ComoFunciona alProbar={!yo && !demo && !preparando ? probarSinBilletera : undefined} />}
         {ruta === "garantias" && <Garantias yo={yo} version={version} alCambiar={refrescar} />}
         {ruta === "crear" && <Crear yo={yo} alCrear={refrescar} cuentasDemo={cuentasDemo} />}
         {ruta === "transparencia" && <Transparencia version={version} />}

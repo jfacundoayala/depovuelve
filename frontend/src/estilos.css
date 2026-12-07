@@ -133,3 +133,44 @@ footer { text-align: center; color: var(--suave); font-size: 0.85rem; padding: 2
 /* Reserva el lugar de la barra de scroll: la página no salta cuando carga la tabla. */
 html { scrollbar-gutter: stable; }
 .solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Portada con aire tico: arena, atardecer del Pacífico, selva y los colores de las carretas de Sarchí. */
+.hero {
+  display: grid; grid-template-columns: 1.15fr 1fr; gap: 2rem; align-items: center;
+  background: linear-gradient(135deg, #fff6e6 0%, #ffe8cc 55%, #ffd9c2 100%);
+  color: #3b2a1a; border-radius: 26px; padding: 2.4rem 2.4rem 2.2rem; margin: 0.5rem 0 1.4rem;
+  border: 3px solid #5b3a1e; box-shadow: 8px 8px 0 #1f8a9e;
+  position: relative; overflow: hidden;
+}
+.hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px;
+  background: repeating-linear-gradient(90deg, #d94f30 0 40px, #f2b632 40px 80px, #1f8a9e 80px 120px, #3c9a5f 120px 160px);
+}
+.hero > * { min-width: 0; }
+.hero h1 {
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; font-weight: 800;
+  font-size: clamp(2.1rem, 5.2vw, 3.2rem); line-height: 1.05; color: #2f6f4f; margin: 0.5rem 0 0.9rem; letter-spacing: -0.02em;
+}
+.hero h1 span { color: #d94f30; }
+.hero p { color: #5b4632; max-width: 46ch; margin: 0; }
+.hero-etiqueta {
+  display: inline-block; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;
+  background: #1f8a9e; color: #fff !important; padding: 0.25rem 0.8rem; border-radius: 999px;
+}
+.hero .botones { margin: 1.4rem 0 0; }
+.boton-claro { background: #d94f30; color: #fff; box-shadow: 3px 3px 0 #5b3a1e; }
+.boton-borde { background: #fff6e6; color: #2f6f4f; box-shadow: inset 0 0 0 2px #2f6f4f; }
+.hero-dibujo { width: 100%; max-width: 360px; justify-self: center; }
+.hero-pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem; }
+.hero-pasos div { background: #fffaf2; border: 2px solid #5b3a1e; border-radius: 16px; padding: 0.9rem 1rem; display: grid; gap: 0.3rem; }
+.hero-pasos div:nth-child(1) { box-shadow: 4px 4px 0 #f2b632; }
+.hero-pasos div:nth-child(2) { box-shadow: 4px 4px 0 #3c9a5f; }
+.hero-pasos div:nth-child(3) { box-shadow: 4px 4px 0 #d94f30; }
+.hero-pasos strong { color: #2f6f4f; }
+.hero-pasos span { color: #5b4632; font-size: 0.92rem; }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: minmax(0, 1fr); padding: 1.6rem 1.4rem 2rem; box-shadow: 5px 5px 0 #1f8a9e; }
+  .hero-dibujo { max-width: 280px; }
+  .hero-pasos { grid-template-columns: 1fr; }
+  .barra nav { flex-basis: 100%; order: 3; }
+}
