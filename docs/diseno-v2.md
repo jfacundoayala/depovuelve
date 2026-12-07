@@ -1,8 +1,12 @@
 # Diseño del contrato v2 (borrador)
 
 Decisiones del 6/12/2026: el cliente que paga es la inmobiliaria; en una disputa interviene un
-mediador matriculado; se suman rendimiento, token recibo, acuerdo entre partes y tarifa al
-protocolo. Alcance: profundo pero entregable el miércoles 9/12.
+conciliador; se suman rendimiento, token recibo, acuerdo entre partes y tarifa al protocolo.
+
+**Actualización del 7/12/2026: DepoVuelve apunta a Costa Rica.** El contrato no cambió. En la
+web, el "mediador" se presenta como **conciliador** (Ley 7727, por ejemplo de una Casa de
+Justicia) y el árbitro dicta un laudo inapelable (Ley 7727, art. 58). En el código siguen los
+nombres `mediador` y `mediacion`. Ver [costa-rica.md](costa-rica.md).
 
 ## Roles
 
@@ -11,10 +15,11 @@ protocolo. Alcance: profundo pero entregable el miércoles 9/12.
 | Administradora | La inmobiliaria (o el dueño, si alquila directo) | Crea la garantía, paga la tarifa, reclama con prueba, libera |
 | Propietario | El dueño | Cobra lo que se reconoce por reclamo, acuerdo o acta. Puede ser la misma cuenta que la administradora |
 | Inquilino | Quien pone la plata | Aprueba y deposita, acepta o disputa, firma acuerdos. Recibe el recibo |
-| Mediador | Mediador matriculado elegido al firmar | Registra el reparto del acta de mediación, con su huella. No decide por su cuenta |
+| Mediador (conciliador) | Conciliador elegido al firmar, por ejemplo de una Casa de Justicia | Registra el reparto del acta de conciliación, con su huella. No decide por su cuenta |
 
-**Corrección importante:** en Argentina un mediador no dicta un laudo. La mediación termina con un
-acta de acuerdo firmada por las partes, o con un acta sin acuerdo. Por eso el mediador no "decide":
+**Corrección importante:** un conciliador no dicta un laudo. La conciliación termina con un
+acta de acuerdo firmada por las partes, que en Costa Rica tiene efecto de cosa juzgada (Ley 7727,
+art. 9), o con un acta sin acuerdo. Por eso el mediador no "decide":
 **registra en el contrato el reparto que las partes firmaron ante él**. Quien decide es un árbitro o
 un juez.
 
@@ -84,10 +89,10 @@ stateDiagram-v2
     EnArbitraje --> Cerrada: vence el arbitraje → todo al inquilino
 ```
 
-- **Mediador** (matriculado, elegido al firmar): `registrar_acta(id, al_propietario, hash)` carga el
+- **Mediador o conciliador** (elegido al firmar): `registrar_acta(id, al_propietario, hash)` carga el
   reparto que las partes firmaron ante él, entre 0 y lo reclamado. Con `sin_acuerdo(id, hash)`
   certifica que no hubo acuerdo y pasa al arbitraje sin esperar.
-- **Árbitro** (pactado en la cláusula arbitral, art. 1649 CCyC): `laudar(id, al_propietario, hash)`,
+- **Árbitro** (pactado en la cláusula arbitral; en Costa Rica, Ley 7727, arts. 18 y 58): `laudar(id, al_propietario, hash)`,
   entre 0 y lo reclamado. Si no decide a tiempo, todo vuelve al inquilino.
 - **Acuerdo de las partes**: en cualquier momento después del reclamo, una parte propone
   `(al_propietario, hash)` y la otra lo acepta con los mismos valores. Una propuesta nueva reemplaza
