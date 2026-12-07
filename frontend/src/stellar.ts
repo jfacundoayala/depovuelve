@@ -487,7 +487,7 @@ export type Movimiento = {
   enlace: string;
 };
 
-const RUBRO_CORTO: Record<Concepto, string> = {
+export const RUBRO_CORTO: Record<Concepto, string> = {
   RentaImpaga: "renta",
   Servicios: "servicios",
   Danos: "daños",

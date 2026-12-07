@@ -120,9 +120,11 @@ footer { text-align: center; color: var(--suave); font-size: 0.85rem; padding: 2
   main { padding: 1rem; }
 }
 
-.rubro { display: grid; grid-template-columns: 1.4fr 0.8fr 1.4fr auto; gap: 0.4rem; align-items: center; }
-@media (max-width: 640px) { .rubro { grid-template-columns: 1fr; } }
-.rubros { margin: 0.2rem 0 0; padding-left: 1.1rem; }
+.rubro { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--linea); }
+.rubro select, .rubro input[type="file"] { grid-column: 1 / -1; min-width: 0; }
+.rubro input:not([type]) { grid-column: 1; grid-row: 2; min-width: 0; }
+.rubro button { grid-column: 2; grid-row: 2; }
+.rubros { margin: 0.2rem 0 0; padding: 0; list-style: none; font-size: 0.85rem; color: var(--suave, #555); }
 .historial { display: block; color: var(--suave, #555); }
 .botones-cuenta { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .roles-demo { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; padding: 0.6rem 1rem; background: #eef7f1; border-bottom: 1px solid var(--linea); font-size: 0.92rem; }

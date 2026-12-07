@@ -13,6 +13,7 @@ import {
   mensajeDeError,
   usdc,
   CONCEPTOS,
+  RUBRO_CORTO,
   type Acuerdo,
   type Concepto,
   type Estado,
@@ -217,7 +218,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
               <ul className="rubros">
                 {g.rubros.map((r, i) => (
                   <li key={i} title={`Prueba ${hex(r.prueba)}`}>
-                    {CONCEPTOS[r.concepto] ?? r.concepto}: {usdc(r.monto)}
+                    {RUBRO_CORTO[r.concepto] ?? r.concepto}: {usdc(r.monto)}
                   </li>
                 ))}
               </ul>
@@ -501,7 +502,7 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
       </small>
       {filas.map((f, i) => (
         <div key={i} className="rubro">
-          <select value={f.concepto} onChange={(e) => cambiar(i, { concepto: e.target.value as Concepto })}>
+          <select aria-label={`Rubro ${i + 1}`} value={f.concepto} onChange={(e) => cambiar(i, { concepto: e.target.value as Concepto })}>
             {(Object.keys(CONCEPTOS) as Concepto[]).map((c) => (
               <option key={c} value={c}>
                 {CONCEPTOS[c]}
@@ -510,11 +511,12 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
           </select>
           <input
             placeholder="Monto (USDC)"
+            aria-label={`Monto del rubro ${i + 1}`}
             value={f.monto}
             onChange={(e) => cambiar(i, { monto: e.target.value })}
             inputMode="decimal"
           />
-          <input type="file" aria-label="Prueba" onChange={(e) => cambiar(i, { archivo: e.target.files?.[0] })} />
+          <input type="file" aria-label={`Prueba del rubro ${i + 1}`} onChange={(e) => cambiar(i, { archivo: e.target.files?.[0] })} />
           {filas.length > 1 && (
             <button type="button" className="secundario" onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}>
               Quitar
