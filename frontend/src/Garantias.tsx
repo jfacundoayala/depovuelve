@@ -11,6 +11,7 @@ import {
   lectura,
   mensajeDeError,
   usdc,
+  type Acuerdo,
   type Estado,
   type Garantia,
 } from "./stellar";
@@ -19,12 +20,23 @@ const ESTADOS: Record<Estado, string> = {
   Creada: "Esperando el depósito",
   Activa: "Plata guardada",
   Reclamada: "Reclamo abierto",
-  EnDisputa: "En disputa",
+  EnMediacion: "En mediación",
+  EnArbitraje: "En arbitraje",
   Cerrada: "Cerrada",
   Cancelada: "Cancelada",
 };
 
+const EN_DISPUTA: Estado[] = ["Reclamada", "EnMediacion", "EnArbitraje"];
+
 type Props = { yo?: string; version: number; alCambiar: () => void };
+
+const partes = (g: Garantia) => [
+  g.administra,
+  g.terminos.propietario,
+  g.terminos.inquilino,
+  g.terminos.mediador,
+  g.terminos.arbitro,
+];
 
 export function Garantias({ yo, version, alCambiar }: Props) {
   const [lista, setLista] = useState<Garantia[]>();
@@ -49,9 +61,7 @@ export function Garantias({ yo, version, alCambiar }: Props) {
     return () => clearInterval(t);
   }, []);
 
-  const esParte = (g: Garantia) =>
-    !!yo && [g.propietario, g.terminos.inquilino, g.terminos.mediador].includes(yo);
-  const visibles = lista?.filter((g) => !soloMias || !yo || esParte(g));
+  const visibles = lista?.filter((g) => !soloMias || !yo || partes(g).includes(yo));
 
   return (
     <section>
@@ -83,22 +93,34 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
   const [error, setError] = useState<string>();
   const [ultima, setUltima] = useState<string>();
   const [permiso, setPermiso] = useState<bigint>();
+  const [acuerdo, setAcuerdo] = useState<Acuerdo | null>();
 
   const ahora = Math.floor(Date.now() / 1000);
   const t = g.terminos;
   const fin = Number(t.fin);
-  const venceReclamo = fin + Number(t.plazos.reclamo);
-  const venceRespuesta = Number(g.reclamo_en) + Number(t.plazos.respuesta);
-  const venceMediador = Number(g.disputa_en) + Number(t.plazos.mediador);
+  const vence = {
+    reclamo: fin + Number(t.plazos.reclamo),
+    respuesta: Number(g.reclamo_en) + Number(t.plazos.respuesta),
+    mediacion: Number(g.mediacion_en) + Number(t.plazos.mediacion),
+    arbitraje: Number(g.arbitraje_en) + Number(t.plazos.arbitraje),
+  };
   const soy = {
-    propietario: yo === g.propietario,
+    administra: yo === g.administra,
+    propietario: yo === t.propietario,
     inquilino: yo === t.inquilino,
     mediador: yo === t.mediador,
+    arbitro: yo === t.arbitro,
   };
+  const ladoDueno = soy.administra || soy.propietario;
+  const enDisputa = EN_DISPUTA.includes(g.estado);
 
   useEffect(() => {
     if (g.estado === "Creada" && soy.inquilino) lectura.permiso(yo!).then(setPermiso).catch(() => setPermiso(0n));
   }, [g.estado, soy.inquilino, yo, ultima]);
+
+  useEffect(() => {
+    if (enDisputa) lectura.acuerdo(g.id).then(setAcuerdo).catch(() => setAcuerdo(null));
+  }, [enDisputa, g.id, ultima]);
 
   async function hacer(f: () => Promise<{ hash: string }>) {
     setOcupado(true);
@@ -114,25 +136,54 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
     }
   }
 
-  const rol = soy.propietario ? "propietario" : soy.inquilino ? "inquilino" : soy.mediador ? "mediador" : undefined;
+  const roles = [
+    soy.administra && (soy.propietario ? "propietario (alquila directo)" : "inmobiliaria"),
+    soy.propietario && !soy.administra && "propietario",
+    soy.inquilino && "inquilino",
+    soy.mediador && "mediador",
+    soy.arbitro && "árbitro",
+  ].filter(Boolean) as string[];
+
+  // Una propuesta de acuerdo la acepta la parte del otro lado.
+  const propuestaDeDueno = acuerdo ? acuerdo.por === g.administra || acuerdo.por === t.propietario : false;
+  const puedoAceptar = !!acuerdo && ((propuestaDeDueno && soy.inquilino) || (!propuestaDeDueno && ladoDueno));
+  const puedoProponer = enDisputa && (ladoDueno || soy.inquilino);
 
   return (
     <article className={`tarjeta estado-${g.estado}`}>
       <header>
         <strong>N.º {g.id}</strong>
         <span className="chip">{ESTADOS[g.estado]}</span>
-        {rol && <span className="chip rol">Sos {rol}</span>}
+        {roles.map((r) => (
+          <span key={r} className="chip rol">
+            Sos {r}
+          </span>
+        ))}
       </header>
       <p className="monto">{usdc(t.monto)} USDC</p>
       <dl>
+        {g.administra !== t.propietario && (
+          <>
+            <dt>Inmobiliaria</dt>
+            <dd>{corta(g.administra)}</dd>
+          </>
+        )}
         <dt>Propietario</dt>
-        <dd>{corta(g.propietario)}</dd>
+        <dd>{corta(t.propietario)}</dd>
         <dt>Inquilino</dt>
         <dd>{corta(t.inquilino)}</dd>
         <dt>Mediador</dt>
         <dd>{corta(t.mediador)}</dd>
+        <dt>Árbitro</dt>
+        <dd>{corta(t.arbitro)}</dd>
         <dt>Fin del alquiler</dt>
         <dd>{fecha(fin)}</dd>
+        {g.tarifa > 0n && (
+          <>
+            <dt>Tarifa</dt>
+            <dd>{usdc(g.tarifa)} USDC</dd>
+          </>
+        )}
         {g.estado !== "Creada" && g.estado !== "Cancelada" && (
           <>
             <dt>Guardado ahora</dt>
@@ -151,13 +202,34 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             <dd>{usdc(g.al_inquilino)} USDC</dd>
             <dt>Al propietario</dt>
             <dd>{usdc(g.al_propietario)} USDC</dd>
+            {g.rendimiento !== 0n && (
+              <>
+                <dt>Rendimiento</dt>
+                <dd>{usdc(g.rendimiento)} USDC (para el inquilino)</dd>
+              </>
+            )}
+            {g.hash_cierre && (
+              <>
+                <dt>Documento de cierre</dt>
+                <dd title={hex(g.hash_cierre)}>{hex(g.hash_cierre).slice(0, 12)}…</dd>
+              </>
+            )}
           </>
         )}
       </dl>
 
-      <Plazo g={g} ahora={ahora} venceReclamo={venceReclamo} venceRespuesta={venceRespuesta} venceMediador={venceMediador} />
+      <Plazo g={g} ahora={ahora} vence={vence} />
+
+      {acuerdo && (
+        <p className="nota">
+          Propuesta de acuerdo de {acuerdo.por === t.inquilino ? "el inquilino" : "la parte propietaria"}:{" "}
+          <strong>{usdc(acuerdo.al_propietario)} USDC</strong> al propietario, el resto al inquilino.{" "}
+          <small title={hex(acuerdo.hash)}>Documento {hex(acuerdo.hash).slice(0, 12)}…</small>
+        </p>
+      )}
 
       <div className="acciones">
+        {/* ---- Inicio ---- */}
         {g.estado === "Creada" && soy.inquilino && (
           <>
             <button
@@ -174,45 +246,112 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             </button>
           </>
         )}
-        {g.estado === "Creada" && soy.propietario && (
+        {g.estado === "Creada" && soy.administra && (
           <button className="secundario" disabled={ocupado} onClick={() => hacer(() => accion.cancelar(yo!, g.id))}>
-            Cancelar
+            Cancelar (vuelve la tarifa)
           </button>
         )}
-        {g.estado === "Activa" && soy.propietario && (
+
+        {/* ---- Activa ---- */}
+        {g.estado === "Activa" && soy.administra && (
           <button className="secundario" disabled={ocupado} onClick={() => hacer(() => accion.liberar(yo!, g.id))}>
             Devolver todo al inquilino
           </button>
         )}
-        {g.estado === "Activa" && soy.propietario && ahora >= fin && ahora < venceReclamo && (
-          <Reclamar saldo={g.saldo} ocupado={ocupado} alReclamar={(m, p) => hacer(() => accion.reclamar(yo!, g.id, m, p))} />
+        {g.estado === "Activa" && soy.administra && ahora >= fin && ahora < vence.reclamo && (
+          <MontoYDocumento
+            etiqueta="Monto a reclamar"
+            maximo={g.saldo}
+            documento="la prueba (fotos, facturas o acta de entrega)"
+            boton="Reclamar"
+            nota="Lo que no reclames vuelve al inquilino en el acto."
+            ocupado={ocupado}
+            alEnviar={(m, h) => hacer(() => accion.reclamar(yo!, g.id, m, h))}
+          />
         )}
-        {g.estado === "Activa" && yo && ahora >= venceReclamo && (
+        {g.estado === "Activa" && yo && ahora >= vence.reclamo && (
           <button disabled={ocupado} onClick={() => hacer(() => accion.devolverSinReclamo(yo, g.id))}>
             Nadie reclamó: devolver el 100 % al inquilino
           </button>
         )}
-        {g.estado === "Reclamada" && soy.inquilino && ahora < venceRespuesta && (
+
+        {/* ---- Reclamo ---- */}
+        {g.estado === "Reclamada" && soy.inquilino && ahora < vence.respuesta && (
           <>
             <button disabled={ocupado} onClick={() => hacer(() => accion.aceptarReclamo(yo!, g.id))}>
               Aceptar el reclamo
             </button>
             <button className="secundario" disabled={ocupado} onClick={() => hacer(() => accion.disputar(yo!, g.id))}>
-              Disputar
+              Disputar: ir a mediación
             </button>
           </>
         )}
-        {g.estado === "Reclamada" && yo && ahora >= venceRespuesta && (
+        {g.estado === "Reclamada" && yo && ahora >= vence.respuesta && (
           <button disabled={ocupado} onClick={() => hacer(() => accion.ejecutarReclamoFirme(yo, g.id))}>
             Sin respuesta: pagar el reclamo
           </button>
         )}
-        {g.estado === "EnDisputa" && soy.mediador && ahora < venceMediador && (
-          <Laudar reclamado={g.reclamado} ocupado={ocupado} alLaudar={(m) => hacer(() => accion.laudar(yo!, g.id, m))} />
+
+        {/* ---- Acuerdo directo, en cualquier momento de la disputa ---- */}
+        {puedoAceptar && (
+          <AceptarAcuerdo acuerdo={acuerdo!} ocupado={ocupado} alAceptar={() => hacer(() => accion.aceptarAcuerdo(yo!, g.id, acuerdo!))} />
         )}
-        {g.estado === "EnDisputa" && yo && ahora >= venceMediador && (
+        {puedoProponer && (
+          <MontoYDocumento
+            etiqueta="Para el propietario"
+            maximo={g.reclamado}
+            documento="el acuerdo firmado por las dos partes"
+            boton={acuerdo ? "Proponer otro acuerdo" : "Proponer un acuerdo"}
+            nota="La otra parte lo acepta con el mismo documento y se cierra. El resto vuelve al inquilino."
+            permiteCero
+            ocupado={ocupado}
+            alEnviar={(m, h) => hacer(() => accion.proponerAcuerdo(yo!, g.id, m, h))}
+          />
+        )}
+
+        {/* ---- Mediación ---- */}
+        {g.estado === "EnMediacion" && soy.mediador && ahora < vence.mediacion && (
+          <>
+            <MontoYDocumento
+              etiqueta="Para el propietario, según el acta"
+              maximo={g.reclamado}
+              documento="el acta de acuerdo"
+              boton="Registrar acta de acuerdo"
+              nota="Registrás lo que las partes acordaron ante vos. El resto vuelve al inquilino."
+              permiteCero
+              ocupado={ocupado}
+              alEnviar={(m, h) => hacer(() => accion.registrarActa(yo!, g.id, m, h))}
+            />
+            <MontoYDocumento
+              documento="el acta sin acuerdo"
+              boton="Cerrar sin acuerdo: pasa al árbitro"
+              ocupado={ocupado}
+              alEnviar={(_, h) => hacer(() => accion.sinAcuerdo(yo!, g.id, h))}
+            />
+          </>
+        )}
+        {g.estado === "EnMediacion" && yo && ahora >= vence.mediacion && (
+          <button disabled={ocupado} onClick={() => hacer(() => accion.pasarAArbitraje(yo, g.id))}>
+            Venció la mediación: pasar al árbitro
+          </button>
+        )}
+
+        {/* ---- Arbitraje ---- */}
+        {g.estado === "EnArbitraje" && soy.arbitro && ahora < vence.arbitraje && (
+          <MontoYDocumento
+            etiqueta="Para el propietario, según el laudo"
+            maximo={g.reclamado}
+            documento="el laudo firmado"
+            boton="Registrar laudo"
+            nota="Entre cero y lo reclamado. El resto vuelve al inquilino."
+            permiteCero
+            ocupado={ocupado}
+            alEnviar={(m, h) => hacer(() => accion.laudar(yo!, g.id, m, h))}
+          />
+        )}
+        {g.estado === "EnArbitraje" && yo && ahora >= vence.arbitraje && (
           <button disabled={ocupado} onClick={() => hacer(() => accion.liquidarSinLaudo(yo, g.id))}>
-            El mediador no decidió: devolver todo al inquilino
+            El árbitro no decidió: devolver todo al inquilino
           </button>
         )}
       </div>
@@ -232,60 +371,84 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
   );
 }
 
-function Plazo(p: { g: Garantia; ahora: number; venceReclamo: number; venceRespuesta: number; venceMediador: number }) {
-  const { g, ahora } = p;
+function Plazo({ g, ahora, vence }: { g: Garantia; ahora: number; vence: Record<string, number> }) {
   const fin = Number(g.terminos.fin);
   const linea = (texto: string, hasta: number) =>
     hasta > ahora ? `${texto}: quedan ${duracion(hasta - ahora)}` : `${texto}: venció`;
-  let texto: string | undefined;
-  if (g.estado === "Activa")
-    texto = ahora < fin ? linea("Fin del alquiler", fin) : linea("Plazo para reclamar", p.venceReclamo);
-  if (g.estado === "Reclamada") texto = linea("Plazo para responder", p.venceRespuesta);
-  if (g.estado === "EnDisputa") texto = linea("Plazo del mediador", p.venceMediador);
+  const textos: Partial<Record<Estado, string>> = {
+    Activa: ahora < fin ? linea("Fin del alquiler", fin) : linea("Plazo para reclamar", vence.reclamo),
+    Reclamada: linea("Plazo para responder", vence.respuesta),
+    EnMediacion: linea("Plazo de la mediación", vence.mediacion),
+    EnArbitraje: linea("Plazo del árbitro", vence.arbitraje),
+  };
+  const texto = textos[g.estado];
   return texto ? <p className="plazo">{texto}</p> : null;
 }
 
-function Reclamar(p: { saldo: bigint; ocupado: boolean; alReclamar: (monto: bigint, prueba: Uint8Array) => void }) {
+/**
+ * Un monto (opcional) y un documento del que solo se guarda la huella. Sirve
+ * para reclamar, proponer un acuerdo, registrar un acta o un laudo.
+ */
+function MontoYDocumento(p: {
+  etiqueta?: string;
+  maximo?: bigint;
+  documento: string;
+  boton: string;
+  nota?: string;
+  permiteCero?: boolean;
+  ocupado: boolean;
+  alEnviar: (monto: bigint, hash: Uint8Array) => void;
+}) {
   const [monto, setMonto] = useState("");
   const [archivo, setArchivo] = useState<File>();
   const [error, setError] = useState<string>();
   async function enviar() {
-    const m = aUnidad(monto);
-    if (!m || m <= 0n || m > p.saldo) return setError(`Un monto entre 0 y ${usdc(p.saldo)} USDC.`);
-    if (!archivo) return setError("Subí la prueba (fotos, facturas o acta). Solo se guarda su huella.");
+    let m = 0n;
+    if (p.etiqueta) {
+      const leido = p.permiteCero && monto.trim() === "0" ? 0n : aUnidad(monto);
+      const minimo = p.permiteCero ? 0n : 1n;
+      if (leido === null || leido < minimo || leido > (p.maximo ?? 0n))
+        return setError(`Un monto entre ${p.permiteCero ? "0" : "más de 0"} y ${usdc(p.maximo ?? 0n)} USDC.`);
+      m = leido;
+    }
+    if (!archivo) return setError(`Subí ${p.documento}. Solo se guarda su huella.`);
     setError(undefined);
-    p.alReclamar(m, await huella(archivo));
+    p.alEnviar(m, await huella(archivo));
   }
   return (
     <div className="subform">
-      <input placeholder="Monto a reclamar" value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
-      <input type="file" onChange={(e) => setArchivo(e.target.files?.[0])} />
+      {p.etiqueta && (
+        <input placeholder={p.etiqueta} value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
+      )}
+      <label className="archivo">
+        <small>{p.documento[0].toUpperCase() + p.documento.slice(1)}</small>
+        <input type="file" onChange={(e) => setArchivo(e.target.files?.[0])} />
+      </label>
       <button disabled={p.ocupado} onClick={enviar}>
-        Reclamar
+        {p.boton}
       </button>
-      <small>Lo que no reclames vuelve al inquilino en el acto.</small>
+      {p.nota && <small>{p.nota}</small>}
       {error && <span className="error">{error}</span>}
     </div>
   );
 }
 
-function Laudar(p: { reclamado: bigint; ocupado: boolean; alLaudar: (alPropietario: bigint) => void }) {
-  const [monto, setMonto] = useState("");
-  const [error, setError] = useState<string>();
-  function enviar() {
-    const m = monto.trim() === "0" ? 0n : aUnidad(monto);
-    if (m === null || m < 0n || m > p.reclamado) return setError(`Entre 0 y ${usdc(p.reclamado)} USDC.`);
-    setError(undefined);
-    p.alLaudar(m);
+/** Para aceptar, se sube el mismo documento: así se comprueba que es el que firmó. */
+function AceptarAcuerdo(p: { acuerdo: Acuerdo; ocupado: boolean; alAceptar: () => void }) {
+  const [coincide, setCoincide] = useState<boolean>();
+  async function revisar(archivo?: File) {
+    setCoincide(archivo ? hex(await huella(archivo)) === hex(p.acuerdo.hash) : undefined);
   }
   return (
     <div className="subform">
-      <input placeholder="Para el propietario" value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
-      <button disabled={p.ocupado} onClick={enviar}>
-        Decidir
+      <label className="archivo">
+        <small>Subí el acuerdo que firmaste para comprobar que es el mismo</small>
+        <input type="file" onChange={(e) => revisar(e.target.files?.[0])} />
+      </label>
+      {coincide === false && <span className="error">Ese documento no es el de la propuesta.</span>}
+      <button disabled={p.ocupado || !coincide} onClick={p.alAceptar}>
+        Aceptar el acuerdo: {usdc(p.acuerdo.al_propietario)} USDC al propietario
       </button>
-      <small>El resto vuelve al inquilino.</small>
-      {error && <span className="error">{error}</span>}
     </div>
   );
 }

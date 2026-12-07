@@ -76,7 +76,7 @@ legend { font-weight: 700; padding: 0 0.4rem; }
   display: flex; flex-direction: column; gap: 0.6rem; border-top: 4px solid var(--linea);
 }
 .tarjeta.estado-Activa { border-top-color: var(--acento); }
-.tarjeta.estado-Reclamada, .tarjeta.estado-EnDisputa { border-top-color: #d9a32b; }
+.tarjeta.estado-Reclamada { border-top-color: #d9a32b; }
 .tarjeta.estado-Creada { border-top-color: #7aa6c2; }
 .tarjeta header { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .chip { font-size: 0.8rem; background: #e9efeb; border-radius: 999px; padding: 0.1rem 0.6rem; }
@@ -88,6 +88,10 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .plazo { margin: 0; font-size: 0.9rem; background: #f0f5f2; padding: 0.4rem 0.6rem; border-radius: 8px; }
 .acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .subform { display: grid; gap: 0.4rem; width: 100%; }
+.subform + .subform { border-top: 1px dashed var(--linea); padding-top: 0.6rem; }
+.archivo { display: grid; gap: 0.2rem; font-weight: 400; }
+.nota { margin: 0; font-size: 0.9rem; background: #fff7e0; border: 1px solid #f1dc9c; padding: 0.5rem 0.7rem; border-radius: 8px; }
+.tarjeta.estado-EnMediacion, .tarjeta.estado-EnArbitraje { border-top-color: #d9a32b; }
 
 .portada .pasos li { margin-bottom: 0.7rem; }
 .botones { display: flex; gap: 0.8rem; flex-wrap: wrap; margin: 1.5rem 0; }
