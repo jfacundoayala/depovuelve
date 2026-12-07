@@ -192,7 +192,7 @@ export function Transparencia({ version }: { version: number }) {
               <th>Garantía</th>
               <th>Cuenta</th>
               <th className="numero">USDC</th>
-              <th></th>
+              <th><span className="solo-lector">Transacción</span></th>
             </tr>
           </thead>
           <tbody>

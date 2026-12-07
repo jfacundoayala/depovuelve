@@ -6,6 +6,7 @@
   --linea: #dfe6e1;
   --marca: #0f3d3e;
   --acento: #2f9e6e;
+  --acento-texto: #1d6e4b;
   --sale: #b4532a;
   --error: #b3261e;
   --radio: 12px;
@@ -30,7 +31,7 @@ code { font-size: 0.9em; background: #e9efeb; padding: 0.05em 0.35em; border-rad
 .barra nav a { text-decoration: none; color: var(--suave); padding: 0.2rem 0; border-bottom: 2px solid transparent; }
 .barra nav a.activa { color: var(--marca); border-color: var(--acento); }
 
-main { max-width: 1040px; margin: 0 auto; padding: 1.5rem; }
+main { max-width: 1040px; margin: 0 auto; padding: 1.5rem; min-height: 100vh; }
 h1 { font-size: 1.8rem; line-height: 1.2; margin: 0.5rem 0; color: var(--marca); }
 h2 { font-size: 1.2rem; margin: 2rem 0 0.5rem; }
 .bajada { color: var(--suave); max-width: 70ch; }
@@ -53,7 +54,7 @@ label small, small { font-weight: 400; color: var(--suave); }
 
 .aviso { background: #fff7e0; border: 1px solid #f1dc9c; padding: 0.6rem 1rem; margin: 0; text-align: center; }
 .error { color: var(--error); }
-.ok { color: var(--acento); }
+.ok { color: var(--acento-texto); }
 .vacio { color: var(--suave); }
 
 .cuenta {
@@ -109,7 +110,7 @@ dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .movimientos th, .movimientos td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--linea); text-align: left; }
 .movimientos th { background: #eef3ef; font-weight: 600; color: var(--suave); }
 .numero { text-align: right !important; font-variant-numeric: tabular-nums; }
-.entra { color: var(--acento); font-weight: 600; }
+.entra { color: var(--acento-texto); font-weight: 600; }
 .sale { color: var(--sale); font-weight: 600; }
 .pie-tabla { color: var(--suave); font-size: 0.85rem; }
 
@@ -128,3 +129,7 @@ footer { text-align: center; color: var(--suave); font-size: 0.85rem; padding: 2
 .historial { display: block; color: var(--suave, #555); }
 .botones-cuenta { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .roles-demo { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; padding: 0.6rem 1rem; background: #eef7f1; border-bottom: 1px solid var(--linea); font-size: 0.92rem; }
+
+/* Reserva el lugar de la barra de scroll: la página no salta cuando carga la tabla. */
+html { scrollbar-gutter: stable; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
