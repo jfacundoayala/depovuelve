@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+import { accion, cuenta, friendbot, lectura, mensajeDeError, usdc } from "./stellar";
+
+type Datos = { existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint };
+
+/** Saldo de la cuenta conectada y los pasos para poder usar USDC en Testnet. */
+export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: number; alCambiar: () => void }) {
+  const [datos, setDatos] = useState<Datos>();
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const c = await cuenta(yo);
+      const extra = c.aceptaUsdc
+        ? await Promise.all([lectura.saldoUsdc(yo), lectura.retirable(yo).catch(() => 0n)])
+        : [undefined, undefined];
+      if (vivo) setDatos({ ...c, usdc: extra[0], retirable: extra[1] });
+    })().catch((e) => vivo && setError(mensajeDeError(e)));
+    return () => {
+      vivo = false;
+    };
+  }, [yo, version]);
+
+  async function hacer(f: () => Promise<unknown>) {
+    setOcupado(true);
+    setError(undefined);
+    try {
+      await f();
+      alCambiar();
+    } catch (e) {
+      setError(mensajeDeError(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (!datos) return <section className="cuenta">Leyendo tu cuenta…</section>;
+
+  return (
+    <section className="cuenta">
+      {!datos.existe ? (
+        <>
+          <span>Tu cuenta no existe en Testnet.</span>
+          <button disabled={ocupado} onClick={() => hacer(() => friendbot(yo))}>
+            Activarla con Friendbot
+          </button>
+        </>
+      ) : !datos.aceptaUsdc ? (
+        <>
+          <span>{Number(datos.xlm).toLocaleString("es-AR")} XLM · tu cuenta todavía no acepta USDC.</span>
+          <button disabled={ocupado} onClick={() => hacer(() => accion.aceptarUsdc(yo))}>
+            Aceptar USDC
+          </button>
+        </>
+      ) : (
+        <>
+          <span>
+            <strong>{usdc(datos.usdc ?? 0n)} USDC</strong> · {Number(datos.xlm).toLocaleString("es-AR")} XLM
+          </span>
+          {(datos.usdc ?? 0n) === 0n && (
+            <a href="https://faucet.circle.com/" target="_blank" rel="noreferrer">
+              Pedir USDC de prueba a Circle (red Stellar)
+            </a>
+          )}
+          {(datos.retirable ?? 0n) > 0n && (
+            <button disabled={ocupado} onClick={() => hacer(() => accion.retirar(yo))}>
+              Cobrar {usdc(datos.retirable!)} USDC retenidos
+            </button>
+          )}
+        </>
+      )}
+      {error && <span className="error">{error}</span>}
+    </section>
+  );
+}
