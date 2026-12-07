@@ -37,7 +37,11 @@ llamar() {
   local id="$1" fuente="$2" texto="$3"
   shift 3
   local salida hash
-  salida=$(stellar contract invoke --id "$id" --source "$fuente" --network "$RED" -- "$@" 2>&1)
+  if ! salida=$(stellar contract invoke --id "$id" --source "$fuente" --network "$RED" -- "$@" 2>&1); then
+    echo "FALLÓ: $texto" >&2
+    echo "$salida" | tail -5 >&2
+    exit 1
+  fi
   hash=$(echo "$salida" | grep -oE '[0-9a-f]{64}' | head -1 || true)
   anotar "$texto" "$1" "$(enlace "$hash")"
   echo "$salida" | tail -1
@@ -63,7 +67,7 @@ aprobar() {
   local fuente="$1" monto="$2" texto="$3" ledger
   ledger=$(stellar ledger latest --network "$RED" --output json | node -p "JSON.parse(require('fs').readFileSync(0)).sequence")
   llamar "$(usdc_id)" "$fuente" "$texto" approve --from "$(dir "$fuente")" --spender "$(contrato)" \
-    --amount "$monto" --expiration_ledger $((ledger + 17280)) >/dev/null
+    --amount "$monto" --live_until_ledger $((ledger + 17280)) >/dev/null
 }
 
 esperar_hasta() {
