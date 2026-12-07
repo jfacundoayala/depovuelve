@@ -167,8 +167,9 @@ La sección **Transparencia** de la web muestra, sin conectar ninguna wallet:
 - cada movimiento (tarifas, depósitos, pagos, retiros, reclamos, acuerdos y cierres) con su link
   a Stellar Expert.
 
-Los movimientos salen de los eventos del contrato, por la API de Stellar Expert, que guarda la
-historia completa. Si no responde, la web usa el RPC de Soroban, que guarda los últimos días.
+Los movimientos salen de los eventos del contrato, leídos del RPC de Soroban, que guarda unos
+7 días. La API de Stellar Expert tiene la historia completa pero rechaza los pedidos que vienen
+de una página web, así que la web enlaza su explorador para ver todo lo anterior.
 
 En la cadena solo quedan montos, direcciones y huellas. Nunca nombres, DNI ni los archivos.
 
