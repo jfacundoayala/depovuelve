@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Address, Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Buffer } from "buffer";
 import "./polyfill";
 import { aMovimiento, aUnidad, usdc } from "./stellar";
 
