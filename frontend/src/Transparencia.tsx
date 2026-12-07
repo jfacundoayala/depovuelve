@@ -9,6 +9,7 @@ import {
   mensajeDeError,
   movimientos,
   usdc,
+  type Config,
   type Movimiento,
   type Totales,
 } from "./stellar";
@@ -18,7 +19,9 @@ const TIPOS: Record<string, string> = {
   cancelada: "Garantía cancelada",
   depositada: "Depósito",
   reclamo: "Reclamo",
-  disputa: "Disputa",
+  disputa: "Disputa: empieza la mediación",
+  arbitraje: "Pasa al árbitro",
+  acuerdo_propuesto: "Propuesta de acuerdo",
   pago: "Pago",
   cerrada: "Cierre",
   pago_retenido: "Pago retenido",
@@ -26,13 +29,17 @@ const TIPOS: Record<string, string> = {
 };
 
 const MOTIVOS: Record<string, string> = {
-  Liberada: "el propietario la liberó",
+  Liberada: "la inmobiliaria la liberó",
   SinReclamo: "nadie reclamó a tiempo",
   NoReclamado: "lo no reclamado",
   ReclamoAceptado: "reclamo aceptado",
   ReclamoFirme: "el inquilino no respondió",
-  Laudo: "decisión del mediador",
-  MediadorSinDecidir: "el mediador no decidió a tiempo",
+  Acuerdo: "acuerdo entre las partes",
+  ActaMediacion: "acta de mediación",
+  Laudo: "laudo del árbitro",
+  ArbitroSinDecidir: "el árbitro no decidió a tiempo",
+  Tarifa: "tarifa del servicio",
+  TarifaDevuelta: "tarifa devuelta",
 };
 
 /**
@@ -43,6 +50,8 @@ export function Transparencia({ version }: { version: number }) {
   const [saldo, setSaldo] = useState<bigint>();
   const [totales, setTotales] = useState<Totales>();
   const [cantidad, setCantidad] = useState<number>();
+  const [config, setConfig] = useState<Config>();
+  const [recibos, setRecibos] = useState<bigint>();
   const [movs, setMovs] = useState<{ lista: Movimiento[]; fuente: string }>();
   const [soloPlata, setSoloPlata] = useState(true);
   const [error, setError] = useState<string>();
@@ -50,12 +59,20 @@ export function Transparencia({ version }: { version: number }) {
   useEffect(() => {
     if (!CONTRACT_ID) return;
     let vivo = true;
-    Promise.all([lectura.saldoUsdc(CONTRACT_ID), lectura.totales(), lectura.cantidad()])
-      .then(([s, t, c]) => {
+    Promise.all([
+      lectura.saldoUsdc(CONTRACT_ID),
+      lectura.totales(),
+      lectura.cantidad(),
+      lectura.config(),
+      lectura.recibosTotal(),
+    ])
+      .then(([s, t, c, cfg, r]) => {
         if (!vivo) return;
         setSaldo(s);
         setTotales(t);
         setCantidad(c);
+        setConfig(cfg);
+        setRecibos(r);
       })
       .catch((e) => vivo && setError(mensajeDeError(e)));
     movimientos()
@@ -66,7 +83,10 @@ export function Transparencia({ version }: { version: number }) {
     };
   }, [version]);
 
-  const cuadra = saldo !== undefined && totales !== undefined && saldo >= totales.en_guarda;
+  // Con bóveda, lo guardado vive en la bóveda y no en el saldo del contrato.
+  const conBoveda = !!config?.boveda;
+  const cuadra = saldo !== undefined && totales !== undefined && (conBoveda || saldo >= totales.en_guarda);
+  const recibosCuadran = recibos !== undefined && totales !== undefined && recibos === totales.en_guarda;
   const lista = movs?.lista.filter((m) => !soloPlata || m.monto !== undefined);
 
   return (
@@ -97,6 +117,14 @@ export function Transparencia({ version }: { version: number }) {
           <strong>{totales ? usdc(totales.al_propietario) : "…"}</strong>
         </div>
         <div className="cifra">
+          <span>Tarifas cobradas</span>
+          <strong>{totales ? usdc(totales.tarifas) : "…"}</strong>
+        </div>
+        <div className="cifra">
+          <span>Rendimiento para inquilinos</span>
+          <strong>{totales ? usdc(totales.rendimiento) : "…"}</strong>
+        </div>
+        <div className="cifra">
           <span>Garantías creadas</span>
           <strong>{cantidad ?? "…"}</strong>
         </div>
@@ -107,8 +135,31 @@ export function Transparencia({ version }: { version: number }) {
           {cuadra
             ? `Las cuentas cierran: el contrato tiene ${usdc(saldo)} USDC y las garantías abiertas suman ${usdc(totales.en_guarda)}.`
             : `Atención: el contrato tiene ${usdc(saldo)} USDC y debería tener al menos ${usdc(totales.en_guarda)}.`}{" "}
-          {saldo > totales.en_guarda &&
-            `La diferencia (${usdc(saldo - totales.en_guarda)}) son pagos retenidos o USDC que alguien mandó directo al contrato.`}
+          {!conBoveda &&
+            saldo > totales.en_guarda &&
+            `La diferencia (${usdc(saldo - totales.en_guarda)}) son tarifas de garantías que esperan el depósito, pagos retenidos o USDC que alguien mandó directo al contrato.`}
+        </p>
+      )}
+      {recibos !== undefined && totales && config && (
+        <p className={recibosCuadran ? "ok" : "error"}>
+          {recibosCuadran
+            ? `Recibos en circulación: ${usdc(recibos)} rUSDC, igual a lo guardado. Cada inquilino tiene uno por cada USDC que depositó.`
+            : `Atención: hay ${usdc(recibos)} rUSDC en circulación y ${usdc(totales.en_guarda)} USDC guardados.`}{" "}
+          <a href={`${EXPLORADOR}/contract/${config.recibo}`} target="_blank" rel="noreferrer">
+            Ver el recibo
+          </a>
+        </p>
+      )}
+      {config && (
+        <p className="pie-tabla">
+          {conBoveda
+            ? "Lo guardado está en una bóveda de rendimiento; el interés es del inquilino."
+            : "En Testnet lo guardado queda en el contrato, sin rendimiento: el USDC de Circle no tiene un mercado de préstamo en esta red."}{" "}
+          Tesorería:{" "}
+          <a href={`${EXPLORADOR}/account/${config.tesoreria}`} target="_blank" rel="noreferrer">
+            {corta(config.tesoreria)}
+          </a>
+          .
         </p>
       )}
 

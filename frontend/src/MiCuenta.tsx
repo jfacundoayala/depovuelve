@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { accion, cuenta, friendbot, lectura, mensajeDeError, usdc } from "./stellar";
 
-type Datos = { existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint };
+type Datos = { existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint; recibos?: bigint };
 
 /** Saldo de la cuenta conectada y los pasos para poder usar USDC en Testnet. */
 export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: number; alCambiar: () => void }) {
@@ -14,9 +14,13 @@ export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: numb
     (async () => {
       const c = await cuenta(yo);
       const extra = c.aceptaUsdc
-        ? await Promise.all([lectura.saldoUsdc(yo), lectura.retirable(yo).catch(() => 0n)])
-        : [undefined, undefined];
-      if (vivo) setDatos({ ...c, usdc: extra[0], retirable: extra[1] });
+        ? await Promise.all([
+            lectura.saldoUsdc(yo),
+            lectura.retirable(yo).catch(() => 0n),
+            lectura.recibos(yo).catch(() => 0n),
+          ])
+        : [undefined, undefined, undefined];
+      if (vivo) setDatos({ ...c, usdc: extra[0], retirable: extra[1], recibos: extra[2] });
     })().catch((e) => vivo && setError(mensajeDeError(e)));
     return () => {
       vivo = false;
@@ -58,6 +62,12 @@ export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: numb
         <>
           <span>
             <strong>{usdc(datos.usdc ?? 0n)} USDC</strong> · {Number(datos.xlm).toLocaleString("es-AR")} XLM
+            {(datos.recibos ?? 0n) > 0n && (
+              <span title="Recibos de lo que tenés depositado en garantías abiertas. No se transfieren.">
+                {" "}
+                · {usdc(datos.recibos!)} rUSDC en garantía
+              </span>
+            )}
           </span>
           {(datos.usdc ?? 0n) === 0n && (
             <a href="https://faucet.circle.com/" target="_blank" rel="noreferrer">
