@@ -12,8 +12,8 @@ Tarea "Tu idea, con dinero adentro" del Pura Vida Bootcamp · Stellar Testnet ·
 
 | | |
 | :-- | :-- |
-| Web | _se completa al publicar_ |
-| Contrato en Testnet | _se completa al desplegar_ |
+| Web | [jfacundoayala.github.io/depovuelve](https://jfacundoayala.github.io/depovuelve/) |
+| Contrato en Testnet | [`CDKI…EWHP`](https://stellar.expert/explorer/testnet/contract/CDKIJEGTDWCPPVT5MQDAUTXELG2B3BTVOYCG3T7D3EQ2VTTJFJXYEWHP) · recibo rDEPO [`CDFD…SUGP`](https://stellar.expert/explorer/testnet/contract/CDFDFVHPZMFOYJ23O3R3YFLWFNG3LG3CYCWI6455R3AZ7LHHBMRUSUGP) |
 | Casos reales en la red | [`docs/testnet.md`](docs/testnet.md) |
 | Tesis, negocio y diseño | [`docs/tesis.md`](docs/tesis.md) · [`docs/negocio.md`](docs/negocio.md) · [`docs/diseno-v2.md`](docs/diseno-v2.md) |
 
