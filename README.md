@@ -2,11 +2,12 @@
 
 # DepoVuelve
 
-**La garantía del alquiler, en dólares y con reglas de devolución que se cumplen solas.**
+**El depósito de garantía del alquiler en Costa Rica, guardado en dólares y de vuelta en 15 días.**
 
-Un contrato de Stellar guarda el depósito en garantía de un alquiler en USDC. La plata no queda
-en manos del propietario ni de la inmobiliaria: queda en el contrato, y solo sale por las reglas
-que firmaron todos. Si nadie hace nada, vuelve al inquilino.
+Un contrato de Stellar guarda el depósito de un alquiler en USDC. La plata no queda en manos del
+propietario ni de la inmobiliaria: queda en el contrato y solo sale por las reglas que firmaron
+todos. Si nadie reclama a tiempo, vuelve sola al inquilino. Si hay un reclamo, se resuelve por
+conciliación o arbitraje, las vías que prevé la Ley 7727.
 
 Tarea "Tu idea, con dinero adentro" del Pura Vida Bootcamp · Stellar Testnet · USDC de prueba.
 
@@ -15,45 +16,65 @@ Tarea "Tu idea, con dinero adentro" del Pura Vida Bootcamp · Stellar Testnet ·
 | Web | [jfacundoayala.github.io/depovuelve](https://jfacundoayala.github.io/depovuelve/) |
 | Contrato en Testnet | [`CDKI…EWHP`](https://stellar.expert/explorer/testnet/contract/CDKIJEGTDWCPPVT5MQDAUTXELG2B3BTVOYCG3T7D3EQ2VTTJFJXYEWHP) · recibo rDEPO [`CDFD…SUGP`](https://stellar.expert/explorer/testnet/contract/CDFDFVHPZMFOYJ23O3R3YFLWFNG3LG3CYCWI6455R3AZ7LHHBMRUSUGP) |
 | Casos reales en la red | [`docs/testnet.md`](docs/testnet.md) |
-| Tesis, negocio y diseño | [`docs/tesis.md`](docs/tesis.md) · [`docs/negocio.md`](docs/negocio.md) · [`docs/diseno-v2.md`](docs/diseno-v2.md) |
+| Investigación de Costa Rica | [`docs/costa-rica.md`](docs/costa-rica.md): ley, datos, soluciones que existen y fuentes |
+| Diseño del contrato | [`docs/diseno-v2.md`](docs/diseno-v2.md) |
 
 ## El problema
 
-En Argentina, el DNU 70/2023 reemplazó el artículo 1196 del Código Civil y Comercial. Hoy dice
-que las partes "pueden determinar libremente las cantidades y moneda" del depósito en garantía
-"y la forma en que serán devueltas al finalizar la locación"
-([DNU 70/2023, art. 255](https://www.argentina.gob.ar/normativa/nacional/decreto-70-2023-395521/texto)).
+En Costa Rica, el depósito de garantía del alquiler queda en el bolsillo del propietario hasta
+que el contrato termina. La Ley General de Arrendamientos Urbanos y Suburbanos (7527) dice que
+las garantías responden por los alquileres y las demás obligaciones (art. 59), pero **no dice en
+qué plazo se devuelve el depósito ni qué se puede descontar**. Los expertos hablan de un "plazo
+razonable", y el depósito "suele ser motivo de conflicto"
+([La Nación, 27/10/2025](https://www.nacion.com/el-explicador/deposito-de-alquiler-en-costa-rica-cuando-deben/FNXKUEFUTZF7LES6GNZDAINDYI/story/)).
 
-Antes la ley fijaba un tope y cómo se devolvía. Ahora el depósito se puede pactar en dólares y la
-ley ya no trae una regla de devolución por defecto. Mientras dura el alquiler, la plata está en el
-bolsillo del propietario o en la caja de la inmobiliaria. Al final, si no se devuelve, al
-inquilino le queda una carta documento, la mediación obligatoria y un juicio que puede costar más
-que el depósito.
+El problema es tan conocido que el **expediente 25.288** propone agregar a la ley un tope de un
+mes, la devolución en 15 días naturales y que retener el depósito sin motivo sea retención
+indebida ([Delfino, 12/11/2025](https://delfino.cr/2025/11/fraccion-del-fa-presenta-proyecto-para-asegurar-devolucion-del-deposito-de-alquiler)).
 
-Del otro lado, el propietario también quiere algo: poder cobrar un daño real sin pelear meses. Y
-la inmobiliaria quiere dejar de custodiar plata ajena.
+Si el propietario no devuelve, al inquilino le queda negociar, ir a conciliación o iniciar un
+proceso sumario con abogado, que puede costar más que el depósito. Y tiene **un año** para
+reclamar: después, la acción prescribe (art. 120). Del otro lado, el propietario quiere poder
+cobrar un daño real sin pelear meses.
 
 | Hoy | Qué falta |
 | :-- | :-- |
-| Dólares en mano al propietario | Nadie ve dónde está la plata ni si se gastó |
-| Depósito en la inmobiliaria | Depende de la inmobiliaria, y sus reglas no son públicas |
-| Cláusula de devolución en el contrato de papel | Si no se cumple, hay que ir a mediación y a juicio |
+| Depósito en efectivo o transferencia al propietario | Nadie ve dónde está la plata, y devolverla depende de él |
+| Fiador con propiedad | Los extranjeros y los migrantes no lo tienen |
+| Seguro de hogar del INS | Cubre daños a la vivienda, no el depósito |
+| Seguro de garantía de alquiler (existe en México y Argentina) | No encontramos ninguno en Costa Rica |
 
-La tesis completa, con datos y fuentes, está en [`docs/tesis.md`](docs/tesis.md).
+La investigación completa, con fuentes, está en [`docs/costa-rica.md`](docs/costa-rica.md).
 
 ## Para quién es
 
-**Cliente que paga: inmobiliarias que alquilan en dólares en CABA.** Es donde se concentra el
-alquiler en dólares del país (31,4 % de los avisos, mediana USD 2.500 por mes según Roomix,
-julio de 2026). La inmobiliaria paga una tarifa fija por garantía, deja de custodiar depósitos y
-le ofrece al inquilino una garantía que no depende de nadie. Si el propietario alquila directo,
-hace él de inmobiliaria.
+Hay **374.709 viviendas alquiladas** en Costa Rica, el 19,3 % del total, donde viven más de un
+millón de personas ([CRHoy, 29/10/2026](https://crhoy.com/economia/viviendas-pagadas-y-en-alquiler-aumentaron-en-costa-rica-en-2026/), con datos de la ENAHO).
+
+**Empezamos por quien alquila en dólares**: extranjeros, nómadas digitales y profesionales en
+Escazú, Santa Ana y Guanacaste. No tienen fiador local, no conocen al propietario y ya pagan en
+dólares, así que USDC no les cambia la moneda. La ley permite pactar el alquiler en dólares, que
+queda fijo todo el contrato y se puede pagar en colones al tipo de venta del BCCR (Ley 7527,
+arts. 57 y 67). La web muestra cada monto en colones.
+
+**Quién paga:** la inmobiliaria o el propietario, con una tarifa fija por garantía que el
+inquilino nunca paga. Para ellos, DepoVuelve es una forma de mostrar que el depósito existe y
+está a salvo. Que paguen por eso todavía hay que validarlo con conversaciones reales.
 
 **Usuarios:** el inquilino, que deposita y ve su plata todo el tiempo; el propietario, que cobra
-lo que se le debe con prueba; un mediador matriculado y un árbitro, que solo aparecen si hay
-disputa. Precio, proyección y salida al mercado: [`docs/negocio.md`](docs/negocio.md).
+lo que se le debe con prueba; un conciliador y un árbitro, que solo aparecen si hay disputa.
 
-No es para alquileres en pesos con ajustes por inflación, ni para cobrar el alquiler mes a mes.
+No es para alquileres en colones con reajuste anual, ni para cobrar el alquiler mes a mes.
+
+### En qué se diferencia
+
+Ya hay proyectos de depósitos en escrow sobre Stellar: Caushun (Nigeria, construido con
+[Trustless Work](https://www.trustlesswork.com/)) y prototipos como Deposhield. Ninguno sigue la
+ley ni las instituciones de Costa Rica. DepoVuelve trae por defecto la devolución en 15 días, la
+conciliación de la Ley 7727 (por ejemplo, en una Casa de Justicia, que es gratuita), el árbitro
+con laudo inapelable y el cierre de toda disputa antes del año de prescripción. Trustless Work,
+el escrow que se enseñó en el bootcamp, es el camino natural para ofrecer DepoVuelve a
+plataformas que ya lo usan.
 
 ## Cómo funciona
 
@@ -67,28 +88,28 @@ flowchart LR
     A -- "3 reclamar con prueba" --> C
     C -- "lo no reclamado, en el acto" --> I
     I -- "4 aceptar, disputar o acordar" --> C
-    M([Mediador]) -- "5 acta de acuerdo o sin acuerdo" --> C
+    M([Conciliador]) -- "5 acta de acuerdo o sin acuerdo" --> C
     R([Árbitro]) -- "6 laudo entre 0 y lo reclamado" --> C
     C -- "lo reconocido" --> P([Propietario])
 ```
 
 Estados: `Creada → Activa → Reclamada → EnMediacion → EnArbitraje → Cerrada` (o `Cancelada`
-antes del depósito). El diagrama de estados completo está en [`docs/diseno-v2.md`](docs/diseno-v2.md).
+antes del depósito). En el código la conciliación se llama `mediacion` y el conciliador, `mediador`. El diagrama de estados completo está en [`docs/diseno-v2.md`](docs/diseno-v2.md).
 
 | Acción | Quién firma | Qué hace |
 | :-- | :-- | :-- |
-| `approve` + `crear(administra, términos)` | Inmobiliaria | Fija propietario, inquilino, mediador, árbitro, monto, fin, plazos y la huella del contrato. Cobra la tarifa, que queda retenida |
+| `approve` + `crear(administra, términos)` | Inmobiliaria | Fija propietario, inquilino, conciliador, árbitro, monto, fin, plazos y la huella del contrato. Cobra la tarifa, que queda retenida |
 | `cancelar(id)` | Inmobiliaria | Antes del depósito. La tarifa vuelve |
 | `approve` + `depositar(id, términos)` | Inquilino | El contrato cobra el monto con `transfer_from`, le acuña recibos y pasa la tarifa a la tesorería |
 | `liberar(id)` | Inmobiliaria | Devuelve todo al inquilino, cuando quiera |
 | `reclamar(id, monto, huella)` | Inmobiliaria | Después del fin y dentro del plazo. Lo no reclamado vuelve en el acto |
 | `devolver_sin_reclamo(id)` | Cualquiera | Si nadie reclamó a tiempo, devuelve el 100 % al inquilino |
-| `aceptar_reclamo(id)` / `disputar(id)` | Inquilino | Paga lo reclamado o abre la mediación |
+| `aceptar_reclamo(id)` / `disputar(id)` | Inquilino | Paga lo reclamado o abre la conciliación |
 | `ejecutar_reclamo_firme(id)` | Cualquiera | Si el inquilino no respondió a tiempo, paga el reclamo |
 | `proponer_acuerdo` / `aceptar_acuerdo` | Las partes | Una propone un reparto con la huella del acuerdo firmado; la otra lo acepta con los mismos valores. Vale en cualquier momento de la disputa |
-| `registrar_acta(id, al_propietario, huella)` | Mediador | Registra el reparto del acta de acuerdo que las partes firmaron ante él |
-| `sin_acuerdo(id, huella)` | Mediador | Certifica que no hubo acuerdo: pasa al árbitro |
-| `pasar_a_arbitraje(id)` | Cualquiera | Si la mediación venció sin acta |
+| `registrar_acta(id, al_propietario, huella)` | Conciliador | Registra el reparto del acta de conciliación que las partes firmaron ante él |
+| `sin_acuerdo(id, huella)` | Conciliador | Certifica que no hubo acuerdo: pasa al árbitro |
+| `pasar_a_arbitraje(id)` | Cualquiera | Si la conciliación venció sin acta |
 | `laudar(id, al_propietario, huella)` | Árbitro | Reparte lo reclamado: entre 0 y el total al propietario, el resto al inquilino |
 | `liquidar_sin_laudo(id)` | Cualquiera | Si el árbitro no decidió a tiempo, todo vuelve al inquilino |
 | `retirar(cuenta, destino)` | Dueño del pago | Cobra un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) |
@@ -104,10 +125,12 @@ Lecturas sin firmar: `config`, `obtener`, `acuerdo`, `valor_actual`, `cantidad`,
 | **La plata queda en el contrato, sin administrador** | Nadie la puede sacar por fuera de las reglas: ni el propietario, ni la inmobiliaria, ni nosotros. El contrato no tiene `admin` ni `upgrade`, y su configuración (token, tesorería, tarifa) se fija al desplegar |
 | **La tarifa la paga la inmobiliaria y queda retenida hasta el depósito** | El inquilino nunca paga por el servicio. Si la garantía no llega a depositarse, la inmobiliaria recupera la tarifa |
 | **El inquilino recibe recibos que no se transfieren** | Es su comprobante en la wallet: ve cuánto tiene depositado sin entrar a ninguna web. No se puede vender ni prestar, y el total en circulación es igual a lo guardado |
-| **Sin reclamo a tiempo, vuelve el 100 %** | El caso normal (no hay daños) no depende de que alguien quiera devolver. Cualquiera ejecuta la devolución |
+| **Sin reclamo a tiempo, vuelve el 100 %** | El caso normal (no hay daños) no depende de que alguien quiera devolver. Cualquiera ejecuta la devolución. En la web, el plazo por defecto es de 15 días, como propone el expediente 25.288 |
 | **El reclamo necesita una prueba y lo no reclamado vuelve en el acto** | La inmobiliaria no puede retener todo para negociar. Solo queda trabado lo que reclama, con la huella SHA-256 de su prueba |
 | **Si el inquilino calla, el reclamo queda firme** | El inquilino no puede trabar el pago con solo no responder |
-| **Primero acuerdo y mediación, después árbitro** | Sigue el camino de la ley: la Ley 26.589 exige mediación previa, y el árbitro es el que las partes pactan en el contrato (CCyC art. 1649). El mediador no decide: registra el acuerdo o certifica que no lo hubo |
+| **Primero acuerdo y conciliación, después árbitro** | Sigue la Ley 7727 de resolución alterna de conflictos: el acuerdo de conciliación tiene "autoridad y eficacia de cosa juzgada" (art. 9) y el laudo es "definitivo, vinculante" e inapelable salvo revisión (art. 58). El conciliador no decide: registra el acta o certifica que no hubo acuerdo |
+| **Toda disputa cierra antes de un año** | Las acciones del alquiler prescriben en un año (art. 120, Ley 7527). La web no deja crear una garantía cuyas etapas de disputa sumen más |
+| **USDC, con el equivalente en colones** | La ley permite pactar en dólares (art. 57) y en Stellar no hay una ancla de colones activa. La web muestra el monto en colones al tipo de venta del BCCR o, si no lo puede leer, una referencia aproximada |
 | **Nadie decide más de lo reclamado** | Ni el acuerdo, ni el acta, ni el laudo pueden darle al propietario más de lo que reclamó con prueba. Si el árbitro no decide a tiempo, todo vuelve al inquilino, que es quien puso la plata |
 | **El rendimiento es del inquilino, y también el riesgo** | Si lo guardado rinde en una bóveda, el interés es de quien puso la plata. Si la bóveda pierde, el propietario cobra primero lo reconocido y la pérdida la absorbe el inquilino, que eligió la garantía con rendimiento |
 | **Un pago que no entra queda para retirar** | Si una cuenta borra su línea de confianza, la transferencia fallaría y trabaría el cierre. En cambio el monto queda a su nombre y lo cobra con `retirar` |
@@ -145,11 +168,11 @@ falla y que no se movió ni un centavo ([`contracts/garantia/src/test.rs`](contr
 - `un_intruso_no_puede_usar_el_approve_del_inquilino`: intenta `transfer_from` con el permiso que
   el inquilino le dio al contrato, y `depositar` en nombre del inquilino.
 - `nadie_acuna_recibos_por_fuera_del_contrato`: intenta acuñar recibos directo en el token.
-- `ni_el_propietario_ni_el_mediador_hacen_de_arbitro`, `nadie_acepta_un_acuerdo_en_nombre_del_inquilino`
+- `ni_el_propietario_ni_el_mediador_hacen_de_arbitro` (el conciliador), `nadie_acepta_un_acuerdo_en_nombre_del_inquilino`
   y `nadie_retira_lo_retenido_de_otro`.
 
 En Testnet, [`scripts/testnet.sh`](scripts/testnet.sh) repite tres intentos contra la red (el
-inquilino transfiere su recibo, el mediador libera una garantía, el propietario lauda en su
+inquilino transfiere su recibo, el conciliador libera una garantía, el propietario lauda en su
 favor) y anota que fueron rechazados en [`docs/testnet.md`](docs/testnet.md).
 
 En total hay 32 tests de contrato: tarifa retenida y devuelta, depósito sin `approve` o con
@@ -200,22 +223,25 @@ npm test
 ```
 
 Para probar la web hacen falta cuatro cuentas de Testnet: inmobiliaria (puede ser el
-propietario), inquilino, mediador y árbitro. La web activa la cuenta con Friendbot, agrega la
+propietario), inquilino, conciliador y árbitro. La web activa la cuenta con Friendbot, agrega la
 línea de confianza de USDC y enlaza el [faucet de Circle](https://faucet.circle.com/) para
 conseguir USDC de prueba. Con plazos en minutos, un caso entero se recorre en un rato.
 
 ## Qué no hace
 
-- No ajusta el depósito por inflación ni cobra el alquiler.
+- No cobra el alquiler ni maneja alquileres en colones con reajuste.
 - No guarda datos personales ni documentos: solo sus huellas.
-- No elige al mediador ni al árbitro: los acuerdan las partes al firmar el contrato.
-- No reemplaza al juez: un laudo se puede impugnar ante la justicia.
-- El USDC de Testnet no tiene valor. En mainnet se usaría el USDC de Circle.
+- No elige al conciliador ni al árbitro: los acuerdan las partes al firmar el contrato.
+- No reemplaza al juez: el inquilino puede ir igual a la vía judicial.
+- No convierte colones a USDC. Eso lo hace un proveedor inscrito ante la SUGEF, como exige desde
+  el 19/9/2026 la Ley 10961 a los proveedores de activos virtuales.
+- El USDC no es moneda de curso legal en Costa Rica: según el BCCR, usar cripto es "bajo su
+  propio riesgo". En Testnet no tiene valor.
 
 ## Stack
 
 Soroban (`soroban-sdk` 28) · USDC de Circle vía su Stellar Asset Contract · token recibo
-SEP-41 propio · React + Vite · Stellar Wallets Kit · API de Stellar Expert · Soroban RPC y
-Horizon.
+SEP-41 propio · React + Vite · Stellar Wallets Kit · Soroban RPC y Horizon · Stellar Expert ·
+tipo de cambio del BCCR (Ministerio de Hacienda) con una referencia pública de respaldo.
 
 Facundo Ayala · Pura Vida Bootcamp, diciembre de 2026.
