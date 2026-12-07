@@ -37,18 +37,21 @@ docker run --rm \
     fi
     accion="${1:?uso: contratos.sh test|build|stellar|script <args...>}"
     shift
-    if [ "${accion}" != "test" ]; then
-      # El CLI de Stellar necesita estas librerías, que la imagen no trae.
-      apt-get update -qq >/dev/null && apt-get install -y -qq libdbus-1-3 libudev1 >/dev/null
-    fi
+    # El CLI de Stellar necesita estas librerías, que la imagen no trae.
+    apt-get update -qq >/dev/null && apt-get install -y -qq libdbus-1-3 libudev1 >/dev/null 2>&1
+    rustup target add wasm32v1-none >/dev/null 2>&1
+    compilar() {
+      stellar contract build --optimize >/dev/null
+      mkdir -p wasm
+      cp /cache/wasm32v1-none/release/*.wasm wasm/
+    }
     case "${accion}" in
       test)
+        # Los tests de garantías usan el wasm del recibo, que se despliega desde el constructor.
+        compilar
         cargo test "$@" ;;
       build)
-        rustup target add wasm32v1-none >/dev/null 2>&1
-        stellar contract build --optimize
-        mkdir -p wasm
-        cp /cache/wasm32v1-none/release/*.wasm wasm/
+        compilar
         sha256sum wasm/*.wasm ;;
       stellar)
         stellar "$@" ;;

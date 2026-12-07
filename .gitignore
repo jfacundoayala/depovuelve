@@ -19,3 +19,6 @@ Thumbs.db
 
 # Snapshots que genera cargo test
 test_snapshots/
+
+# Wasm compilado (se genera con scripts/contratos.sh build)
+wasm/
