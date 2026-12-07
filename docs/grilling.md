@@ -54,7 +54,7 @@ Respuesta: Sí. Caso 1 cierra por acta de conciliación, caso 2 por laudo, caso 
 Respuesta: Con "Probar sin billetera": la web crea cuatro cuentas de Testnet en el navegador, las activa con Friendbot, les agrega la línea de confianza y les compra USDC de prueba (`demo.ts`, `USDC_DEMO`). Con plazos en minutos, un caso entero se recorre en un rato.
 
 **10. ¿Cómo sé que el wasm desplegado es este código?** ⚠️
-Respuesta: Todavía no se puede. El build verificado (SEP-55) tiene el workflow listo, pero falta publicar la etiqueta y desplegar el wasm del release (`docs/competencia.md`). Fidedigno, el proyecto hermano, sí lo tiene.
+Respuesta: Todavía no se puede. El build verificado (SEP-55) tiene el workflow listo, pero falta publicar la etiqueta y desplegar el wasm del release (`docs/competencia.md`).
 
 ## 2. Inquilino en Costa Rica
 
@@ -109,7 +109,7 @@ Respuesta: El contrato no limita el monto; la web sugiere un mes y avisa si el d
 Respuesta: No indefinidamente: cada estado tiene una salida por defecto. Con los plazos de la web (15 de reclamo, 10 de respuesta, 30 de conciliación y 60 de arbitraje), lo más largo son 115 días desde el fin. El riesgo para el dueño es que, si el árbitro no decide, todo vuelve al inquilino.
 
 **27. ¿Qué pasa si el alquiler termina antes o se prorroga?** ⚠️
-Respuesta: No está resuelto. No hay fin anticipado ni prórroga (`docs/competencia.md`, tabla con Fidedigno). Si se prorroga y nadie reclama, el plazo corre desde el `fin` original y el depósito vuelve antes; si termina antes, la inmobiliaria solo puede `liberar` todo o esperar al fin para reclamar.
+Respuesta: No está resuelto. No hay fin anticipado ni prórroga. Si se prorroga y nadie reclama, el plazo corre desde el `fin` original y el depósito vuelve antes; si termina antes, la inmobiliaria solo puede `liberar` todo o esperar al fin para reclamar.
 
 **28. ¿Cobro en dólares?**
 Respuesta: Sí, en USDC. La ley permite pactar el alquiler en dólares (Ley 7527, arts. 57 y 67), y un depósito en USDC protege a quien cobra en dólares (`docs/competencia.md`).
@@ -243,7 +243,7 @@ Respuesta: Ninguna fuera de Testnet: cuatro casos propios y la web. No hubo conv
 Respuesta: Facundo Ayala, en el Pura Vida Bootcamp (firma del README). Los archivos no dicen nada más sobre equipo, socios ni dedicación.
 
 **69. ¿Por qué Costa Rica?**
-Respuesta: Porque la ley no fija plazo ni descuentos, hay un proyecto de ley que pide 15 días y el bootcamp apunta a Costa Rica. El contrato vino del pivote desde Argentina y de Fidedigno (Perú) sin cambios de fondo: cambian los valores por defecto y el usuario (`docs/costa-rica.md`, punto 7).
+Respuesta: Porque la ley no fija plazo ni descuentos, hay un proyecto de ley que pide 15 días y el bootcamp apunta a Costa Rica. El contrato vino del pivote desde Argentina sin cambios de fondo: cambian los valores por defecto y el usuario (`docs/costa-rica.md`, punto 7).
 
 **70. ¿El rendimiento es el gancho?**
 Respuesta: No. La bóveda es opcional y en Testnet rinde cero. Blendlord y Pledge ya prueban el depósito que rinde; no es la diferencia de DepoVuelve.
@@ -320,7 +320,7 @@ Respuesta: Un solo contrato guarda todas, con ids de 1 a `cantidad`, y cada gara
 | Ley y prueba | 42, 45, 47, 48, 49 | Pedir una consulta corta a un abogado costarricense o a un consultorio jurídico con cinco preguntas: estado del 25.288, cláusula arbitral en contrato de adhesión, arbitraje frente a vía judicial, valor de la huella como prueba y si USDC cuenta como dólares. |
 | Conciliador y árbitro reales | 44, 84, 85 | Llamar a una Casa de Justicia y a un centro de arbitraje. Preguntar si firmarían el acta con una cuenta y cuánto cuesta un arbitraje por un depósito. Si no, en el pitch decir "conciliador privado" en vez de Casa de Justicia. |
 | Regulación y mainnet | 81, 82, 83, 86, 89 | En el pitch decir "Testnet; regulación sin investigar". Después, armar una lista con Ley 10961, KYC, impuestos y poderes del emisor de USDC, y consultarla antes de mainnet. |
-| Huecos del contrato | 23, 27, 54, 59 | Decidir en `docs/diseno-v2.md`: que el propietario pueda reclamar si la administradora no lo hace, fin anticipado y prórroga con dos firmas (como Fidedigno) y cómo leer el historial (una cuenta nueva no prueba nada). |
+| Huecos del contrato | 23, 27, 54, 59 | Decidir en `docs/diseno.md`: que el propietario pueda reclamar si la administradora no lo hace, fin anticipado y prórroga con dos firmas y cómo leer el historial (una cuenta nueva no prueba nada). |
 | Operación automática | 14, 60, 87 | Para mainnet, un proceso que ejecute los plazos vencidos y renueve el almacenamiento, y avisos al inquilino cuando le reclaman. |
 | Confianza técnica | 4, 10, 53, 57, 88 | Publicar la etiqueta y desplegar el wasm verificado (SEP-55). Mostrar en vivo un intento rechazado. Decir que no hay auditoría y que la bóveda no se usa hasta tener una. |
 | Producto para el público real | 20, 71, 75, 79 | Decir en el pitch que la entrada sin wallet y en inglés es el próximo paso; evaluar passkeys (como Pledge) y una rampa con SINPE ya confirmada sobre Stellar. |

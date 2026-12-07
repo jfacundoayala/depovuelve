@@ -6,18 +6,17 @@ export function ComoFunciona() {
     <section className="portada">
       <h1>El depósito de tu alquiler, guardado en dólares y de vuelta en 15 días</h1>
       <p className="bajada">
-        En Costa Rica el depósito de garantía queda en manos del propietario, y la Ley de Arrendamientos (7527) no
-        dice en qué plazo se devuelve ni qué se puede descontar. Si no lo devuelven, reclamarlo cuesta más que el
-        depósito. {NOMBRE} lo guarda en un contrato de Stellar, en USDC: si nadie reclama a tiempo, cualquiera lo devuelve, y si
-        hay un reclamo, se resuelve por conciliación o arbitraje, como prevé la Ley 7727.
+        Al alquilar, el inquilino deja un depósito de garantía. Mientras dura el contrato ese depósito queda en
+        manos del propietario o de la inmobiliaria, y al irse el inquilino espera su buena voluntad para recuperarlo.
+        {NOMBRE} escribe la forma de devolverlo en un contrato de Stellar: la plata queda guardada en
+        USDC y solo sale por las reglas que firmaron todos.
       </p>
 
       <h2>Para quién</h2>
       <p>
-        Para quien alquila en dólares en Costa Rica, empezando por extranjeros y nómadas digitales en Escazú, Santa
-        Ana y Guanacaste, que no tienen fiador local y no conocen al propietario. Y para el propietario o la
-        inmobiliaria que quiere mostrar que el depósito existe y está a salvo. Hay unas 375.000 viviendas alquiladas
-        en el país (ENAHO 2026).
+        Para las inmobiliarias de Costa Rica que alquilan en dólares: dejan de custodiar depósitos ajenos y le ofrecen al
+        inquilino una garantía que no depende de nadie. La inmobiliaria paga una tarifa fija por garantía. Si el
+        propietario alquila directo, hace él de inmobiliaria.
       </p>
 
       <h2>Cómo se mueve la plata</h2>

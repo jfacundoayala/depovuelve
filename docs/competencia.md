@@ -1,4 +1,4 @@
-# DepoVuelve frente a la competencia y a Fidedigno
+# DepoVuelve frente a la competencia
 
 Investigación del 7/12/2026 con Stellar Raven (directorio de Scout y Lumen Loop, hackatones de
 DoraHacks y postulaciones al SCF), agentes web y verificación a mano de las fuentes clave.
@@ -31,40 +31,17 @@ Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile)
 4. El rendimiento sobre el depósito ya lo prueban Blendlord y Pledge. DepoVuelve tiene la bóveda,
    pero no es su diferencia.
 
-## 2. Fidedigno y DepoVuelve
-
-Fidedigno es la versión para Perú (Stellar Codember 2026, en soles, contrato verificado). DepoVuelve
-nació de la misma idea y ahora apunta a Costa Rica.
-
-| | Fidedigno (Perú) | DepoVuelve (Costa Rica) |
-| :-- | :-- | :-- |
-| Moneda | PEN de prueba; en mainnet, PEN de Anclap | USDC de Circle; la web muestra colones |
-| Quién paga | La administradora, tarifa fija fuera del contrato | La inmobiliaria, tarifa cobrada por el contrato (`approve` + `transfer_from`) |
-| Tope | El contrato rechaza más de tres rentas | Sugiere un mes; el contrato no lo limita |
-| Fin anticipado y prórroga | Dos firmas sobre la misma acta | No hay |
-| Reclamo | Por rubro (renta, servicios, daños, limpieza), cada uno con su prueba | Igual, desde el 7/12 |
-| Acta de entrada | Huella del acta por ambiente | Huella del acta, que el inquilino firma al depositar (desde el 7/12) |
-| Disputa | Conciliación del MINJUS o laudo | Conciliación (acta) o laudo, según la Ley 7727 |
-| Recibo | No hay | rDEPO: token que solo el contrato acuña, no transferible |
-| Rendimiento | No | Bóveda opcional, cero en Testnet |
-| Historial | Historial público por cuenta | Igual, para inquilino e inmobiliaria, las cuentas que firman (desde el 7/12) |
-| Transparencia | Pantallas por rol | Página con saldo, totales y cada movimiento |
-| Build verificado (SEP-55) | Sí | Workflow listo; falta publicar la etiqueta y desplegar su wasm |
-| `stellar.toml` (SEP-1) | Sí, en su dominio de Vercel | No: GitHub Pages no sirve la raíz del dominio |
-| Pruebas del contrato | 51 | 39 |
-
-**Qué trajimos de Fidedigno** (7/12/2026):
+## 2. Lo que agregamos después de comparar (7/12/2026)
 
 1. **Reclamo por rubro.** En Costa Rica lo que se descuenta en la práctica es renta y servicios
-   impagos (AyA, ICE o CNFL) y daños más allá del desgaste normal. Separar el reclamo por rubro
-   lo muestra en la cadena. Hecho, con un contrato nuevo en Testnet.
-2. **Acta de entrada.** Sin estado inicial no se puede probar un daño. Es una huella más en
-   los términos, y la web deja que el inquilino compruebe que es la que firmó. Hecho.
-3. **Historial del inquilino.** BeTrusty vende "sin garante" gracias a la reputación; un
-   historial de devoluciones limpias sirve para el próximo alquiler y para el extranjero sin
-   fiador. Hecho.
-4. **Build verificado.** Está el workflow; se completa al publicar una etiqueta y desplegar
-   el wasm del release. El `stellar.toml` necesita un dominio propio.
+   impagos (AyA, ICE o CNFL) y daños más allá del desgaste normal. Separar el reclamo por rubro,
+   cada uno con su prueba, lo muestra en la cadena.
+2. **Acta de entrada.** Sin estado inicial no se puede probar un daño. Es una huella más en los
+   términos, y la web deja que el inquilino compruebe que es la que firmó.
+3. **Historial.** BeTrusty vende "sin garante" gracias a la reputación; un historial de
+   devoluciones limpias sirve para el próximo alquiler y para el extranjero sin fiador.
+4. **Build verificado (SEP-55).** Está el workflow; se completa al publicar una etiqueta y
+   desplegar el wasm del release.
 
 ## 3. El problema en Costa Rica: lo nuevo
 
