@@ -8,6 +8,7 @@ import {
   fecha,
   hex,
   huella,
+  enPrueba,
   lectura,
   mensajeDeError,
   usdc,
@@ -19,6 +20,7 @@ import {
   type Rubro,
 } from "./stellar";
 import { HistorialDe } from "./Historial";
+import { documentoDeEjemplo } from "./demo";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
 
 const ESTADOS: Record<Estado, string> = {
@@ -451,6 +453,12 @@ function MontoYDocumento(p: {
         <small>{p.documento[0].toUpperCase() + p.documento.slice(1)}</small>
         <input type="file" onChange={(e) => setArchivo(e.target.files?.[0])} />
       </label>
+      {enPrueba() && !archivo && (
+        <button type="button" className="secundario" onClick={() => setArchivo(documentoDeEjemplo(p.documento))}>
+          Usar un documento de ejemplo
+        </button>
+      )}
+      {archivo && <small>Documento: {archivo.name}</small>}
       <button disabled={p.ocupado} onClick={enviar}>
         {p.boton}
       </button>
@@ -514,6 +522,17 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
           )}
         </div>
       ))}
+      {enPrueba() && filas.some((f) => !f.archivo) && (
+        <button
+          type="button"
+          className="secundario"
+          onClick={() =>
+            setFilas((fs) => fs.map((f, i) => f.archivo ? f : { ...f, archivo: documentoDeEjemplo(`prueba ${i + 1}`) }))
+          }
+        >
+          Usar pruebas de ejemplo
+        </button>
+      )}
       {filas.length < 10 && (
         <button
           type="button"
@@ -544,6 +563,11 @@ function Comprobar(p: { texto: string; hash: Uint8Array }) {
         <small>{p.texto}</small>
         <input type="file" onChange={(e) => revisar(e.target.files?.[0])} />
       </label>
+      {enPrueba() && coincide === undefined && (
+        <button type="button" className="secundario" onClick={() => revisar(documentoDeEjemplo("acta de entrada"))}>
+          Usar el acta de ejemplo
+        </button>
+      )}
       {coincide === true && <span className="ok">Es la misma acta.</span>}
       {coincide === false && (
         <span className="error">Ese archivo no es el acta que cargó la inmobiliaria. No deposites.</span>
@@ -564,6 +588,15 @@ function AceptarAcuerdo(p: { acuerdo: Acuerdo; ocupado: boolean; alAceptar: () =
         <small>Subí el acuerdo que firmaste para comprobar que es el mismo</small>
         <input type="file" onChange={(e) => revisar(e.target.files?.[0])} />
       </label>
+      {enPrueba() && coincide === undefined && (
+        <button
+          type="button"
+          className="secundario"
+          onClick={() => revisar(documentoDeEjemplo("el acuerdo firmado por las dos partes"))}
+        >
+          Usar el acuerdo de ejemplo
+        </button>
+      )}
       {coincide === false && <span className="error">Ese documento no es el de la propuesta.</span>}
       <button disabled={p.ocupado || !coincide} onClick={p.alAceptar}>
         Aceptar el acuerdo: {usdc(p.acuerdo.al_propietario)} USDC al propietario

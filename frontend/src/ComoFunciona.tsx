@@ -32,7 +32,9 @@ export function ComoFunciona() {
         <li>
           <strong>El inquilino deposita en dos firmas.</strong> Comprueba que el acta de entrada es la que firmó,
           aprueba al contrato por el monto exacto y el contrato lo cobra. Recibe a cambio <em>recibos</em> rDEPO: un token que solo el contrato puede acuñar, que no se
-          transfiere y que se quema a medida que la plata sale. La web muestra cada monto en colones.
+          transfiere y que se quema a medida que la plata sale. La web muestra cada monto en colones; como el
+          depósito queda en dólares, quien gana en colones puede recuperar más o menos colones según el tipo de
+          cambio.
         </li>
         <li>
           <strong>La plata queda en el contrato.</strong> Nadie la puede sacar por fuera de las reglas: el contrato
@@ -80,7 +82,12 @@ export function ComoFunciona() {
 
       <h2>Para probarlo en Testnet</h2>
       <ol>
-        <li>Conectá una wallet (Freighter, xBull, Albedo, Lobstr y otras) en Testnet.</li>
+        <li>
+          Lo más rápido: tocá <strong>Probar sin billetera</strong>. Crea en tu navegador cuatro cuentas de Testnet
+          (inmobiliaria, inquilino, conciliador y árbitro) con XLM y USDC de prueba, y cambiás de rol con un clic.
+          En "Crear", un botón completa las cuentas y los documentos de ejemplo.
+        </li>
+        <li>O conectá una wallet (Freighter, xBull, Albedo, Lobstr y otras) en Testnet.</li>
         <li>Si tu cuenta no existe, activala con Friendbot desde el panel de arriba.</li>
         <li>Tocá "Aceptar USDC" y pedí USDC de prueba en el faucet de Circle, eligiendo la red Stellar.</li>
         <li>

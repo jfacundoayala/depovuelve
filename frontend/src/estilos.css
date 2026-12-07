@@ -124,3 +124,5 @@ footer { text-align: center; color: var(--suave); font-size: 0.85rem; padding: 2
 @media (max-width: 640px) { .rubro { grid-template-columns: 1fr; } }
 .rubros { margin: 0.2rem 0 0; padding-left: 1.1rem; }
 .historial { display: block; color: var(--suave, #555); }
+.botones-cuenta { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.roles-demo { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; padding: 0.6rem 1rem; background: #eef7f1; border-bottom: 1px solid var(--linea); font-size: 0.92rem; }

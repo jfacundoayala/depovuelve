@@ -6,6 +6,7 @@ import {
   BASE_FEE,
   Contract,
   Horizon,
+  Keypair,
   Networks,
   Operation,
   TransactionBuilder,
@@ -151,7 +152,70 @@ export async function desconectar() {
   await Kit.disconnect();
 }
 
+// ---------- Probar sin billetera: firma con claves de Testnet del navegador ----------
+
+let firmanteLocal: Keypair | undefined;
+
+/** Con una clave, las transacciones de esa cuenta se firman acá, sin wallet. */
+export function usarFirmaLocal(secreto?: string) {
+  firmanteLocal = secreto ? Keypair.fromSecret(secreto) : undefined;
+}
+
+/** ¿Se está usando una cuenta de prueba del navegador? */
+export const enPrueba = () => firmanteLocal !== undefined;
+
+export const direccionDe = (secreto: string) => Keypair.fromSecret(secreto).publicKey();
+
+export const nuevoSecreto = () => Keypair.random().secret();
+
+/**
+ * Deja lista una cuenta de prueba: XLM de Friendbot y, si se pide, la línea de
+ * confianza de USDC y USDC comprado con XLM en el DEX de Testnet. Si la cuenta
+ * ya estaba lista, no hace nada.
+ */
+export async function prepararCuentaDemo(secreto: string, usdcQueNecesita?: string) {
+  const kp = Keypair.fromSecret(secreto);
+  const quien = kp.publicKey();
+  let c = await cuenta(quien);
+  if (!c.existe) {
+    await friendbot(quien);
+    c = await cuenta(quien);
+  }
+  if (!usdcQueNecesita) return;
+  const ops: xdr.Operation[] = [];
+  if (!c.aceptaUsdc) ops.push(Operation.changeTrust({ asset: USDC }));
+  const tiene = c.aceptaUsdc ? await lectura.saldoUsdc(quien) : 0n;
+  if (tiene < BigInt(usdcQueNecesita) * UNIDAD) {
+    const caminos = await horizon.strictReceivePaths([Asset.native()], USDC, usdcQueNecesita).call();
+    const camino = caminos.records[0];
+    if (!camino) throw new Error("El DEX de Testnet no tiene USDC para vender ahora. Probá en un rato.");
+    ops.push(
+      Operation.pathPaymentStrictReceive({
+        sendAsset: Asset.native(),
+        sendMax: (Number(camino.source_amount) * 1.1).toFixed(7),
+        destination: quien,
+        destAsset: USDC,
+        destAmount: usdcQueNecesita,
+        path: camino.path.map((a) =>
+          a.asset_type === "native" ? Asset.native() : new Asset(a.asset_code!, a.asset_issuer!),
+        ),
+      }),
+    );
+  }
+  if (ops.length === 0) return;
+  const tx = new TransactionBuilder(await horizon.loadAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE });
+  ops.forEach((op) => tx.addOperation(op));
+  const firmada = tx.setTimeout(60).build();
+  firmada.sign(kp);
+  await horizon.submitTransaction(firmada);
+}
+
 async function firmar(xdrSinFirma: string, origen: string): Promise<string> {
+  if (firmanteLocal && firmanteLocal.publicKey() === origen) {
+    const tx = TransactionBuilder.fromXDR(xdrSinFirma, PASSPHRASE);
+    tx.sign(firmanteLocal);
+    return tx.toXDR();
+  }
   const { Kit } = await kit();
   const { signedTxXdr } = await Kit.signTransaction(xdrSinFirma, { networkPassphrase: PASSPHRASE, address: origen });
   return signedTxXdr;

@@ -14,6 +14,7 @@ import {
   type Terminos,
 } from "./stellar";
 import { HistorialDe } from "./Historial";
+import { documentoDeEjemplo, type RolDemo } from "./demo";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
 
 type Unidad = "minutos" | "dias";
@@ -35,7 +36,9 @@ const esCuenta = (a: string) => StrKey.isValidEd25519PublicKey(a.trim());
  * La inmobiliaria crea la garantía y paga la tarifa. El inquilino la deposita
  * después. Si el propietario alquila directo, él mismo hace de inmobiliaria.
  */
-export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
+type CuentasDemo = Record<RolDemo, string>;
+
+export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () => void; cuentasDemo?: CuentasDemo }) {
   const [soyPropietario, setSoyPropietario] = useState(false);
   const [propietario, setPropietario] = useState("");
   const [inquilino, setInquilino] = useState("");
@@ -92,6 +95,18 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
     setActa(undefined);
     if (actaArchivo) huella(actaArchivo).then(setActa);
   }, [actaArchivo]);
+
+  function completarEjemplo(c: CuentasDemo) {
+    setSoyPropietario(true);
+    setInquilino(c.inquilino);
+    setMediador(c.conciliador);
+    setArbitro(c.arbitro);
+    setAlquiler("300");
+    setMonto("300");
+    cambiarUnidad("minutos");
+    setArchivo(documentoDeEjemplo("contrato de alquiler"));
+    setActaArchivo(documentoDeEjemplo("acta de entrada"));
+  }
 
   const tarifa = config?.tarifa ?? 0n;
   const falta = tarifa > 0n && (permiso ?? 0n) < tarifa;
@@ -178,6 +193,11 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
         deposite, podés cancelarla y la tarifa vuelve.
       </p>
       <form className="formulario" onSubmit={enviar}>
+        {cuentasDemo && (
+          <button type="button" className="secundario" onClick={() => completarEjemplo(cuentasDemo)}>
+            Completar con las cuentas y documentos de la prueba
+          </button>
+        )}
         <label className="en-linea">
           <input type="checkbox" checked={soyPropietario} onChange={(e) => setSoyPropietario(e.target.checked)} />
           Soy el propietario y alquilo directo, sin inmobiliaria
@@ -220,6 +240,11 @@ export function Crear({ yo, alCrear }: { yo?: string; alCrear: () => void }) {
         <small>
           Sugerimos un mes de alquiler: es lo habitual y lo que propone el expediente 25.288. Un alquiler pactado en
           dólares no se reajusta durante el contrato y se puede pagar en colones (Ley 7527, arts. 57 y 67).
+        </small>
+        <small>
+          El depósito queda en dólares. Para quien gana en colones, eso tiene un riesgo: si el colón se aprecia
+          mientras dura el alquiler, al volver el depósito alcanza para menos colones de los que puso, y si se deprecia,
+          para más.
         </small>
         {masDeUnMes && <p className="nota">El depósito supera un mes de alquiler.</p>}
 

@@ -5,7 +5,37 @@ import { Transparencia } from "./Transparencia";
 import { ComoFunciona } from "./ComoFunciona";
 import { MiCuenta } from "./MiCuenta";
 import { NOMBRE } from "./marca";
-import { CONTRACT_ID, conectar, corta, desconectar, iniciarWallet, mensajeDeError } from "./stellar";
+import {
+  CONTRACT_ID,
+  conectar,
+  corta,
+  desconectar,
+  direccionDe,
+  iniciarWallet,
+  mensajeDeError,
+  nuevoSecreto,
+  prepararCuentaDemo,
+  usarFirmaLocal,
+} from "./stellar";
+import {
+  CLAVE_DEMO,
+  NOMBRE_ROL,
+  ROLES_DEMO,
+  USDC_DEMO,
+  parsearDemo,
+  serializarDemo,
+  type EstadoDemo,
+  type RolDemo,
+} from "./demo";
+
+function guardarDemo(e?: EstadoDemo) {
+  try {
+    if (e) localStorage.setItem(CLAVE_DEMO, serializarDemo(e));
+    else localStorage.removeItem(CLAVE_DEMO);
+  } catch {
+    // Sin almacenamiento, la prueba dura lo que la pestaña.
+  }
+}
 
 type Ruta = "garantias" | "crear" | "transparencia" | "como";
 const RUTAS: { id: Ruta; texto: string }[] = [
@@ -27,6 +57,54 @@ export default function App() {
   /** Sube cada vez que una transacción termina, para refrescar las vistas. */
   const [version, setVersion] = useState(0);
   const refrescar = useCallback(() => setVersion((v) => v + 1), []);
+  const [demo, setDemo] = useState<EstadoDemo>();
+  const [preparando, setPreparando] = useState<string>();
+
+  function usarRol(e: EstadoDemo, rol: RolDemo) {
+    const nuevo = { ...e, activo: rol };
+    usarFirmaLocal(nuevo.claves[rol]);
+    setDemo(nuevo);
+    setYo(direccionDe(nuevo.claves[rol]));
+    guardarDemo(nuevo);
+    refrescar();
+  }
+
+  async function probarSinBilletera() {
+    setError(undefined);
+    let guardado: string | null = null;
+    try {
+      guardado = localStorage.getItem(CLAVE_DEMO);
+    } catch {
+      // Sin almacenamiento: claves nuevas.
+    }
+    const e: EstadoDemo = parsearDemo(guardado) ?? {
+      claves: Object.fromEntries(ROLES_DEMO.map((r) => [r, nuevoSecreto()])) as Record<RolDemo, string>,
+      activo: "inmobiliaria",
+    };
+    guardarDemo(e);
+    try {
+      for (const rol of ROLES_DEMO) {
+        setPreparando(`Preparando la cuenta de ${NOMBRE_ROL[rol].toLowerCase()}…`);
+        await prepararCuentaDemo(e.claves[rol], USDC_DEMO[rol]);
+      }
+      if (yo && !demo) await desconectar().catch(() => undefined);
+      usarRol(e, e.activo);
+    } catch (err) {
+      setError(mensajeDeError(err));
+    } finally {
+      setPreparando(undefined);
+    }
+  }
+
+  function salirDeLaPrueba() {
+    usarFirmaLocal(undefined);
+    setDemo(undefined);
+    setYo(undefined);
+  }
+
+  const cuentasDemo = demo
+    ? (Object.fromEntries(ROLES_DEMO.map((r) => [r, direccionDe(demo.claves[r])])) as Record<RolDemo, string>)
+    : undefined;
 
   useEffect(() => {
     const alCambiar = () => setRuta(rutaActual());
@@ -61,10 +139,34 @@ export default function App() {
             </a>
           ))}
         </nav>
-        <button className={yo ? "secundario" : ""} onClick={botonWallet}>
-          {yo ? `${corta(yo)} · salir` : "Conectar wallet"}
-        </button>
+        {demo ? (
+          <button className="secundario" onClick={salirDeLaPrueba}>
+            Salir de la prueba
+          </button>
+        ) : (
+          <span className="botones-cuenta">
+            {!yo && (
+              <button className="secundario" disabled={!!preparando} onClick={probarSinBilletera}>
+                Probar sin billetera
+              </button>
+            )}
+            <button className={yo ? "secundario" : ""} onClick={botonWallet}>
+              {yo ? `${corta(yo)} · salir` : "Conectar wallet"}
+            </button>
+          </span>
+        )}
       </header>
+      {demo && (
+        <nav className="roles-demo" aria-label="Rol de la prueba">
+          <span>Prueba sin billetera, en Testnet. Sos:</span>
+          {ROLES_DEMO.map((r) => (
+            <button key={r} className={demo.activo === r ? "" : "secundario"} onClick={() => usarRol(demo, r)}>
+              {NOMBRE_ROL[r]}
+            </button>
+          ))}
+        </nav>
+      )}
+      {preparando && <p className="aviso">{preparando} Tarda unos segundos por cuenta.</p>}
       {error && <p className="aviso error">{error}</p>}
       {!CONTRACT_ID && <p className="aviso">El contrato todavía no está desplegado en Testnet.</p>}
 
@@ -72,7 +174,7 @@ export default function App() {
         {yo && ruta !== "como" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} />}
         {ruta === "como" && <ComoFunciona />}
         {ruta === "garantias" && <Garantias yo={yo} version={version} alCambiar={refrescar} />}
-        {ruta === "crear" && <Crear yo={yo} alCrear={refrescar} />}
+        {ruta === "crear" && <Crear yo={yo} alCrear={refrescar} cuentasDemo={cuentasDemo} />}
         {ruta === "transparencia" && <Transparencia version={version} />}
       </main>
 
