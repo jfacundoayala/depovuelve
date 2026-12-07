@@ -3,8 +3,7 @@
 use super::*;
 use soroban_sdk::{
     testutils::{
-        Address as _, Events, IssuerFlags, Ledger, MockAuth, MockAuthInvoke,
-        StellarAssetContract,
+        Address as _, Events, IssuerFlags, Ledger, MockAuth, MockAuthInvoke, StellarAssetContract,
     },
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, IntoVal,
@@ -172,19 +171,31 @@ fn validaciones_al_crear() {
     let t = setup();
     let mut x = terminos(&t);
     x.monto = 0;
-    assert_eq!(t.c.try_crear(&t.propietario, &x), Err(Ok(Error::MontoInvalido)));
+    assert_eq!(
+        t.c.try_crear(&t.propietario, &x),
+        Err(Ok(Error::MontoInvalido))
+    );
 
     let mut x = terminos(&t);
     x.mediador = t.propietario.clone();
-    assert_eq!(t.c.try_crear(&t.propietario, &x), Err(Ok(Error::PartesRepetidas)));
+    assert_eq!(
+        t.c.try_crear(&t.propietario, &x),
+        Err(Ok(Error::PartesRepetidas))
+    );
 
     let mut x = terminos(&t);
     x.plazos.reclamo = DIA;
-    assert_eq!(t.c.try_crear(&t.propietario, &x), Err(Ok(Error::PlazoInvalido)));
+    assert_eq!(
+        t.c.try_crear(&t.propietario, &x),
+        Err(Ok(Error::PlazoInvalido))
+    );
 
     let mut x = terminos(&t);
     x.fin = INICIO;
-    assert_eq!(t.c.try_crear(&t.propietario, &x), Err(Ok(Error::FinInvalido)));
+    assert_eq!(
+        t.c.try_crear(&t.propietario, &x),
+        Err(Ok(Error::FinInvalido))
+    );
 
     let mut x = terminos(&t);
     x.hash_contrato = BytesN::from_array(&t.env, &[0; 32]);
@@ -255,7 +266,10 @@ fn reclamo_sin_prueba_o_mayor_al_saldo_falla() {
     let id = activa(&t);
     ir_a(&t, FIN);
     let vacio = BytesN::from_array(&t.env, &[0; 32]);
-    assert_eq!(t.c.try_reclamar(&id, &USDC, &vacio), Err(Ok(Error::HashVacio)));
+    assert_eq!(
+        t.c.try_reclamar(&id, &USDC, &vacio),
+        Err(Ok(Error::HashVacio))
+    );
     assert_eq!(
         t.c.try_reclamar(&id, &(MONTO + 1), &h(&t.env, 2)),
         Err(Ok(Error::ReclamoExcedeSaldo))
@@ -329,7 +343,10 @@ fn si_el_mediador_no_decide_vuelve_todo_al_inquilino() {
     ir_a(&t, FIN);
     t.c.reclamar(&id, &(600 * USDC), &h(&t.env, 2));
     t.c.disputar(&id);
-    assert_eq!(t.c.try_liquidar_sin_laudo(&id), Err(Ok(Error::TodaviaEnPlazo)));
+    assert_eq!(
+        t.c.try_liquidar_sin_laudo(&id),
+        Err(Ok(Error::TodaviaEnPlazo))
+    );
     ir_a(&t, FIN + 30 * DIA);
     assert_eq!(t.c.try_laudar(&id, &USDC), Err(Ok(Error::FueraDePlazo)));
     t.c.liquidar_sin_laudo(&id);
@@ -353,7 +370,10 @@ fn un_pago_que_no_entra_queda_para_retirar() {
     let otra = Address::generate(&t.env);
     assert_eq!(t.c.retirar(&t.inquilino, &otra), MONTO);
     assert_eq!(t.usdc.balance(&otra), MONTO);
-    assert_eq!(t.c.try_retirar(&t.inquilino, &otra), Err(Ok(Error::NadaQueRetirar)));
+    assert_eq!(
+        t.c.try_retirar(&t.inquilino, &otra),
+        Err(Ok(Error::NadaQueRetirar))
+    );
 }
 
 #[test]
@@ -361,7 +381,14 @@ fn cada_movimiento_deja_un_evento() {
     let t = setup();
     let id = activa(&t);
     ir_a(&t, FIN);
-    let contar = |t: &T| t.env.events().all().filter_by_contract(&t.c.address).events().len();
+    let contar = |t: &T| {
+        t.env
+            .events()
+            .all()
+            .filter_by_contract(&t.c.address)
+            .events()
+            .len()
+    };
 
     t.c.reclamar(&id, &(300 * USDC), &h(&t.env, 2));
     // Reclamo y Pago de lo no reclamado.
@@ -453,8 +480,7 @@ fn un_intruso_no_puede_usar_el_approve_del_inquilino() {
         invoke: &MockAuthInvoke {
             contract: &t.usdc.address,
             fn_name: "transfer_from",
-            args: (intruso.clone(), t.inquilino.clone(), intruso.clone(), MONTO)
-                .into_val(&t.env),
+            args: (intruso.clone(), t.inquilino.clone(), intruso.clone(), MONTO).into_val(&t.env),
             sub_invokes: &[],
         },
     }]);
@@ -464,7 +490,12 @@ fn un_intruso_no_puede_usar_el_approve_del_inquilino() {
         .is_err());
 
     // Ni puede depositar en nombre del inquilino para disparar el cobro.
-    firma(&t, &intruso, "depositar", (id, terminos(&t)).into_val(&t.env));
+    firma(
+        &t,
+        &intruso,
+        "depositar",
+        (id, terminos(&t)).into_val(&t.env),
+    );
     assert!(t.c.try_depositar(&id, &terminos(&t)).is_err());
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
 }

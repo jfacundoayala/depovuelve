@@ -266,7 +266,10 @@ impl GarantiaContract {
 
     /// Cuántas garantías se crearon. Los ids van de 1 a este número.
     pub fn cantidad(env: Env) -> u64 {
-        env.storage().instance().get(&DataKey::Contador).unwrap_or(0)
+        env.storage()
+            .instance()
+            .get(&DataKey::Contador)
+            .unwrap_or(0)
     }
 
     pub fn totales(env: Env) -> Totales {
@@ -414,7 +417,14 @@ impl GarantiaContract {
             hash_prueba,
         }
         .publish(&env);
-        pagar(&env, id, &g.terminos.inquilino, devolver, Motivo::NoReclamado, false);
+        pagar(
+            &env,
+            id,
+            &g.terminos.inquilino,
+            devolver,
+            Motivo::NoReclamado,
+            false,
+        );
         Ok(())
     }
 
