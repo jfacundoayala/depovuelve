@@ -15,6 +15,8 @@
 
 > Un contrato de Stellar guarda el depósito de garantía de un alquiler en USDC: no queda en manos del propietario ni de la inmobiliaria, solo sale por las reglas que firmaron todos y, si nadie reclama a tiempo, cualquiera lo devuelve entero al inquilino.
 
+<p align="center"><img src="docs/img/recorrido.gif" alt="Recorrido de un caso entero en la web: crear la garantía, depositar, reclamar con prueba, aceptar y ver todo en Transparencia" width="720" /><br /><sub>Un caso entero en la web publicada, en Testnet: crear, depositar, reclamar con prueba, aceptar y verlo en Transparencia.</sub></p>
+
 **El problema.** Al alquilar, el inquilino deja un depósito de garantía. Mientras dura el contrato
 esa plata está en el bolsillo del propietario o en la cuenta de la inmobiliaria: el inquilino no ve
 si sigue ahí, y al irse depende de la buena voluntad de quien la tiene. Si no se la devuelven,
