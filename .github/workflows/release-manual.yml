@@ -1,0 +1,33 @@
+# Release verificable de un solo contrato, a mano (SEP-55).
+#
+# Igual que "Release verificable", pero compila un paquete por run. Sirve cuando
+# stellar.expert necesita un run con un único trabajo de build para validar.
+name: Release de un contrato
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: "Nombre único del release, por ejemplo v1.0.0-garantia"
+        required: true
+        type: string
+      paquete:
+        description: "Paquete a compilar"
+        required: true
+        type: choice
+        options: [garantia-usdc, garantia-recibo]
+
+permissions:
+  id-token: write
+  contents: write
+  attestations: write
+
+jobs:
+  contrato:
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
+    with:
+      release_name: ${{ inputs.release_name }}
+      release_description: "Release de ${{ inputs.paquete }}"
+      package: ${{ inputs.paquete }}
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
