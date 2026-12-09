@@ -42,7 +42,7 @@ Respuesta: `scripts/testnet.sh` repite tres intentos contra la red (el inquilino
 Respuesta: La sección Transparencia lee el saldo de USDC del contrato, los `totales`, los recibos en circulación y cada movimiento con link a Stellar Expert. Los movimientos salen de los eventos del RPC, que guarda unos 7 días; para lo anterior la web enlaza el explorador, porque la API de Stellar Expert rechaza pedidos desde una página web (README, "Transparencia").
 
 **6. ¿Está desplegado?**
-Respuesta: Sí, en Testnet: contrato `CBWC…NWQT` y recibo rDEPO `CB63…FAUW`, los dos con link en el README. La web está en GitHub Pages.
+Respuesta: Sí, en Testnet: contrato `CCPK…Q4OV` y recibo rDEPO `CBRH…UKBX`, los dos con link en el README. La web está en GitHub Pages.
 
 **7. ¿Cuadran las cuentas después de los casos de prueba?**
 Respuesta: Sí. Entraron 2.500 USDC; volvieron 2.170 a inquilinos y 330 a propietarios (150 del acta, 100 del laudo y 80 del acuerdo). Saldo 0 y recibos en circulación 0. Las tarifas, 120 USDC, fueron a la tesorería (`docs/testnet.md`).

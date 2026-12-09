@@ -9,7 +9,9 @@
 # exactamente el wasm del release (scripts/testnet.sh desplegar-release).
 #
 # El workflow oficial avisa a la red pública. El último trabajo avisa también a
-# Testnet, donde vive el contrato, con los mismos datos del build.
+# Testnet, donde vive el contrato, con los mismos datos del build. Ojo: con dos
+# builds en el mismo run, stellar.expert valida uno solo. Para el otro, correr
+# "Release de un contrato" y después "Avisar a Testnet" con ese run.
 name: Release verificable
 
 on:
