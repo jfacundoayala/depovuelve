@@ -56,7 +56,9 @@ jobs:
           ETIQUETA: ${{ github.ref_name }}
           PAQUETE: ${{ matrix.paquete }}
         run: |
-          RELEASE="${ETIQUETA}_${PAQUETE}_cli28.1.0"
+          # El workflow oficial nombra el release <etiqueta>_<paquete>[_pkg<versión>]_cli<versión>.
+          RELEASE=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+            --jq ".[].tagName | select(startswith(\"${ETIQUETA}_${PAQUETE}_\"))" | head -1)
           gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern "*.wasm" --dir wasm
           HASH=$(sha256sum wasm/*.wasm | cut -d' ' -f1)
           echo "SHA-256 del wasm: $HASH"

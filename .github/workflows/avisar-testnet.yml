@@ -1,0 +1,47 @@
+# Vuelve a avisar a stellar.expert (Testnet) de un release ya compilado.
+#
+# stellar.expert solo acepta avisos desde runners de GitHub Actions. Si el aviso
+# del workflow de release falla, este se corre a mano con la etiqueta: busca el
+# run que compiló esa etiqueta y manda los mismos datos.
+name: Avisar a Testnet
+
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Etiqueta del release, por ejemplo v1.0.0"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        paquete: [garantia-usdc, garantia-recibo]
+    steps:
+      - name: Aviso a stellar.expert en Testnet
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ETIQUETA: ${{ inputs.etiqueta }}
+          PAQUETE: ${{ matrix.paquete }}
+        run: |
+          RELEASE=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+            --jq ".[].tagName | select(startswith(\"${ETIQUETA}_${PAQUETE}_\"))" | head -1)
+          [ -n "$RELEASE" ] || { echo "No hay release de $PAQUETE para $ETIQUETA"; exit 1; }
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern "*.wasm" --dir wasm
+          HASH=$(sha256sum wasm/*.wasm | cut -d' ' -f1)
+          COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/commits/$ETIQUETA" --jq .sha)
+          RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Release verificable" --branch "$ETIQUETA" \
+            --limit 1 --json databaseId --jq '.[0].databaseId')
+          JSON=$(jq -n \
+            --arg repository "${{ github.server_url }}/${{ github.repository }}" \
+            --arg commitHash "$COMMIT" --arg jobId "build" --arg runId "$RUN" \
+            --arg contractHash "$HASH" --arg packageName "$PAQUETE" \
+            '{repository:$repository, commitHash:$commitHash, jobId:$jobId, runId:$runId, contractHash:$contractHash, packageName:$packageName}')
+          echo "$JSON"
+          curl -sS -X POST "https://api.stellar.expert/explorer/testnet/contract-validation/match" \
+            -H "Content-Type: application/json" -d "$JSON" --max-time 30

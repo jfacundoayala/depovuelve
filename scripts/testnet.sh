@@ -118,10 +118,15 @@ desplegar() {
 desplegar_release() {
   local etiqueta="${1:?uso: testnet.sh desplegar-release vX.Y.Z}" dir
   dir=$(mktemp -d)
-  gh release download "${etiqueta}_garantia-usdc_cli28.1.0" --pattern "*.wasm" --dir "$dir"
-  gh release download "${etiqueta}_garantia-recibo_cli28.1.0" --pattern "*.wasm" --dir "$dir"
-  WASM=$(ls "$dir"/garantia_usdc*.wasm)
-  WASM_RECIBO=$(ls "$dir"/garantia_recibo*.wasm)
+  # El workflow oficial nombra cada release <etiqueta>_<paquete>[_pkg<versión>]_cli<versión>.
+  local p rel
+  for p in garantia-usdc garantia-recibo; do
+    rel=$(gh release list --limit 100 --json tagName --jq ".[].tagName | select(startswith(\"${etiqueta}_${p}_\"))" | head -1)
+    [ -n "$rel" ] || { echo "No hay release de $p para $etiqueta"; exit 1; }
+    gh release download "$rel" --pattern "*.wasm" --dir "$dir"
+  done
+  WASM=$(ls "$dir"/garantia-usdc*.wasm)
+  WASM_RECIBO=$(ls "$dir"/garantia-recibo*.wasm)
   sha256sum "$WASM" "$WASM_RECIBO"
   desplegar
 }
