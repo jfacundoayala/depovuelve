@@ -125,23 +125,38 @@ function kit() {
   return kitPromesa;
 }
 
-export function iniciarWallet(alCambiar: (direccion: string | undefined) => void) {
-  let quitar: (() => void)[] = [];
-  let activo = true;
-  kit().then(({ Kit, Eventos }) => {
-    if (!activo) return;
-    quitar = [
-      Kit.on(Eventos.STATE_UPDATED, (e) => alCambiar(e.payload.address)),
-      Kit.on(Eventos.DISCONNECT, () => alCambiar(undefined)),
+/** Quien escucha los cambios de cuenta, y si ya se enganchó al kit. */
+let avisar: ((direccion: string | undefined) => void) | undefined;
+let escuchando: Promise<void> | null = null;
+let quitarEscuchas: (() => void)[] = [];
+
+function escucharKit() {
+  escuchando ??= kit().then(({ Kit, Eventos }) => {
+    quitarEscuchas = [
+      Kit.on(Eventos.STATE_UPDATED, (e) => avisar?.(e.payload.address)),
+      Kit.on(Eventos.DISCONNECT, () => avisar?.(undefined)),
     ];
   });
+  return escuchando;
+}
+
+/**
+ * Engancha la web a la wallet. El kit pesa: se carga solo si quedó una sesión
+ * abierta de una visita anterior; si no, recién cuando alguien toca "Conectar".
+ */
+export function iniciarWallet(alCambiar: (direccion: string | undefined) => void) {
+  avisar = alCambiar;
+  if (localStorage.getItem("@StellarWalletsKit/activeAddress")) void escucharKit();
   return () => {
-    activo = false;
-    quitar.forEach((q) => q());
+    avisar = undefined;
+    quitarEscuchas.forEach((q) => q());
+    quitarEscuchas = [];
+    escuchando = null;
   };
 }
 
 export async function conectar(): Promise<string> {
+  await escucharKit();
   const { Kit } = await kit();
   const { address } = await Kit.authModal();
   return address;

@@ -1,22 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { Crear } from "./Crear";
-import { Garantias } from "./Garantias";
-import { Transparencia } from "./Transparencia";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ComoFunciona } from "./ComoFunciona";
-import { MiCuenta } from "./MiCuenta";
 import { NOMBRE } from "./marca";
-import {
-  CONTRACT_ID,
-  conectar,
-  corta,
-  desconectar,
-  direccionDe,
-  iniciarWallet,
-  mensajeDeError,
-  nuevoSecreto,
-  prepararCuentaDemo,
-  usarFirmaLocal,
-} from "./stellar";
+import contrato from "./contrato.json";
 import {
   CLAVE_DEMO,
   NOMBRE_ROL,
@@ -27,6 +12,25 @@ import {
   type EstadoDemo,
   type RolDemo,
 } from "./demo";
+
+// La portada no necesita el SDK de Stellar: se baja recién cuando hace falta,
+// junto con las pantallas que lo usan. Así la primera carga en el celular es liviana.
+const sdk = () => import("./stellar");
+const Crear = lazy(() => import("./Crear").then((m) => ({ default: m.Crear })));
+const Garantias = lazy(() => import("./Garantias").then((m) => ({ default: m.Garantias })));
+const Transparencia = lazy(() => import("./Transparencia").then((m) => ({ default: m.Transparencia })));
+const MiCuenta = lazy(() => import("./MiCuenta").then((m) => ({ default: m.MiCuenta })));
+
+const corta = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+const CLAVE_SESION = "@StellarWalletsKit/activeAddress";
+
+async function textoDeError(e: unknown) {
+  try {
+    return (await sdk()).mensajeDeError(e);
+  } catch {
+    return String(e);
+  }
+}
 
 function guardarDemo(e?: EstadoDemo) {
   try {
@@ -59,12 +63,22 @@ export default function App() {
   const refrescar = useCallback(() => setVersion((v) => v + 1), []);
   const [demo, setDemo] = useState<EstadoDemo>();
   const [preparando, setPreparando] = useState<string>();
+  const [cuentasDemo, setCuentasDemo] = useState<Record<RolDemo, string>>();
+  const soltarWallet = useRef<() => void>(undefined);
 
-  function usarRol(e: EstadoDemo, rol: RolDemo) {
+  async function escucharWallet() {
+    const s = await sdk();
+    soltarWallet.current ??= s.iniciarWallet(setYo);
+    return s;
+  }
+
+  async function usarRol(e: EstadoDemo, rol: RolDemo) {
+    const s = await sdk();
     const nuevo = { ...e, activo: rol };
-    usarFirmaLocal(nuevo.claves[rol]);
+    s.usarFirmaLocal(nuevo.claves[rol]);
     setDemo(nuevo);
-    setYo(direccionDe(nuevo.claves[rol]));
+    setCuentasDemo(Object.fromEntries(ROLES_DEMO.map((r) => [r, s.direccionDe(nuevo.claves[r])])) as Record<RolDemo, string>);
+    setYo(s.direccionDe(nuevo.claves[rol]));
     guardarDemo(nuevo);
     refrescar();
   }
@@ -77,51 +91,64 @@ export default function App() {
     } catch {
       // Sin almacenamiento: claves nuevas.
     }
-    const e: EstadoDemo = parsearDemo(guardado) ?? {
-      claves: Object.fromEntries(ROLES_DEMO.map((r) => [r, nuevoSecreto()])) as Record<RolDemo, string>,
-      activo: "inmobiliaria",
-    };
-    guardarDemo(e);
     try {
+      setPreparando("Preparando la prueba…");
+      const s = await sdk();
+      const e: EstadoDemo = parsearDemo(guardado) ?? {
+        claves: Object.fromEntries(ROLES_DEMO.map((r) => [r, s.nuevoSecreto()])) as Record<RolDemo, string>,
+        activo: "inmobiliaria",
+      };
+      guardarDemo(e);
       for (const rol of ROLES_DEMO) {
         setPreparando(`Preparando la cuenta de ${NOMBRE_ROL[rol].toLowerCase()}…`);
-        await prepararCuentaDemo(e.claves[rol], USDC_DEMO[rol]);
+        await s.prepararCuentaDemo(e.claves[rol], USDC_DEMO[rol]);
       }
-      if (yo && !demo) await desconectar().catch(() => undefined);
-      usarRol(e, e.activo);
+      if (yo && !demo) await s.desconectar().catch(() => undefined);
+      await usarRol(e, e.activo);
     } catch (err) {
-      setError(mensajeDeError(err));
+      setError(await textoDeError(err));
     } finally {
       setPreparando(undefined);
     }
   }
 
-  function salirDeLaPrueba() {
-    usarFirmaLocal(undefined);
+  async function salirDeLaPrueba() {
+    (await sdk()).usarFirmaLocal(undefined);
     setDemo(undefined);
+    setCuentasDemo(undefined);
     setYo(undefined);
   }
-
-  const cuentasDemo = demo
-    ? (Object.fromEntries(ROLES_DEMO.map((r) => [r, direccionDe(demo.claves[r])])) as Record<RolDemo, string>)
-    : undefined;
 
   useEffect(() => {
     const alCambiar = () => setRuta(rutaActual());
     window.addEventListener("hashchange", alCambiar);
     return () => window.removeEventListener("hashchange", alCambiar);
   }, []);
-  useEffect(() => iniciarWallet(setYo), []);
+  useEffect(() => {
+    // Con una sesión de wallet guardada, se retoma; si no, el SDK espera al primer clic.
+    let sesion: string | null = null;
+    try {
+      sesion = localStorage.getItem(CLAVE_SESION);
+    } catch {
+      // Sin almacenamiento no hay sesión que retomar.
+    }
+    if (sesion) void escucharWallet();
+    return () => {
+      soltarWallet.current?.();
+      soltarWallet.current = undefined;
+    };
+  }, []);
 
   async function botonWallet() {
     setError(undefined);
     try {
+      const s = await escucharWallet();
       if (yo) {
-        await desconectar();
+        await s.desconectar();
         setYo(undefined);
-      } else setYo(await conectar());
+      } else setYo(await s.conectar());
     } catch (e) {
-      setError(mensajeDeError(e));
+      setError(await textoDeError(e));
     }
   }
 
@@ -168,7 +195,7 @@ export default function App() {
         <nav className="roles-demo" aria-label="Rol de la prueba">
           <span>Prueba sin billetera, en Testnet. Sos:</span>
           {ROLES_DEMO.map((r) => (
-            <button key={r} className={demo.activo === r ? "" : "secundario"} onClick={() => usarRol(demo, r)}>
+            <button key={r} className={demo.activo === r ? "" : "secundario"} onClick={() => void usarRol(demo, r)}>
               {NOMBRE_ROL[r]}
             </button>
           ))}
@@ -176,14 +203,16 @@ export default function App() {
       )}
       {preparando && <p className="aviso">{preparando} Tarda unos segundos por cuenta.</p>}
       {error && <p className="aviso error">{error}</p>}
-      {!CONTRACT_ID && <p className="aviso">El contrato todavía no está desplegado en Testnet.</p>}
+      {!contrato.contractId && <p className="aviso">El contrato todavía no está desplegado en Testnet.</p>}
 
       <main>
-        {yo && ruta !== "como" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} />}
-        {ruta === "como" && <ComoFunciona alProbar={!yo && !demo && !preparando ? probarSinBilletera : undefined} />}
-        {ruta === "garantias" && <Garantias yo={yo} version={version} alCambiar={refrescar} />}
-        {ruta === "crear" && <Crear yo={yo} alCrear={refrescar} cuentasDemo={cuentasDemo} />}
-        {ruta === "transparencia" && <Transparencia version={version} />}
+        <Suspense fallback={<p className="cargando">Cargando…</p>}>
+          {yo && ruta !== "como" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} />}
+          {ruta === "como" && <ComoFunciona alProbar={!yo && !demo && !preparando ? probarSinBilletera : undefined} />}
+          {ruta === "garantias" && <Garantias yo={yo} version={version} alCambiar={refrescar} />}
+          {ruta === "crear" && <Crear yo={yo} alCrear={refrescar} cuentasDemo={cuentasDemo} />}
+          {ruta === "transparencia" && <Transparencia version={version} />}
+        </Suspense>
       </main>
 
       <footer>
