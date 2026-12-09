@@ -147,11 +147,19 @@ export default function App() {
           <span className="botones-cuenta">
             {!yo && (
               <button className="secundario" disabled={!!preparando} onClick={probarSinBilletera}>
-                Probar sin billetera
+                <span className="solo-ancho">Probar sin billetera</span>
+                <span className="solo-angosto">Probar</span>
               </button>
             )}
             <button className={yo ? "secundario" : ""} onClick={botonWallet}>
-              {yo ? `${corta(yo)} · salir` : "Conectar wallet"}
+              {yo ? (
+                `${corta(yo)} · salir`
+              ) : (
+                <>
+                  <span className="solo-ancho">Conectar wallet</span>
+                  <span className="solo-angosto">Conectar</span>
+                </>
+              )}
             </button>
           </span>
         )}

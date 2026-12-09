@@ -126,7 +126,7 @@ export function ComoFunciona({ alProbar }: { alProbar?: () => void }) {
       <h2>El problema</h2>
       <p className="bajada">
         Al alquilar, el inquilino deja un depósito de garantía. Mientras dura el contrato ese depósito queda en
-        manos del propietario o de la inmobiliaria, y al irse el inquilino espera su buena voluntad para recuperarlo.
+        manos del propietario o de la inmobiliaria, y al irse el inquilino espera su buena voluntad para recuperarlo.{" "}
         {NOMBRE} escribe la forma de devolverlo en un contrato de Stellar: la plata queda guardada en
         USDC y solo sale por las reglas que firmaron todos.
       </p>
