@@ -30,6 +30,23 @@ misma transacción vuelven 900 a la inquilina. Ella disputa, van a conciliación
 registra el acta firmada: 150 para el propietario y los otros 150 de vuelta para ella. Es el caso 1
 de [`docs/testnet.md`](docs/testnet.md), con cada transacción.
 
+<p align="center"><img src="docs/img/inicio.png" alt="Portada de DepoVuelve" width="720" /></p>
+
+## La consigna, punto por punto
+
+| Pide la consigna | Dónde está | Cómo comprobarlo |
+| :-- | :-- | :-- |
+| **Mecánica 1:** cobrar con `approve` + `transfer_from` | La tarifa en [`crear`](contracts/garantia/src/lib.rs#L489) y el depósito en [`depositar`](contracts/garantia/src/lib.rs#L552) | Tests [`deposito_con_approve_y_transfer_from_y_recibos`](contracts/garantia/src/test.rs#L227) y [`sin_approve_o_con_approve_menor_el_deposito_falla`](contracts/garantia/src/test.rs#L240) |
+| **Mecánica 2:** guardar fondos y pagarlos según tus reglas | El depósito queda en el contrato y sale solo por [`pagar`](contracts/garantia/src/lib.rs#L1118) al cerrar | Saldo y totales en la [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) |
+| **Mecánica 3:** repartir o devolver según una condición | [`reclamar`](contracts/garantia/src/lib.rs#L621) devuelve lo no reclamado; [`devolver_sin_reclamo`](contracts/garantia/src/lib.rs#L608), el acuerdo, el acta y [`laudar`](contracts/garantia/src/lib.rs#L847) reparten | Tests [`sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento`](contracts/garantia/src/test.rs#L341), [`lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta`](contracts/garantia/src/test.rs#L382) y [`sin_acuerdo_decide_el_arbitro`](contracts/garantia/src/test.rs#L479) |
+| **Mecánica 4:** token propio que solo tu contrato acuña | Recibo rDEPO: [`mint`](contracts/recibo/src/lib.rs#L74) solo lo llama el contrato de garantías y [`transfer`](contracts/recibo/src/lib.rs#L122) siempre falla | Tests [`el_recibo_lo_acuna_solo_este_contrato`](contracts/garantia/src/test.rs#L179) y [`solo_el_admin_acuna_y_nadie_transfiere`](contracts/recibo/src/lib.rs#L175) |
+| Un test en el que alguien sin permiso intenta mover fondos y falla | [`un_intruso_no_puede_mover_la_garantia`](contracts/garantia/src/test.rs#L664), [`un_intruso_no_puede_sacar_usdc_del_contrato_por_el_token`](contracts/garantia/src/test.rs#L695), [`un_intruso_no_puede_usar_el_approve_del_inquilino`](contracts/garantia/src/test.rs#L706) y [`nadie_acuna_recibos_por_fuera_del_contrato`](contracts/garantia/src/test.rs#L725) | `bash scripts/contratos.sh test`; además, tres intentos rechazados en Testnet en [`docs/testnet.md`](docs/testnet.md) |
+| Página de transparencia con el saldo y los movimientos enlazados a Stellar Expert | [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) ([`Transparencia.tsx`](frontend/src/Transparencia.tsx)): saldo, totales, recibos en circulación y cada movimiento con su link "Ver" | Abrirla sin conectar nada; cada fila abre la transacción en Stellar Expert |
+| El contrato en Testnet y el frontend en el repositorio | [Contrato en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBWCONQYGJMDOY37UVD35TSVO4XSZJTYL6OERKBVWGO5D5GY6TC7NWQT) y [`frontend/`](frontend/) | La web publicada lee ese contrato |
+| README con el problema, para quién es y por qué el dinero se mueve así | Arriba: "El problema" y "Para quién es"; abajo: "Por qué blockchain" | — |
+
+<p align="center"><img src="docs/img/transparencia.png" alt="Página de Transparencia con el saldo, los totales y los movimientos" width="720" /></p>
+
 ## Links
 
 | | |
@@ -48,6 +65,20 @@ de [`docs/testnet.md`](docs/testnet.md), con cada transacción.
 5. **Responder.** El inquilino llama a `aceptar_reclamo` o a `disputar`. Si calla, cualquiera ejecuta `ejecutar_reclamo_firme`. En cualquier momento de la disputa, `proponer_acuerdo` y `aceptar_acuerdo` cierran con un reparto firmado por las dos partes.
 6. **Conciliación y árbitro** (Ley 7727). El conciliador registra el acta con `registrar_acta` o certifica que no hubo acuerdo con `sin_acuerdo`; si vence la conciliación, `pasar_a_arbitraje`. El árbitro reparte entre 0 y lo reclamado con `laudar`. Si no decide a tiempo, `liquidar_sin_laudo` devuelve todo al inquilino. Todo cierra antes del año de prescripción (art. 120, Ley 7527). En el código, el conciliador se llama `mediador`.
 7. **Cobrar lo retenido.** Un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) queda a nombre de su dueño y sale con `retirar`. Una cuenta congelada por el emisor solo cobra en ella misma.
+
+```mermaid
+flowchart LR
+    A([Inmobiliaria]) -- "approve + crear: tarifa" --> C[Contrato]
+    I([Inquilino]) -- "approve + depositar" --> C
+    C -- "acuña rDEPO" --> I
+    C -- "tarifa" --> T([Tesorería])
+    A -- "reclamar por rubros" --> C
+    C -- "lo no reclamado, en el acto" --> I
+    M([Conciliador]) -- "acta" --> C
+    R([Árbitro]) -- "laudo" --> C
+    C -- "lo reconocido" --> P([Propietario])
+    C -- "sin reclamo: 100 %" --> I
+```
 
 Lecturas sin firmar: `config`, `obtener`, `acuerdo`, `valor_actual`, `cantidad`, `totales`, `retirable` e `historial`, que muestra las garantías cerradas de cada inquilino e inmobiliaria.
 
