@@ -130,17 +130,24 @@ export function Transparencia({ version }: { version: number }) {
         </div>
       </div>
 
-      {totales && saldo !== undefined && (
-        <p className={cuadra ? "ok" : "error"}>
-          {cuadra
+      {/* Mientras llegan los datos, el mismo párrafo muestra un texto de espera: la página no salta. */}
+      {(totales && saldo !== undefined) || !error ? (
+        <p className={!totales || saldo === undefined ? "espera" : cuadra ? "ok" : "error"}>
+          {!totales || saldo === undefined
+            ? "Revisando que las cuentas cierren: el saldo del contrato contra lo que suman las garantías abiertas…"
+            : cuadra
             ? `Las cuentas cierran: el contrato tiene ${usdc(saldo)} USDC y las garantías abiertas suman ${usdc(totales.en_guarda)}.`
             : `Atención: el contrato tiene ${usdc(saldo)} USDC y debería tener al menos ${usdc(totales.en_guarda)}.`}{" "}
-          {!conBoveda &&
+          {totales &&
+            saldo !== undefined &&
+            !conBoveda &&
             saldo > totales.en_guarda &&
             `La diferencia (${usdc(saldo - totales.en_guarda)}) son tarifas de garantías que esperan el depósito, pagos retenidos o USDC que alguien mandó directo al contrato.`}
         </p>
-      )}
-      {recibos !== undefined && totales && config && (
+      ) : null}
+      {recibos === undefined || !totales || !config ? (
+        !error && <p className="espera">Contando los recibos rDEPO en circulación para compararlos con lo guardado…</p>
+      ) : (
         <p className={recibosCuadran ? "ok" : "error"}>
           {recibosCuadran
             ? `Recibos en circulación: ${usdc(recibos)} rDEPO, igual a lo guardado. Cada inquilino tiene uno por cada USDC que depositó.`

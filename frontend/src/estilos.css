@@ -55,6 +55,7 @@ label small, small { font-weight: 400; color: var(--suave); }
 .aviso { background: #fff7e0; border: 1px solid #f1dc9c; padding: 0.6rem 1rem; margin: 0; text-align: center; }
 .error { color: var(--error); }
 .ok { color: var(--acento-texto); }
+.espera { color: var(--suave); }
 .vacio { color: var(--suave); }
 
 .cuenta {

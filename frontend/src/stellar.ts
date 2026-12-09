@@ -1,20 +1,21 @@
 // Todo lo que habla con Stellar: wallet, lecturas, transacciones y movimientos.
+// Solo la base y el cliente RPC del SDK: el cliente de Horizon pesa y acá alcanza
+// con dos lecturas por fetch.
 import {
   Account,
   Address,
   Asset,
   BASE_FEE,
   Contract,
-  Horizon,
   Keypair,
   Networks,
   Operation,
   TransactionBuilder,
   nativeToScVal,
-  rpc,
   scValToNative,
   xdr,
-} from "@stellar/stellar-sdk";
+} from "@stellar/stellar-sdk/base";
+import * as rpc from "@stellar/stellar-sdk/rpc";
 import { Buffer } from "buffer";
 import contrato from "./contrato.json";
 
@@ -25,7 +26,8 @@ export const EXPLORADOR = "https://stellar.expert/explorer/testnet";
 
 export const CONTRACT_ID: string = contrato.contractId;
 /** USDC de Circle en Testnet: código y emisor. */
-export const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
+const EMISOR_USDC = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+export const USDC = new Asset("USDC", EMISOR_USDC);
 export const USDC_ID = USDC.contractId(PASSPHRASE);
 /** 1 USDC en su unidad mínima (7 decimales). */
 export const UNIDAD = 10_000_000n;
@@ -33,7 +35,26 @@ export const UNIDAD = 10_000_000n;
 const LEDGERS_POR_DIA = 17_280;
 
 const server = new rpc.Server(RPC_URL);
-const horizon = new Horizon.Server(HORIZON_URL);
+
+type CuentaHorizon = { balances: { asset_type: string; asset_code?: string; asset_issuer?: string; balance: string }[] };
+type CaminoHorizon = { source_amount: string; path: { asset_type: string; asset_code?: string; asset_issuer?: string }[] };
+
+/** Lectura simple de Horizon. Devuelve null si no existe (404). */
+async function horizonGet<T>(ruta: string): Promise<T | null> {
+  const r = await fetch(HORIZON_URL + ruta);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("Horizon no respondió. Probá de nuevo en un rato.");
+  return (await r.json()) as T;
+}
+
+/** Manda una transacción clásica ya firmada por el RPC y espera el resultado. */
+async function enviarClasica(firmada: string): Promise<{ hash: string }> {
+  const envio = await server.sendTransaction(TransactionBuilder.fromXDR(firmada, PASSPHRASE));
+  if (envio.status === "ERROR") throw new Error("La red rechazó la transacción.");
+  const final = await server.pollTransaction(envio.hash, { attempts: 30 });
+  if (final.status !== "SUCCESS") throw new Error("La transacción falló en la red.");
+  return { hash: envio.hash };
+}
 
 // ---------- Tipos del contrato ----------
 
@@ -201,8 +222,15 @@ export async function prepararCuentaDemo(secreto: string, usdcQueNecesita?: stri
   if (!c.aceptaUsdc) ops.push(Operation.changeTrust({ asset: USDC }));
   const tiene = c.aceptaUsdc ? await lectura.saldoUsdc(quien) : 0n;
   if (tiene < BigInt(usdcQueNecesita) * UNIDAD) {
-    const caminos = await horizon.strictReceivePaths([Asset.native()], USDC, usdcQueNecesita).call();
-    const camino = caminos.records[0];
+    const q = new URLSearchParams({
+      source_assets: "native",
+      destination_asset_type: "credit_alphanum4",
+      destination_asset_code: USDC.code,
+      destination_asset_issuer: EMISOR_USDC,
+      destination_amount: usdcQueNecesita,
+    });
+    const caminos = await horizonGet<{ _embedded: { records: CaminoHorizon[] } }>(`/paths/strict-receive?${q}`);
+    const camino = caminos?._embedded.records[0];
     if (!camino) throw new Error("El DEX de Testnet no tiene USDC para vender ahora. Probá en un rato.");
     ops.push(
       Operation.pathPaymentStrictReceive({
@@ -218,11 +246,11 @@ export async function prepararCuentaDemo(secreto: string, usdcQueNecesita?: stri
     );
   }
   if (ops.length === 0) return;
-  const tx = new TransactionBuilder(await horizon.loadAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE });
+  const tx = new TransactionBuilder(await server.getAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE });
   ops.forEach((op) => tx.addOperation(op));
   const firmada = tx.setTimeout(60).build();
   firmada.sign(kp);
-  await horizon.submitTransaction(firmada);
+  await enviarClasica(firmada.toXDR());
 }
 
 async function firmar(xdrSinFirma: string, origen: string): Promise<string> {
@@ -394,16 +422,11 @@ export const lectura = {
 
 /** Estado de la cuenta en la red clásica: si existe y si acepta USDC. */
 export async function cuenta(direccion: string): Promise<{ existe: boolean; aceptaUsdc: boolean; xlm: string }> {
-  try {
-    const c = await horizon.loadAccount(direccion);
-    const aceptaUsdc = c.balances.some(
-      (b) => "asset_code" in b && b.asset_code === USDC.code && b.asset_issuer === USDC.issuer,
-    );
-    const xlm = c.balances.find((b) => b.asset_type === "native")?.balance ?? "0";
-    return { existe: true, aceptaUsdc, xlm };
-  } catch {
-    return { existe: false, aceptaUsdc: false, xlm: "0" };
-  }
+  const c = await horizonGet<CuentaHorizon>(`/accounts/${encodeURIComponent(direccion)}`).catch(() => null);
+  if (!c) return { existe: false, aceptaUsdc: false, xlm: "0" };
+  const aceptaUsdc = c.balances.some((b) => b.asset_code === USDC.code && b.asset_issuer === USDC.issuer);
+  const xlm = c.balances.find((b) => b.asset_type === "native")?.balance ?? "0";
+  return { existe: true, aceptaUsdc, xlm };
 }
 
 export async function friendbot(direccion: string) {
@@ -435,14 +458,13 @@ const llamar = <T = void>(origen: string, metodo: string, ...args: xdr.ScVal[]) 
 export const accion = {
   /** Agrega la línea de confianza de USDC a la cuenta (operación clásica). */
   aceptarUsdc: async (quien: string) => {
-    const c = await horizon.loadAccount(quien);
+    const c = await server.getAccount(quien);
     const tx = new TransactionBuilder(c, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
       .addOperation(Operation.changeTrust({ asset: USDC }))
       .setTimeout(60)
       .build();
     const firmada = await firmar(tx.toXDR(), quien);
-    const r = await horizon.submitTransaction(TransactionBuilder.fromXDR(firmada, PASSPHRASE));
-    return { hash: r.hash };
+    return enviarClasica(firmada);
   },
   /** La inmobiliaria crea la garantía. Antes aprueba al contrato por la tarifa. */
   crear: (administra: string, t: Terminos) =>

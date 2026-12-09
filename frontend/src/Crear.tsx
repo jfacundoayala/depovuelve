@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StrKey } from "@stellar/stellar-sdk";
+import { StrKey } from "@stellar/stellar-sdk/base";
 import {
   accion,
   aUnidad,
