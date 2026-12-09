@@ -11,6 +11,14 @@ on:
       etiqueta:
         description: "Etiqueta del release, por ejemplo v1.0.0"
         required: true
+      paquete:
+        description: "Paquete a avisar (vacío: los dos)"
+        required: false
+        default: ""
+      trabajo:
+        description: "Nombre del trabajo que compiló el wasm"
+        required: false
+        default: "build"
 
 permissions:
   contents: read
@@ -23,7 +31,11 @@ jobs:
       matrix:
         paquete: [garantia-usdc, garantia-recibo]
     steps:
+      - name: Saltear si se pidió otro paquete
+        if: inputs.paquete != '' && inputs.paquete != matrix.paquete
+        run: echo "salteado" && echo "SALTEAR=1" >> "$GITHUB_ENV"
       - name: Aviso a stellar.expert en Testnet
+        if: env.SALTEAR != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ETIQUETA: ${{ inputs.etiqueta }}
@@ -39,7 +51,7 @@ jobs:
             --limit 1 --json databaseId --jq '.[0].databaseId')
           JSON=$(jq -n \
             --arg repository "${{ github.server_url }}/${{ github.repository }}" \
-            --arg commitHash "$COMMIT" --arg jobId "build" --arg runId "$RUN" \
+            --arg commitHash "$COMMIT" --arg jobId "${{ inputs.trabajo }}" --arg runId "$RUN" \
             --arg contractHash "$HASH" --arg packageName "$PAQUETE" \
             '{repository:$repository, commitHash:$commitHash, jobId:$jobId, runId:$runId, contractHash:$contractHash, packageName:$packageName}')
           echo "$JSON"
