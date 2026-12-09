@@ -19,6 +19,10 @@ on:
         description: "Nombre del trabajo que compiló el wasm"
         required: false
         default: "build"
+      run:
+        description: "Id del run que compiló (vacío: el de la etiqueta)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -40,15 +44,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ETIQUETA: ${{ inputs.etiqueta }}
           PAQUETE: ${{ matrix.paquete }}
+          RUN: ${{ inputs.run }}
         run: |
           RELEASE=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
             --jq ".[].tagName | select(startswith(\"${ETIQUETA}_${PAQUETE}_\"))" | head -1)
           [ -n "$RELEASE" ] || { echo "No hay release de $PAQUETE para $ETIQUETA"; exit 1; }
           gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern "*.wasm" --dir wasm
           HASH=$(sha256sum wasm/*.wasm | cut -d' ' -f1)
-          COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/commits/$ETIQUETA" --jq .sha)
-          RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Release verificable" --branch "$ETIQUETA" \
-            --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -z "$RUN" ]; then
+            RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Release verificable" --branch "$ETIQUETA" \
+              --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          COMMIT=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
           JSON=$(jq -n \
             --arg repository "${{ github.server_url }}/${{ github.repository }}" \
             --arg commitHash "$COMMIT" --arg jobId "${{ inputs.trabajo }}" --arg runId "$RUN" \
