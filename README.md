@@ -2,6 +2,14 @@
 
 # DepoVuelve — la garantía del alquiler en USDC, con reglas de devolución que se cumplen solas
 
+<p align="center">
+  <a href="https://github.com/jfacundoayala/depovuelve/actions/workflows/contrato.yml"><img src="https://github.com/jfacundoayala/depovuelve/actions/workflows/contrato.yml/badge.svg" alt="Tests del contrato" /></a>
+  <a href="https://github.com/jfacundoayala/depovuelve/actions/workflows/web.yml"><img src="https://github.com/jfacundoayala/depovuelve/actions/workflows/web.yml/badge.svg" alt="Tests y deploy de la web" /></a>
+  <a href="https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV"><img src="https://img.shields.io/badge/Stellar_Expert-c%C3%B3digo_verificado-2ea44f" alt="Código verificado en Stellar Expert" /></a>
+  <img src="https://img.shields.io/badge/Lighthouse_m%C3%B3vil-100-2ea44f" alt="Lighthouse en celular: 100" />
+  <img src="https://img.shields.io/badge/red-Testnet-blue" alt="Red: Stellar Testnet" />
+</p>
+
 > [!NOTE]
 > **Por qué existe:** tarea de la **semana 4 del Pura Vida Bootcamp** (Stellar), consigna "Tu idea, con dinero adentro". Es un ejercicio del curso, en Testnet y con USDC de prueba.
 
@@ -31,6 +39,8 @@ registra el acta firmada: 150 para el propietario y los otros 150 de vuelta para
 de [`docs/testnet.md`](docs/testnet.md), con cada transacción.
 
 <p align="center"><img src="docs/img/inicio.png" alt="Portada de DepoVuelve" width="720" /></p>
+
+<p align="center"><img src="docs/img/celular.png" alt="La portada y Transparencia en el celular" width="420" /></p>
 
 ## La consigna, punto por punto
 
