@@ -35,6 +35,8 @@ pub enum Error {
     NoTransferible = 1,
     MontoInvalido = 2,
     SaldoInsuficiente = 3,
+    /// Falta la configuración. No pasa nunca: la fija el constructor.
+    SinConfiguracion = 4,
 }
 
 #[contractevent(topics = ["mint"], data_format = "single-value")]
@@ -64,7 +66,7 @@ impl Recibo {
 
     /// El único que puede acuñar y quemar: el contrato de garantías.
     pub fn admin(env: Env) -> Address {
-        env.storage().instance().get(&DataKey::Admin).unwrap()
+        leer_config(&env, &DataKey::Admin)
     }
 
     pub fn total(env: Env) -> i128 {
@@ -140,12 +142,20 @@ impl TokenInterface for Recibo {
     }
 
     fn name(env: Env) -> String {
-        env.storage().instance().get(&DataKey::Nombre).unwrap()
+        leer_config(&env, &DataKey::Nombre)
     }
 
     fn symbol(env: Env) -> String {
-        env.storage().instance().get(&DataKey::Simbolo).unwrap()
+        leer_config(&env, &DataKey::Simbolo)
     }
+}
+
+/// Lee un dato que fijó el constructor.
+fn leer_config<V: soroban_sdk::TryFromVal<Env, soroban_sdk::Val>>(env: &Env, k: &DataKey) -> V {
+    env.storage()
+        .instance()
+        .get(k)
+        .unwrap_or_else(|| panic_with_error!(env, Error::SinConfiguracion))
 }
 
 fn guardar_saldo(env: &Env, a: &Address, saldo: i128) {
