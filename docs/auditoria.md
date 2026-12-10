@@ -36,19 +36,20 @@ Sin bóveda, que es como está desplegado, no encontramos forma de robar ni de t
 | Media | **M1.** `retirar(cuenta, destino)` dejaba que una cuenta congelada por el emisor cobrara en otra cuenta | **Corregido:** si `destino` no es la cuenta, el contrato exige que esté autorizada (`CuentaCongelada`) |
 | Media | **M2.** El propietario no firma al crear, así que cualquiera podía sumarle reclamos y disputas a su historial | **Corregido:** el historial anota solo a las cuentas que firman, inquilino y administradora |
 | Media | **M3.** El contrato creía lo que la bóveda decía que pagaba, y aceptaba un depósito por 0 cuotas | **Corregido:** exige cuotas > 0 (`BovedaInvalida`) y usa el USDC que llegó de verdad |
-| Baja | **B1.** Un retiro parcial podía pedir 0 cuotas y hacer fallar `reclamar` | **Corregido:** redondea hacia arriba, con tope en las cuotas que hay |
-| Baja | **B2.** Uno puede fabricarse historial con garantías mínimas entre cuentas propias | Abierto: el historial se lee con cuidado (ver grilling, pregunta 59) |
+| Baja | **B1.** Un retiro parcial podía pedir 0 cuotas y hacer fallar `reclamar` | **Corregido** (10/12, ver M-01 de la sección 6): con 0 cuotas no se toca la bóveda; el redondeo ahora es hacia abajo |
+| Baja | **B2.** Uno puede fabricarse historial con garantías mínimas entre cuentas propias | Decisión de diseño (ver B-03 de la sección 6): cada garantía cuesta la tarifa y el historial se lee con cuidado (grilling, pregunta 59) |
 | Baja | **B3.** Un rol podía ser el propio contrato, el recibo o la bóveda, y esa plata quedaba trabada | **Corregido:** `validar` lo rechaza (`CuentaInvalida`) |
 | Baja | **B4.** La misma prueba podía sostener dos rubros | **Corregido:** `RubrosInvalidos` |
-| Info | El tope de un año para toda la disputa (art. 120, Ley 7527) solo lo controlaba la web | **Corregido:** `validar` rechaza plazos que sumen más de un año |
+| Info | El tope de un año para toda la disputa (art. 120, Ley 7527) solo lo controlaba la web | **Corregido:** `validar` rechaza plazos que sumen más de un año, y desde el 10/12 el arbitraje corre desde que vence la mediación (I-02 de la sección 6) |
 | Info | Conciliador y árbitro deciden solos; no hay upgrade ni pausa; la TTL del wasm hay que vigilarla; si Circle congela el contrato, todo pago queda retenido | Decisiones de diseño, documentadas |
 
 Lo que está bien: autorización de cada rol, bordes de cada plazo, aritmética con chequeo,
 conservación de fondos, que ningún pago trabe un cierre, constructor, y que el recibo solo lo acuña
 el contrato y no se transfiere.
 
-Verificación: `bash scripts/contratos.sh test` da 38 tests de garantía y 1 del recibo, todos
-pasan, y `cargo clippy --all-targets -- -D warnings` no da advertencias.
+Verificación (7/12): `bash scripts/contratos.sh test` daba 38 tests de garantía y 1 del recibo.
+Después de los arreglos del 10/12 son 43 de garantía, 1 del recibo y 2 de la bóveda de prueba,
+todos pasan, y `cargo clippy --all-targets -- -D warnings` no da advertencias.
 
 ## 3. Lighthouse (Google)
 
@@ -109,3 +110,31 @@ arreglo. Citá el nombre exacto de la función. No inventes: si no encontrás na
 Ya revisamos estos temas, no los repitas salvo que veas algo nuevo: [pegar la tabla de la
 sección 2 de docs/auditoria.md].
 ```
+
+## 6. Segunda revisión (9/12/2026) y arreglos (10/12/2026)
+
+Una segunda revisión del contrato, sobre el commit `4913ac4`, con Scout (CoinFabrik) además de la
+lectura manual. Encontró 1 hallazgo medio, 3 bajos y 8 informativos. El contrato desplegado en
+Testnet es la versión anterior; estos arreglos llegan con el próximo despliegue. Ese despliegue va
+sin bóveda, y M-01 solo aparece con bóveda.
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Media | **M-01.** Con cuotas caras, el retiro parcial de `reclamar` redondeaba las cuotas hacia arriba y podía quemarlas todas aunque quedara saldo. Al cerrar, ese saldo se pagaba con USDC de otras garantías (tarifas retenidas o pagos `retirables`) | **Corregido:** `sacar` redondea hacia abajo, así lo guardado conserva siempre sus cuotas, y nunca paga capital sin cuotas que lo respalden. Si la parte da 0 cuotas, esa plata llega al cierre. Tests `el_reclamo_parcial_con_cuotas_caras_no_paga_con_plata_ajena` y `con_cuotas_caras_el_propietario_cobra_todo_lo_reclamado` |
+| Baja | **B-01.** La bóveda de prueba daba cuotas por `depositar` sin comprobar que el token llegó | **Corregido:** solo da cuotas si su saldo pasa lo registrado en el monto (`DepositoSinFondos`). La interfaz `Boveda` documenta que el adaptador real tiene que hacer lo mismo. Test `depositar_sin_transferir_no_da_cuotas` |
+| Baja | **B-02.** Una propuesta de acuerdo no vencía: se podía aceptar en otra etapa, y quedaba huérfana al cerrar | **Corregido:** la propuesta vale en la etapa en que se hizo; se borra al pasar a mediación, a arbitraje y al cerrar. Test `la_propuesta_de_acuerdo_vale_solo_en_su_etapa` |
+| Baja | **B-03.** Historial fabricable entre cuentas propias (es la B2 de arriba) | Decisión de diseño: el contrato no puede saber si dos cuentas son de la misma persona. Cada garantía fabricada cuesta la tarifa, y el evento `Creada` de cada una nombra a la administradora y al inquilino, así se ve quién opera con quién |
+| Info | **I-01.** `retirar` usa `authorized`, que solo existe en un Stellar Asset Contract | Nota: el token del despliegue es USDC, que es un SAC. Quedó documentado en `retirar` |
+| Info | **I-02.** El plazo del árbitro corría desde que alguien movía el estado, así que el cierre podía pasar del año | **Corregido:** el arbitraje corre desde que vence la mediación. Test `el_plazo_del_arbitraje_corre_desde_que_vence_la_mediacion` |
+| Info | **I-03.** Algunas escrituras (`disputar`, `proponer_acuerdo`, `retirar`, `cancelar`) no renovaban la instancia | **Corregido:** cada guardado renueva la instancia. Test `cada_cambio_de_estado_renueva_la_instancia`. En un alquiler largo, la garantía se renueva con `extender` o con la restauración automática de la red |
+| Info | **I-04.** `unwrap()` sobre datos del constructor | **Corregido:** error propio `SinConfiguracion` en los tres contratos |
+| Info | **I-05.** Sumas de totales sin `checked_*` | No es un defecto: `overflow-checks = true` aborta igual que un `checked_*`, y los montos están acotados por el token |
+| Info | **I-06.** `min_plazo` de 60 s en Testnet | Decisión de despliegue para la demo; en mainnet, `MIN_PLAZO_PRODUCCION` (3 días) |
+| Info | **I-07.** soroban-sdk 28.0.0, con la 30 disponible | Sin cambio: el wasm desplegado está verificado con SEP-55 sobre esta versión |
+| Info | **I-08.** Sin upgrade ni admin | Decisión de diseño: cualquier arreglo es un contrato nuevo |
+
+Scout después de los arreglos: 99 detecciones (eran 103), ninguna real salvo la versión del SDK
+(I-07). Las sumas sin `checked_*` están cubiertas por `overflow-checks`; los eventos que pide
+`storage_change_events` se publican en la función o en `cerrar`; la bóveda de prueba ahora emite
+eventos y ya no usa `assert!`.
+

@@ -33,7 +33,7 @@ Respuesta: Las cuatro. Cobrar con `approve` + `transfer_from` (`crear` y `deposi
 Respuesta: En `docs/testnet.md`: la inmobiliaria aprueba por cuatro tarifas y cada `crear` las cobra; el inquilino aprueba por el monto y `depositar` lo cobra. En `lib.rs`, `crear` y `depositar` llaman a `transfer_from` del token. Cada paso tiene su link a Stellar Expert.
 
 **3. ¿Qué test prueba que nadie mueve plata sin permiso?**
-Respuesta: Los tests firman solo con la cuenta del intruso (`mock_auths`) y comprueban que falla y que no se movió nada. Por ejemplo `un_intruso_no_puede_mover_la_garantia`, `un_intruso_no_puede_usar_el_approve_del_inquilino`, `nadie_acuna_recibos_por_fuera_del_contrato` y `ni_el_propietario_ni_el_mediador_hacen_de_arbitro` (README, "Seguridad"). Hay 39 tests de contrato en total.
+Respuesta: Los tests firman solo con la cuenta del intruso (`mock_auths`) y comprueban que falla y que no se movió nada. Por ejemplo `un_intruso_no_puede_mover_la_garantia`, `un_intruso_no_puede_usar_el_approve_del_inquilino`, `nadie_acuna_recibos_por_fuera_del_contrato` y `ni_el_propietario_ni_el_mediador_hacen_de_arbitro` (README, "Seguridad"). Hay 46 tests de contrato en total.
 
 **4. ¿Y en Testnet? ¿Puedo ver el intento rechazado en Stellar Expert?** ⚠️
 Respuesta: `scripts/testnet.sh` repite tres intentos contra la red (el inquilino transfiere su recibo, el conciliador libera, el propietario lauda) y `docs/testnet.md` los anota como "Rechazado". Pero no tienen link: una llamada rechazada no deja transacción para mostrar. Hay que mostrarlo en vivo o con la salida del script.
@@ -193,7 +193,7 @@ Respuesta: Cada función exige la firma de su rol: `administra` en `crear`, `can
 Respuesta: No. El contrato no tiene `admin` ni `upgrade` y su `Config` es fija. La contracara: un bug no se arregla; hay que desplegar otro contrato, como ya pasó el 7/12 con el reclamo por rubro.
 
 **53. ¿Lo auditó alguien externo?** ⚠️
-Respuesta: No hubo una firma auditora. Hubo una revisión propia (`docs/auditoria.md`): los hallazgos de la auditoría de Runtime Verification a Trustless Work, una revisión con las guías de seguridad de Stellar y OpenZeppelin, y Lighthouse. Se corrigió lo que tenía arreglo acotado; hay 39 tests y los intentos rechazados en Testnet.
+Respuesta: No hubo una firma auditora. Hubo una revisión propia (`docs/auditoria.md`): los hallazgos de la auditoría de Runtime Verification a Trustless Work, una revisión con las guías de seguridad de Stellar y OpenZeppelin, y Lighthouse. Se corrigió lo que tenía arreglo acotado; hay 46 tests y los intentos rechazados en Testnet.
 
 **54. ¿Hay algún estado donde la plata quede trabada?** ⚠️
 Respuesta: Con depósito, no: cada estado tiene una salida por plazo (`devolver_sin_reclamo`, `ejecutar_reclamo_firme`, `pasar_a_arbitraje`, `liquidar_sin_laudo`). Pero en `Creada` solo `administra` puede `cancelar`: si pierde la clave, la tarifa queda en el contrato para siempre.
