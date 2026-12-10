@@ -335,6 +335,7 @@ const ERRORES: Record<number, string> = {
   21: "Ninguna parte puede ser el propio contrato ni el recibo.",
   22: "La bóveda no aceptó el depósito.",
   23: "La cuenta está congelada por el emisor del USDC: solo puede cobrar en ella misma.",
+  24: "El contrato no tiene su configuración. Avisá al equipo de DepoVuelve.",
 };
 
 export function mensajeDeError(e: unknown): string {
