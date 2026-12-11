@@ -63,6 +63,9 @@ pub trait ReciboI {
 
 /// Lo que el contrato de garantías espera de una estrategia de rendimiento.
 /// El contrato transfiere el token a la bóveda y después llama a `depositar`.
+/// Por eso la bóveda tiene que comprobar que el token llegó (por ejemplo,
+/// comparando su saldo con lo que tiene registrado) antes de dar cuotas: si no,
+/// cualquiera pide cuotas sin transferir nada.
 #[contractclient(name = "BovedaClient")]
 pub trait Boveda {
     fn depositar(env: Env, de: Address, monto: i128) -> i128;
@@ -274,6 +277,8 @@ pub enum Error {
     BovedaInvalida = 22,
     /// La cuenta está congelada por el emisor: solo puede cobrar en ella misma.
     CuentaCongelada = 23,
+    /// Falta la configuración del despliegue. No pasa nunca: la fija el constructor.
+    SinConfiguracion = 24,
 }
 
 #[contractevent]
@@ -617,7 +622,8 @@ impl GarantiaContract {
 
     /// Terminado el alquiler y dentro del plazo, la administradora reclama por
     /// rubros, cada uno con la huella de su prueba. Lo que no reclama vuelve en
-    /// el acto.
+    /// el acto (con bóveda, lo que respaldan las cuotas enteras; el resto llega
+    /// al cierre).
     pub fn reclamar(env: Env, id: u64, rubros: Vec<Rubro>) -> Result<(), Error> {
         let mut g = cargar(&env, id)?;
         g.administra.require_auth();
@@ -710,6 +716,7 @@ impl GarantiaContract {
         g.estado = Estado::EnMediacion;
         g.mediacion_en = t;
         guardar(&env, id, &g);
+        borrar_acuerdo(&env, id);
         Disputa { id }.publish(&env);
         Ok(())
     }
@@ -718,7 +725,9 @@ impl GarantiaContract {
 
     /// Una parte propone un reparto (entre 0 y lo reclamado para el
     /// propietario) con la huella del acuerdo firmado. Se puede hacer desde el
-    /// reclamo hasta el cierre. Una propuesta nueva reemplaza a la anterior.
+    /// reclamo hasta el cierre. Una propuesta nueva reemplaza a la anterior, y
+    /// vale solo en la etapa en que se hizo: al pasar a mediación, a arbitraje
+    /// o al cerrar, se borra.
     pub fn proponer_acuerdo(
         env: Env,
         id: u64,
@@ -744,6 +753,7 @@ impl GarantiaContract {
         env.storage()
             .persistent()
             .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+        extender_instancia(&env);
         AcuerdoPropuesto {
             id,
             por,
@@ -777,7 +787,6 @@ impl GarantiaContract {
         if a.al_propietario != al_propietario || a.hash != hash {
             return Err(Error::AcuerdoDistinto);
         }
-        env.storage().persistent().remove(&key);
         cerrar(
             &env,
             id,
@@ -887,11 +896,13 @@ impl GarantiaContract {
     /// Cobra un pago que quedó retenido porque la cuenta no podía recibir el
     /// token (por ejemplo, borró su línea de confianza). Lo manda a `destino`.
     /// Una cuenta que el emisor congeló solo puede cobrar en ella misma: el
-    /// contrato no sirve para saltear un congelamiento.
+    /// contrato no sirve para saltear un congelamiento. El chequeo usa la
+    /// interfaz de un Stellar Asset Contract, como el USDC del despliegue.
     pub fn retirar(env: Env, cuenta: Address, destino: Address) -> Result<i128, Error> {
         cuenta.require_auth();
+        let cfg = config(&env);
         if destino != cuenta
-            && !token::StellarAssetClient::new(&env, &config(&env).token).authorized(&cuenta)
+            && !token::StellarAssetClient::new(&env, &cfg.token).authorized(&cuenta)
         {
             return Err(Error::CuentaCongelada);
         }
@@ -902,7 +913,8 @@ impl GarantiaContract {
         }
         // Primero se borra el saldo y después se transfiere.
         env.storage().persistent().remove(&key);
-        token::TokenClient::new(&env, &config(&env).token).transfer(
+        extender_instancia(&env);
+        token::TokenClient::new(&env, &cfg.token).transfer(
             &env.current_contract_address(),
             &destino,
             &monto,
@@ -963,7 +975,10 @@ fn ahora(env: &Env) -> u64 {
 }
 
 fn config(env: &Env) -> Config {
-    env.storage().instance().get(&DataKey::Config).unwrap()
+    env.storage()
+        .instance()
+        .get(&DataKey::Config)
+        .unwrap_or_else(|| panic_with_error!(env, Error::SinConfiguracion))
 }
 
 fn no_vacio(h: &BytesN<32>) -> Result<(), Error> {
@@ -1051,11 +1066,20 @@ fn lado(g: &Garantia, quien: &Address) -> Result<bool, Error> {
     }
 }
 
+/// Empieza el arbitraje. Su plazo corre desde que vence la mediación, aunque
+/// nadie haya movido el estado a tiempo: así toda la disputa entra en la suma
+/// de los plazos, que `validar` limita a un año.
 fn a_arbitraje(env: &Env, id: u64, g: &mut Garantia, hash: Option<BytesN<32>>) {
     g.estado = Estado::EnArbitraje;
-    g.arbitraje_en = ahora(env);
+    g.arbitraje_en = ahora(env).min(g.mediacion_en + g.terminos.plazos.mediacion);
     guardar(env, id, g);
+    borrar_acuerdo(env, id);
     Arbitraje { id, hash }.publish(env);
+}
+
+/// Borra la propuesta de acuerdo abierta, si hay una.
+fn borrar_acuerdo(env: &Env, id: u64) {
+    env.storage().persistent().remove(&DataKey::Acuerdo(id));
 }
 
 fn cargar(env: &Env, id: u64) -> Result<Garantia, Error> {
@@ -1065,12 +1089,15 @@ fn cargar(env: &Env, id: u64) -> Result<Garantia, Error> {
         .ok_or(Error::NoExiste)
 }
 
+/// Guarda la garantía y renueva su almacenamiento y el de la instancia (la
+/// configuración y los totales), que cualquier cambio de estado necesita.
 fn guardar(env: &Env, id: u64, g: &Garantia) {
     let key = DataKey::Garantia(id);
     env.storage().persistent().set(&key, g);
     env.storage()
         .persistent()
         .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+    extender_instancia(env);
 }
 
 fn guardar_totales(env: &Env, t: &Totales) {
@@ -1087,25 +1114,35 @@ fn extender_instancia(env: &Env) {
 /// Saca `capital` de lo guardado de la garantía y quema los recibos por ese
 /// capital. Devuelve lo que se obtuvo de verdad: con bóveda incluye el
 /// interés (o la pérdida) de esa parte.
+///
+/// Con bóveda, un retiro parcial redondea las cuotas hacia abajo: lo que sigue
+/// guardado conserva siempre al menos su parte de cuotas, y nunca se paga
+/// capital sin cuotas que lo respalden. Si la parte da 0 cuotas, no se toca la
+/// bóveda y esa plata llega al cierre, que reparte todo lo que queda.
 fn sacar(env: &Env, g: &mut Garantia, capital: i128) -> i128 {
     let cfg = config(env);
     let real = match &cfg.boveda {
-        Some(b) if g.cuotas > 0 => {
-            // Redondea hacia arriba para no pedir 0 cuotas, con tope en las que hay.
+        Some(b) => {
             let cuotas = if capital == g.saldo {
                 g.cuotas
             } else {
-                ((g.cuotas * capital + g.saldo - 1) / g.saldo).min(g.cuotas)
+                g.cuotas * capital / g.saldo
             };
-            g.cuotas -= cuotas;
-            // Lo que vale es el USDC que llegó de verdad, no lo que dice la bóveda.
-            let contrato = env.current_contract_address();
-            let usdc = token::TokenClient::new(env, &cfg.token);
-            let antes = usdc.balance(&contrato);
-            BovedaClient::new(env, b).retirar(&contrato, &cuotas);
-            usdc.balance(&contrato) - antes
+            if cuotas > 0 {
+                g.cuotas -= cuotas;
+                // Lo que vale es el USDC que llegó de verdad, no lo que dice la bóveda.
+                let contrato = env.current_contract_address();
+                let usdc = token::TokenClient::new(env, &cfg.token);
+                let antes = usdc.balance(&contrato);
+                BovedaClient::new(env, b).retirar(&contrato, &cuotas);
+                usdc.balance(&contrato) - antes
+            } else {
+                // Sin cuotas no hay USDC que respalde ese capital: no se paga
+                // con plata de otras garantías.
+                0
+            }
         }
-        _ => capital,
+        None => capital,
     };
     g.saldo -= capital;
     ReciboClient::new(env, &cfg.recibo).quemar(&g.terminos.inquilino, &capital);
@@ -1177,6 +1214,7 @@ fn cerrar(
     g.estado = Estado::Cerrada;
     g.hash_cierre = hash;
     guardar(env, id, g);
+    borrar_acuerdo(env, id);
 
     let mut t: Totales = env
         .storage()

@@ -4,7 +4,8 @@ use super::*;
 use garantia_boveda_prueba::{BovedaPrueba, BovedaPruebaClient};
 use soroban_sdk::{
     testutils::{
-        Address as _, Events, IssuerFlags, Ledger, MockAuth, MockAuthInvoke, StellarAssetContract,
+        storage::Instance as _, Address as _, Events, IssuerFlags, Ledger, MockAuth,
+        MockAuthInvoke, StellarAssetContract,
     },
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, IntoVal, Val, Vec,
@@ -584,6 +585,69 @@ fn si_la_boveda_pierde_la_perdida_es_del_inquilino_y_el_propietario_cobra_primer
     let _ = &t.banco;
 }
 
+/// Una bóveda con cuotas caras: el banco deposita 1 unidad y la bóveda rinde
+/// hasta que cada cuota vale medio depósito. La garantía recibe solo 2 cuotas.
+fn activa_con_cuotas_caras(t: &T) -> u64 {
+    let b = t.boveda.as_ref().unwrap();
+    t.usdc.transfer(&t.banco, &b.address, &1);
+    b.depositar(&t.banco, &1);
+    b.rendir(&(MONTO / 2 - 1));
+    let id = activa(t);
+    assert_eq!(t.c.obtener(&id).cuotas, 2);
+    id
+}
+
+#[test]
+fn el_reclamo_parcial_con_cuotas_caras_no_paga_con_plata_ajena() {
+    let t = armar(true);
+    let id = activa_con_cuotas_caras(&t);
+    // Otra garantía deja su tarifa retenida en el contrato.
+    let otra = creada(&t);
+    ir_a(&t, FIN);
+    t.c.reclamar(&id, &danos(&t, 10 * USDC, 2));
+    // Lo que sigue guardado conserva una cuota que lo respalda.
+    let g = t.c.obtener(&id);
+    assert_eq!((g.saldo, g.cuotas), (10 * USDC, 1));
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + MONTO / 2);
+    cuadra(&t);
+
+    t.c.aceptar_reclamo(&id);
+    assert_eq!(t.usdc.balance(&t.propietario), 10 * USDC);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2 - 10 * USDC);
+    assert_eq!(t.c.obtener(&id).rendimiento, 0);
+    // La tarifa de la otra garantía sigue entera y vuelve al cancelar.
+    assert_eq!(t.usdc.balance(&t.c.address), TARIFA);
+    t.c.cancelar(&otra);
+    assert_eq!(t.c.retirable(&t.administra), 0);
+    assert_eq!(t.usdc.balance(&t.administra), TARIFA * 9);
+    assert_eq!(t.usdc.balance(&t.c.address), 0);
+    cuadra(&t);
+}
+
+#[test]
+fn con_cuotas_caras_el_propietario_cobra_todo_lo_reclamado() {
+    let t = armar(true);
+    let id = activa_con_cuotas_caras(&t);
+    ir_a(&t, FIN);
+    // Lo no reclamado (500 USDC) no llega a una cuota entera: queda guardado.
+    t.c.reclamar(&id, &danos(&t, 2_000 * USDC, 2));
+    let g = t.c.obtener(&id);
+    assert_eq!((g.saldo, g.cuotas), (2_000 * USDC, 2));
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO);
+    assert_eq!(t.recibo.balance(&t.inquilino), 2_000 * USDC);
+    cuadra(&t);
+
+    // Al cierre, el propietario cobra todo lo reclamado y el inquilino el resto.
+    t.c.aceptar_reclamo(&id);
+    assert_eq!(t.usdc.balance(&t.propietario), 2_000 * USDC);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + 500 * USDC);
+    let g = t.c.obtener(&id);
+    assert_eq!((g.al_inquilino, g.rendimiento), (500 * USDC, 0));
+    assert_eq!(t.c.totales().rendimiento, 0);
+    assert_eq!(t.usdc.balance(&t.c.address), 0);
+    cuadra(&t);
+}
+
 // ---------------------------------------------------------- pagos trabados
 
 #[test]
@@ -969,4 +1033,68 @@ fn la_misma_prueba_no_sostiene_dos_rubros() {
         t.c.try_reclamar(&id, &rubros),
         Err(Ok(Error::RubrosInvalidos))
     );
+}
+
+// ------------------------------------------- etapas, plazos y almacenamiento
+
+#[test]
+fn la_propuesta_de_acuerdo_vale_solo_en_su_etapa() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
+    let doc = h(&t.env, 7);
+    // Propuesta en la etapa del reclamo: al disputar, se borra.
+    t.c.proponer_acuerdo(&id, &t.administra, &(500 * USDC), &doc);
+    t.c.disputar(&id);
+    assert!(t.c.acuerdo(&id).is_none());
+    assert_eq!(
+        t.c.try_aceptar_acuerdo(&id, &t.inquilino, &(500 * USDC), &doc),
+        Err(Ok(Error::SinAcuerdo))
+    );
+    // Propuesta en la mediación: al pasar al árbitro, se borra.
+    t.c.proponer_acuerdo(&id, &t.inquilino, &(100 * USDC), &doc);
+    t.c.sin_acuerdo(&id, &h(&t.env, 8));
+    assert!(t.c.acuerdo(&id).is_none());
+    // Propuesta en el arbitraje: si cierra el laudo, no queda huérfana.
+    t.c.proponer_acuerdo(&id, &t.inquilino, &(100 * USDC), &doc);
+    t.c.laudar(&id, &(300 * USDC), &h(&t.env, 9));
+    assert!(t.c.acuerdo(&id).is_none());
+    assert_eq!(t.usdc.balance(&t.propietario), 300 * USDC);
+}
+
+#[test]
+fn el_plazo_del_arbitraje_corre_desde_que_vence_la_mediacion() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
+    t.c.disputar(&id);
+    // Nadie mueve la garantía hasta 40 días después de vencer la mediación.
+    ir_a(&t, FIN + 70 * DIA);
+    t.c.pasar_a_arbitraje(&id);
+    assert_eq!(t.c.obtener(&id).arbitraje_en, FIN + 30 * DIA);
+    // El plazo del árbitro (30 días) ya venció: todo vuelve al inquilino.
+    assert_eq!(
+        t.c.try_laudar(&id, &USDC, &h(&t.env, 9)),
+        Err(Ok(Error::FueraDePlazo))
+    );
+    t.c.liquidar_sin_laudo(&id);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
+    cuadra(&t);
+}
+
+#[test]
+fn cada_cambio_de_estado_renueva_la_instancia() {
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
+    let ttl = || {
+        t.env
+            .as_contract(&t.c.address, || t.env.storage().instance().get_ttl())
+    };
+    // Pasa el tiempo hasta que a la instancia le quedan 100 ledgers.
+    let resto = ttl();
+    t.env
+        .ledger()
+        .with_mut(|l| l.sequence_number += resto - 100);
+    assert_eq!(ttl(), 100);
+    // Disputar no mueve plata ni totales, pero igual renueva la configuración.
+    t.c.disputar(&id);
+    assert_eq!(ttl(), t.env.storage().max_ttl());
 }

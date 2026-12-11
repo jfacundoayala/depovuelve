@@ -170,7 +170,8 @@ export function ComoFunciona({ alProbar }: { alProbar?: () => void }) {
             <li>El inquilino acepta (se paga lo reclamado) o disputa. Si calla, el reclamo queda firme.</li>
             <li>
               En cualquier momento las partes pueden firmar un acuerdo: una lo propone con la huella del documento
-              y la otra lo acepta con el mismo documento.
+              y la otra lo acepta con el mismo documento. La propuesta vale en la etapa en que se hizo: si la disputa
+              avanza, hay que volver a proponer.
             </li>
             <li>
               Si disputa, van a conciliación, por ejemplo en una Casa de Justicia, que es gratuita. El conciliador no
