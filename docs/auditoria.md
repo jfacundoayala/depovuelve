@@ -138,3 +138,41 @@ Scout después de los arreglos: 99 detecciones (eran 103), ninguna real salvo la
 `storage_change_events` se publican en la función o en `cerrar`; la bóveda de prueba ahora emite
 eventos y ya no usa `assert!`.
 
+## 7. Revisión del vault y el inversor (semana 5, 16/12/2026)
+
+Revisión propia de `contracts/vault` y `contracts/inversor` antes de desplegarlos: lectura con
+asistencia de IA y pruebas aparte de cada sospecha. No es una auditoría externa.
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Media | **V-01.** Con muy pocas unidades de share en circulación, depositar y retirar en ronda inflaba el precio por redondeo. En la prueba, con 58 vueltas, quien depositaba después 3.000 USDC perdía 174,48 | **Corregido:** cada cuenta tiene 0 shares o al menos 1 (`MenosDelMinimo`). Tests `nadie_infla_el_precio_con_restos_de_shares` y, para que el mínimo de uno no trabe a otro, `los_restos_de_uno_no_traban_el_retiro_de_otro` en los dos contratos |
+| Baja | **V-02.** El test del intruso en `accrue` fallaba también por la transferencia, así que no probaba solo el permiso | **Corregido:** se agregó el caso en que el admin autorizó la transferencia pero no `accrue` |
+| Baja | **V-03.** `scripts/vault.sh` daba por bueno cualquier fallo como rechazo | **Corregido:** comprueba el motivo |
+| Baja | **V-04.** La web no decía cuánto USDC le cuesta al admin cada `accrue` | **Corregido:** lo muestra antes de firmar |
+| Info | **V-05.** Si alguien deposita entre que el admin prepara y firma `accrue`, el interés cambia y la llamada puede fallar | Aceptado: no se pierde nada y se repite |
+| Info | **V-06.** El admin es una sola cuenta y decide cuánto rinde el vault | Decisión de diseño de la simulación: solo puede sumar plata, no sacarla |
+
+Comprobado y sin hallazgos: el permiso que el inversor le da al vault cubre una sola transferencia
+con monto exacto; si el vault falla, Soroban deshace toda la llamada; los desbordes cortan la
+transacción; y la interfaz declarada coincide con la del vault.
+
+**Scout** (cargo-scout-audit 0.3.17, en Ubuntu) analizó los dos contratos. Avisos y respuesta:
+
+| Aviso | Cantidad | Respuesta |
+| :-- | :-- | :-- |
+| Crítico: posible desborde en sumas y restas | 13 en el vault, 6 en el inversor | No aplica: `overflow-checks = true` en `Cargo.toml` corta la transacción si un número se pasa |
+| Medio: `unwrap` | 3 y 2 | No aplica: leen admin, token y números que el constructor siempre guarda |
+| Medio: adelantarse a otra transacción (en `accrue`) | 1 | Es V-05, aceptado |
+| Mejora: versión del SDK | 1 y 1 | Se mantiene la 28.0.0, la misma de los contratos ya desplegados y probados |
+| Mejora: emitir un evento al guardar (`depositar`, `retirar`, `accrue`, `invertir`) | 3 y 2 | Ya lo hacen: el evento sale al final de cada función |
+| Mejora: `assert` que corta con pánico | 1 en el vault | Está en un test, no en el contrato |
+
+Se compararon los contratos con auditorías publicadas de otros vaults de Stellar, buscadas con
+Stellar Raven. La falla que más se repite es inflar el precio mandando tokens al contrato por fuera
+([Alula](https://stellarsecurityportal.com/report/70), [Peridot](https://stellarsecurityportal.com/report/83),
+[Blend](https://stellarsecurityportal.com/report/1)). Acá no pasa: los activos se llevan en una
+cuenta interna y hay un mínimo de 1 share por cuenta.
+
+Al probar la web contra Testnet apareció **V-07** (Baja, **corregido**): 10 USDC recién invertidos
+se leían como 9,99 y "ganaste -0,00", por la última cifra que el vault redondea a su favor. Ahora se
+muestra al centavo más cercano.
