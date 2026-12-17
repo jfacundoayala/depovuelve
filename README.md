@@ -17,15 +17,20 @@ El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce comp
 
 <p align="center"><img src="docs/img/ejemplo.png" alt="Depositás 100 y la share vale 1,00. Después de accrue(5) vale 1,05 y tu posición, 105. Con doce meses se enciende todo el edificio." width="100%" /></p>
 
+### Video
+
+<p align="center"><a href="docs/vault.mp4"><img src="docs/img/vault.gif" alt="Se invierten 100 USDC, el admin corre accrue(5), se enciende un piso y la posición pasa a 105" width="100%" /></a></p>
+
+**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Está grabado en la web publicada, con transacciones reales en Testnet: son las dos de la tabla.
+
 ### Contratos en Testnet
 
 | | |
 | :-- | :-- |
 | Vault | [`CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV`](https://stellar.expert/explorer/testnet/contract/CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV) |
 | Inversor | [`CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X`](https://stellar.expert/explorer/testnet/contract/CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X) |
-| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/d69b210cb1b12b63f1439f55b505d21318b36715da3ed2985c785a41ea16a5f9) |
-| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/5a8c1dd3bba816f49e9f8bba913adc81de8545a28473cc27fafdff5136774fa5) |
-| Video de 60 segundos | _pendiente_ |
+| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/ae7c06039cad4f091524e60fc497bd84d5ac1385406825db1f93058ec4f9c8bf) |
+| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/9f938721f5cd8847d16af52f8c34da5c5284193bbd48aa162890ca3d7d2cb90c) |
 
 ### Cómo se mueve el dinero
 
@@ -49,6 +54,7 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 | Test: invertís, corre `accrue` y la posición sube | [`invierte_corre_accrue_y_la_posicion_sube`](contracts/inversor/src/test.rs) |
 | Test: algo falla | [`si_el_vault_falla_la_plata_no_se_mueve`](contracts/inversor/src/test.rs) |
 | Invertir y ver posición, precio y APY | [`Rendimiento.tsx`](frontend/src/Rendimiento.tsx) |
+| Video de 60 segundos: invertir, `accrue` y la posición sube | [`docs/vault.mp4`](docs/vault.mp4) |
 
 <p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault: la posición, el precio por share, el APY estimado, la ganancia estimada en un año, el edificio con un piso encendido y el formulario para invertir" width="100%" /></p>
 
