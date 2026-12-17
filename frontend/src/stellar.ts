@@ -140,7 +140,23 @@ function kit() {
     import("@creit.tech/stellar-wallets-kit/modules/utils"),
     import("@creit.tech/stellar-wallets-kit/types"),
   ]).then(([sdk, modulos, tipos]) => {
-    sdk.StellarWalletsKit.init({ modules: modulos.defaultModules(), network: tipos.Networks.TESTNET });
+    sdk.StellarWalletsKit.init({
+      modules: modulos.defaultModules(),
+      network: tipos.Networks.TESTNET,
+      // El selector de billeteras, con los colores y la letra de la web.
+      theme: {
+        ...tipos.SwkAppLightTheme,
+        background: "#ffffff",
+        "background-secondary": "#f3f6f7",
+        "foreground-strong": "#15202b",
+        foreground: "#15202b",
+        "foreground-secondary": "#53626d",
+        primary: "#0e5663",
+        border: "#d9e0e4",
+        "border-radius": "14px",
+        "font-family": '"Figtree Variable", "Segoe UI", sans-serif',
+      },
+    });
     return { Kit: sdk.StellarWalletsKit, Eventos: tipos.KitEventType };
   });
   return kitPromesa;
@@ -336,6 +352,16 @@ const ERRORES: Record<number, string> = {
   22: "La bóveda no aceptó el depósito.",
   23: "La cuenta está congelada por el emisor del USDC: solo puede cobrar en ella misma.",
   24: "El contrato no tiene su configuración. Avisá al equipo de DepoVuelve.",
+  101: "El monto tiene que ser mayor que cero.",
+  102: "No tenés esa cantidad de shares invertidas.",
+  103: "El vault rechazó la operación. Tu plata no se movió.",
+  104: "El vault no responde. Tu plata no se movió.",
+  105: "Lo mínimo es 1 share. Poné un poco más, o retirá todo.",
+  201: "El monto tiene que ser mayor que cero.",
+  202: "Esa cuenta no tiene tantas shares en el vault.",
+  203: "El vault no tiene depósitos que puedan rendir: primero alguien tiene que invertir.",
+  204: "El porcentaje tiene que estar entre 1 y 100.",
+  205: "Lo mínimo es 1 share. Poné un poco más, o retirá todo.",
 };
 
 export function mensajeDeError(e: unknown): string {
@@ -362,7 +388,7 @@ export function mensajeDeError(e: unknown): string {
 /** Cuenta que existe en Testnet, solo para simular lecturas. No firma nada. */
 const LECTOR: string = contrato.lector;
 
-async function leer<T>(contractId: string, metodo: string, ...args: xdr.ScVal[]): Promise<T> {
+export async function leer<T>(contractId: string, metodo: string, ...args: xdr.ScVal[]): Promise<T> {
   const tx = new TransactionBuilder(new Account(LECTOR, "0"), { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(new Contract(contractId).call(metodo, ...args))
     .setTimeout(30)
@@ -437,7 +463,7 @@ export async function friendbot(direccion: string) {
 
 // ---------- Escrituras (firma con la wallet) ----------
 
-async function enviarSoroban<T>(origen: string, op: xdr.Operation): Promise<{ valor: T; hash: string }> {
+export async function enviarSoroban<T>(origen: string, op: xdr.Operation): Promise<{ valor: T; hash: string }> {
   const c = await server.getAccount(origen);
   const borrador = new TransactionBuilder(c, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(op)
@@ -590,10 +616,18 @@ const TRAMO = 10_000;
  */
 export async function movimientos(): Promise<{ lista: Movimiento[]; desde?: number }> {
   if (!CONTRACT_ID) return { lista: [] };
+  return eventosDe([CONTRACT_ID], aMovimiento);
+}
+
+/** Los eventos de esos contratos en los últimos días, del más nuevo al más viejo. */
+export async function eventosDe<T extends { id: string; ts: number }>(
+  contratos: string[],
+  leerEvento: (id: string, ts: number, topicos: xdr.ScVal[], cuerpo: xdr.ScVal, enlace: string) => T,
+): Promise<{ lista: T[]; desde?: number }> {
   const { oldestLedger, latestLedger, oldestLedgerCloseTime } = (await server.getHealth()) as rpc.Api.GetHealthResponse & {
     oldestLedgerCloseTime?: string;
   };
-  const filtros: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [CONTRACT_ID] }];
+  const filtros: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: contratos }];
   // El RPC revisa como mucho un tramo por pedido: se pide cada tramo en paralelo.
   const inicios: number[] = [];
   for (let l = oldestLedger + 1; l <= latestLedger; l += TRAMO) inicios.push(l);
@@ -613,7 +647,7 @@ export async function movimientos(): Promise<{ lista: Movimiento[]; desde?: numb
   const lista = tramos
     .flat()
     .map((e) =>
-      aMovimiento(
+      leerEvento(
         e.id,
         Math.floor(new Date(e.ledgerClosedAt).getTime() / 1000),
         e.topic,

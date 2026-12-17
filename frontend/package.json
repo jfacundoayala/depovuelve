@@ -12,15 +12,21 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@fontsource-variable/figtree": "^5.3.1",
     "@stellar/stellar-sdk": "^17.5.0",
     "buffer": "^6.0.3",
+    "lucide-react": "^1.93.0",
+    "radix-ui": "^1.9.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.9.0",
     "vite": "^8.4.1",
     "vitest": "^5.1.1"

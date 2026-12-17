@@ -4,8 +4,13 @@ import { accion, cuenta, friendbot, lectura, mensajeDeError, usdc } from "./stel
 
 type Datos = { existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint; recibos?: bigint };
 
-/** Saldo de la cuenta conectada y los pasos para poder usar USDC en Testnet. */
-export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: number; alCambiar: () => void }) {
+type Props = { yo: string; version: number; alCambiar: () => void; soloPendientes?: boolean };
+
+/**
+ * Saldo de la cuenta conectada y los pasos para poder usar USDC en Testnet.
+ * Con `soloPendientes` (en el vault) aparece solo si falta alguno de esos pasos.
+ */
+export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
   const [datos, setDatos] = useState<Datos>();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
@@ -41,10 +46,13 @@ export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: numb
     }
   }
 
-  if (!datos) return <section className="cuenta">Leyendo tu cuenta…</section>;
+  const lista = datos?.existe && datos.aceptaUsdc;
+  if (soloPendientes && (!datos || lista) && !error) return null;
+  if (!datos) return <section className="cuenta"><div className="cuenta-adentro">Leyendo tu cuenta…</div></section>;
 
   return (
-    <section className="cuenta">
+    <section className="cuenta" aria-label="Tu cuenta">
+      <div className="cuenta-adentro">
       {!datos.existe ? (
         <>
           <span>Tu cuenta no existe en Testnet.</span>
@@ -84,6 +92,7 @@ export function MiCuenta({ yo, version, alCambiar }: { yo: string; version: numb
         </>
       )}
       {error && <span className="error">{error}</span>}
+      </div>
     </section>
   );
 }
