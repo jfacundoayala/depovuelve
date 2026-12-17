@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StrKey } from "@stellar/stellar-sdk/base";
 import {
@@ -187,6 +188,9 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
 
   return (
     <section>
+      <a className="mb-4 inline-flex items-center gap-1.5 text-suave hover:text-tinta" href="#/garantias">
+        <ArrowLeft size={18} aria-hidden /> Garantías
+      </a>
       <h1>Crear una garantía</h1>
       <p className="bajada">
         Firmás como inmobiliaria. El contrato guarda los términos y espera que el inquilino deposite. Hasta que

@@ -1,173 +1,104 @@
-<p align="center"><img src="frontend/public/logo.svg" alt="" width="72" /></p>
-
-# DepoVuelve — la garantía del alquiler en USDC, con reglas de devolución que se cumplen solas
+<p align="center"><img src="docs/img/portada.png" alt="DepoVuelve: invertís USDC en un vault de Stellar y ves crecer tu posición" width="100%" /></p>
 
 <p align="center">
   <a href="https://github.com/jfacundoayala/depovuelve/actions/workflows/contrato.yml"><img src="https://github.com/jfacundoayala/depovuelve/actions/workflows/contrato.yml/badge.svg" alt="Tests del contrato" /></a>
   <a href="https://github.com/jfacundoayala/depovuelve/actions/workflows/web.yml"><img src="https://github.com/jfacundoayala/depovuelve/actions/workflows/web.yml/badge.svg" alt="Tests y deploy de la web" /></a>
-  <a href="https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV"><img src="https://img.shields.io/badge/Stellar_Expert-c%C3%B3digo_verificado-2ea44f" alt="Código verificado en Stellar Expert" /></a>
-  <img src="https://img.shields.io/badge/Lighthouse_m%C3%B3vil-100-2ea44f" alt="Lighthouse en celular: 100" />
-  <img src="https://img.shields.io/badge/red-Testnet-blue" alt="Red: Stellar Testnet" />
 </p>
 
-> [!NOTE]
-> **Por qué existe:** tarea de la **semana 4 del Pura Vida Bootcamp** (Stellar), consigna "Tu idea, con dinero adentro". Es un ejercicio del curso, en Testnet y con USDC de prueba.
+# DepoVuelve
 
-> Un contrato de Stellar guarda el depósito de garantía de un alquiler en USDC: no queda en manos del propietario ni de la inmobiliaria, solo sale por las reglas que firmaron todos y, si nadie reclama a tiempo, cualquiera lo devuelve entero al inquilino.
+Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault rinde, tus shares valen más. Es la tarea final del Pura Vida Bootcamp, «Su propio vault».
 
-<p align="center"><img src="docs/img/recorrido.gif" alt="Recorrido de un caso entero en la web: crear la garantía, depositar, reclamar con prueba, aceptar y ver todo en Transparencia" width="720" /><br /><sub>Un caso entero en la web publicada, en Testnet: crear, depositar, reclamar con prueba, aceptar y verlo en Transparencia.</sub></p>
+**[Abrir la web](https://jfacundoayala.github.io/depovuelve/)** y tocar «Probar sin billetera»: no hay que instalar nada. Todo corre en Testnet, con USDC sin valor.
 
-**El problema.** Al alquilar, el inquilino deja un depósito de garantía. Mientras dura el contrato
-esa plata está en el bolsillo del propietario o en la cuenta de la inmobiliaria: el inquilino no ve
-si sigue ahí, y al irse depende de la buena voluntad de quien la tiene. Si no se la devuelven,
-reclamar puede costar más tiempo y plata que el depósito. Del otro lado, el propietario quiere poder
-cobrar un daño real sin pelear meses, y la inmobiliaria quiere dejar de custodiar plata ajena.
+## El vault
 
-En Costa Rica, la Ley General de Arrendamientos Urbanos y Suburbanos (Ley 7527) dice que las
-garantías del contrato responden por el pago de los alquileres y por las demás obligaciones que
-nacen de la ley o del contrato, salvo pacto en contrario (art. 59). El tope de una mensualidad de
-garantía aparece en el capítulo de reglas especiales para la vivienda de carácter social (art. 92).
-Fuente: [texto de la Ley 7527 en Justia Costa Rica](https://costa-rica.justia.com/nacionales/leyes/ley-7527/gdoc)
-(copia no oficial; el texto oficial está en el SCIJ de la Procuraduría General de la República).
+El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce completan el año.
 
-**Para quién es.** Para las inmobiliarias de Costa Rica que alquilan en dólares: dejan de custodiar
-depósitos ajenos y pagan una tarifa fija por garantía. Para el inquilino, que ve su depósito a salvo
-y lo recupera sin depender de nadie, y para el propietario que alquila directo, que hace él de inmobiliaria.
+<p align="center"><img src="docs/img/ejemplo.png" alt="Depositás 100 y la share vale 1,00. Después de accrue(5) vale 1,05 y tu posición, 105. Con doce meses se enciende todo el edificio." width="100%" /></p>
 
-**El caso de ejemplo.** Una inquilina deposita 1.200 USDC. Al terminar el alquiler la inmobiliaria
-reclama 300 en tres rubros (renta, agua y daños), cada uno con la huella de su prueba, y en la
-misma transacción vuelven 900 a la inquilina. Ella disputa, van a conciliación y el conciliador
-registra el acta firmada: 150 para el propietario y los otros 150 de vuelta para ella. Es el caso 1
-de [`docs/testnet.md`](docs/testnet.md), con cada transacción.
-
-<p align="center"><img src="docs/img/inicio.png" alt="Portada de DepoVuelve" width="720" /></p>
-
-<p align="center"><img src="docs/img/celular.png" alt="La portada y Transparencia en el celular" width="420" /></p>
-
-## La consigna, punto por punto
-
-| Pide la consigna | Dónde está | Cómo comprobarlo |
-| :-- | :-- | :-- |
-| **Mecánica 1:** cobrar con `approve` + `transfer_from` | La tarifa en [`crear`](contracts/garantia/src/lib.rs#L494) y el depósito en [`depositar`](contracts/garantia/src/lib.rs#L557) | Tests [`deposito_con_approve_y_transfer_from_y_recibos`](contracts/garantia/src/test.rs#L228) y [`sin_approve_o_con_approve_menor_el_deposito_falla`](contracts/garantia/src/test.rs#L241) |
-| **Mecánica 2:** guardar fondos y pagarlos según tus reglas | El depósito queda en el contrato y sale solo por [`pagar`](contracts/garantia/src/lib.rs#L1155) al cerrar | Saldo y totales en la [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) |
-| **Mecánica 3:** repartir o devolver según una condición | [`reclamar`](contracts/garantia/src/lib.rs#L627) devuelve lo no reclamado; [`devolver_sin_reclamo`](contracts/garantia/src/lib.rs#L613), el acuerdo, el acta y [`laudar`](contracts/garantia/src/lib.rs#L856) reparten | Tests [`sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento`](contracts/garantia/src/test.rs#L342), [`lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta`](contracts/garantia/src/test.rs#L383) y [`sin_acuerdo_decide_el_arbitro`](contracts/garantia/src/test.rs#L480) |
-| **Mecánica 4:** token propio que solo tu contrato acuña | Recibo rDEPO: [`mint`](contracts/recibo/src/lib.rs#L76) solo lo llama el contrato de garantías y [`transfer`](contracts/recibo/src/lib.rs#L124) siempre falla | Tests [`el_recibo_lo_acuna_solo_este_contrato`](contracts/garantia/src/test.rs#L180) y [`solo_el_admin_acuna_y_nadie_transfiere`](contracts/recibo/src/lib.rs#L185) |
-| Un test en el que alguien sin permiso intenta mover fondos y falla | [`un_intruso_no_puede_mover_la_garantia`](contracts/garantia/src/test.rs#L728), [`un_intruso_no_puede_sacar_usdc_del_contrato_por_el_token`](contracts/garantia/src/test.rs#L759), [`un_intruso_no_puede_usar_el_approve_del_inquilino`](contracts/garantia/src/test.rs#L770) y [`nadie_acuna_recibos_por_fuera_del_contrato`](contracts/garantia/src/test.rs#L789) | `bash scripts/contratos.sh test`; además, tres intentos rechazados en Testnet en [`docs/testnet.md`](docs/testnet.md) |
-| Página de transparencia con el saldo y los movimientos enlazados a Stellar Expert | [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) ([`Transparencia.tsx`](frontend/src/Transparencia.tsx)): saldo, totales, recibos en circulación y cada movimiento con su link "Ver" | Abrirla sin conectar nada; cada fila abre la transacción en Stellar Expert |
-| El contrato en Testnet y el frontend en el repositorio | [Contrato en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV) y [`frontend/`](frontend/) | La web publicada lee ese contrato; su código figura verificado en Stellar Expert |
-| README con el problema, para quién es y por qué el dinero se mueve así | Arriba: "El problema" y "Para quién es"; abajo: "Por qué blockchain" | — |
-
-<p align="center"><img src="docs/img/transparencia.png" alt="Página de Transparencia con el saldo, los totales y los movimientos" width="720" /></p>
-
-## Links
+### Contratos en Testnet
 
 | | |
 | :-- | :-- |
-| **Demo en vivo** | **[jfacundoayala.github.io/depovuelve](https://jfacundoayala.github.io/depovuelve/)**. Con **Probar sin billetera** se recorre un caso entero sin instalar nada |
-| Contrato | [`CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV`](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV) · recibo rDEPO [`CBRHDEWGEEBHIJFZT5TEYHRLCGP7TBRVW256JVNWDILK5FV3UL5QUKBX`](https://stellar.expert/explorer/testnet/contract/CBRHDEWGEEBHIJFZT5TEYHRLCGP7TBRVW256JVNWDILK5FV3UL5QUKBX) |
-| Código verificado | Los dos contratos figuran como **verificados** en Stellar Expert (SEP-55): el wasm desplegado es el que compiló GitHub Actions desde este repo, con atestación. Ver [releases](https://github.com/jfacundoayala/depovuelve/releases) y [`release.yml`](.github/workflows/release.yml) |
-| Demo en la red | Acta de conciliación: [`5b6edd2b…`](https://stellar.expert/explorer/testnet/tx/5b6edd2b671b73acb459ffbda48d47419c0817d903615ef73753b25e57a31fe7) · Laudo: [`12a4395f…`](https://stellar.expert/explorer/testnet/tx/12a4395f9e09164ce8da17cc26024100b613ab40f267048f15a910b2eb2766e7) · Acuerdo: [`bf9a1d9e…`](https://stellar.expert/explorer/testnet/tx/bf9a1d9e29fc0d14b8f1bc96cf81e7b12396ad9d3971bcb95d72f64a2d2d3747) · Devolución sin reclamo: [`3c52b9cb…`](https://stellar.expert/explorer/testnet/tx/3c52b9cb699e39eb0ffe71059f9bf05a40a5befe05a1ffc61b2652f6467fd6c6). Todo en [`docs/testnet.md`](docs/testnet.md) |
-| Docs | [Diseño del contrato](docs/diseno.md) · [Plan de negocio](docs/negocio.md) · [Costa Rica](docs/costa-rica.md) · [Competencia](docs/competencia.md) · [Auditoría](docs/auditoria.md) · [Preguntas difíciles](docs/grilling.md) · [Casos en Testnet](docs/testnet.md) |
+| Vault | [`CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV`](https://stellar.expert/explorer/testnet/contract/CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV) |
+| Inversor | [`CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X`](https://stellar.expert/explorer/testnet/contract/CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X) |
+| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/d69b210cb1b12b63f1439f55b505d21318b36715da3ed2985c785a41ea16a5f9) |
+| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/5a8c1dd3bba816f49e9f8bba913adc81de8545a28473cc27fafdff5136774fa5) |
+| Video de 60 segundos | _pendiente_ |
 
-## Qué hace
-
-1. **Crear.** La inmobiliaria aprueba al contrato por la tarifa (`approve`) y llama a `crear` con propietario, inquilino, conciliador, árbitro, monto, fin, plazos y las huellas del contrato de alquiler y del acta de entrada. El contrato cobra la tarifa con `transfer_from` y la retiene. Antes del depósito, `cancelar` la devuelve.
-2. **Depositar.** El inquilino aprueba el monto exacto y llama a `depositar` con los mismos términos, acta de entrada incluida. El contrato cobra con `transfer_from`, le acuña recibos rDEPO que no se transfieren y pasa la tarifa a la tesorería.
-3. **Guardar.** La plata queda en el contrato, sin administrador ni `upgrade`. La inmobiliaria puede devolver todo cuando quiera con `liberar`.
-4. **Reclamar o devolver.** Después del fin, `reclamar` pide de 1 a 10 rubros (renta, servicios, daños o limpieza), cada uno con la huella SHA-256 de su prueba, y lo no reclamado vuelve en el acto. Si nadie reclama a tiempo, cualquiera ejecuta `devolver_sin_reclamo` y vuelve el 100 %.
-5. **Responder.** El inquilino llama a `aceptar_reclamo` o a `disputar`. Si calla, cualquiera ejecuta `ejecutar_reclamo_firme`. En cualquier momento de la disputa, `proponer_acuerdo` y `aceptar_acuerdo` cierran con un reparto firmado por las dos partes. Una propuesta vale solo en la etapa en que se hizo: al pasar a conciliación, al árbitro o al cerrar, se borra.
-6. **Conciliación y árbitro** (Ley 7727). El conciliador registra el acta con `registrar_acta` o certifica que no hubo acuerdo con `sin_acuerdo`; si vence la conciliación, `pasar_a_arbitraje`, y el plazo del árbitro corre desde ese vencimiento aunque nadie mueva la garantía a tiempo. El árbitro reparte entre 0 y lo reclamado con `laudar`. Si no decide a tiempo, `liquidar_sin_laudo` devuelve todo al inquilino. Todo cierra antes del año de prescripción (art. 120, Ley 7527). En el código, el conciliador se llama `mediador`.
-7. **Cobrar lo retenido.** Un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) queda a nombre de su dueño y sale con `retirar`. Una cuenta congelada por el emisor solo cobra en ella misma.
+### Cómo se mueve el dinero
 
 ```mermaid
 flowchart LR
-    A([Inmobiliaria]) -- "approve + crear: tarifa" --> C[Contrato]
-    I([Inquilino]) -- "approve + depositar" --> C
-    C -- "acuña rDEPO" --> I
-    C -- "tarifa" --> T([Tesorería])
-    A -- "reclamar por rubros" --> C
-    C -- "lo no reclamado, en el acto" --> I
-    M([Conciliador]) -- "acta" --> C
-    R([Árbitro]) -- "laudo" --> C
-    C -- "lo reconocido" --> P([Propietario])
-    C -- "sin reclamo: 100 %" --> I
+    I([Vos]) -- "invertir 100 USDC" --> N[Inversor]
+    N -- "try_depositar" --> V[Vault]
+    V -- "100 shares" --> N
+    A([Admin]) -- "accrue(5): pone 5 USDC" --> V
+    N -- "posición: 105 USDC" --> I
 ```
 
-Lecturas sin firmar: `config`, `obtener`, `acuerdo`, `valor_actual`, `cantidad`, `totales`, `retirable` e `historial`, que muestra las garantías cerradas de cada inquilino e inmobiliaria.
+El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que ves se puede retirar.
 
-**Resultados:** cuatro casos reales en Testnet, leídos de la red el 7/12/2026: 2.500 USDC depositados, 2.170 devueltos a inquilinos, 330 pagados a propietarios (150 por acta, 100 por laudo y 80 por acuerdo), 120 de tarifas (4 × 30), saldo final del contrato 0 y 0 recibos en circulación. Tres intentos sin permiso contra la red fueron rechazados. 46 tests de contrato en verde. La revisión de seguridad y de la web está en [`docs/auditoria.md`](docs/auditoria.md).
+### La consigna
 
-## Por qué blockchain
-
-| Pregunta | Respuesta |
+| Pide | Está en |
 | :-- | :-- |
-| ¿Quién desconfía de quién? | El inquilino desconfía de que vuelva su depósito. El propietario desconfía de poder cobrar un daño real. La inmobiliaria no quiere quedar en el medio custodiando plata ajena |
-| ¿Qué evento dispara algo on-chain? | El depósito, un reclamo con prueba, el vencimiento de un plazo, un acuerdo firmado por los dos, el acta del conciliador o el laudo del árbitro |
-| ¿Qué pasa si alguien miente o no cumple? | Un reclamo sin prueba no existe, y nadie puede llevarse más de lo reclamado. Si la inmobiliaria calla, vuelve el 100 %. Si el inquilino calla, el reclamo queda firme. Si el árbitro no decide, todo vuelve al inquilino |
-| ¿Quién paga o cobra, y cuánto? | El inquilino deposita el monto pactado y nunca paga la tarifa. La inmobiliaria paga una tarifa fija (30 USDC en Testnet). El propietario cobra solo lo reconocido por aceptación, acuerdo, acta o laudo |
+| Vault con depósito, retiro, shares, precio y `accrue` solo del admin | [`contracts/vault`](contracts/vault/src/lib.rs) |
+| Otro contrato que invierte, con `#[contractclient]` y `try_` | [`contracts/inversor`](contracts/inversor/src/lib.rs) |
+| Test: invertís, corre `accrue` y la posición sube | [`invierte_corre_accrue_y_la_posicion_sube`](contracts/inversor/src/test.rs) |
+| Test: algo falla | [`si_el_vault_falla_la_plata_no_se_mueve`](contracts/inversor/src/test.rs) |
+| Invertir y ver posición, precio y APY | [`Rendimiento.tsx`](frontend/src/Rendimiento.tsx) |
 
-Sin la cadena, el depósito sigue en manos de una de las partes o de un tercero con sus propias reglas. Con el contrato, nadie tiene la llave, las reglas son públicas y cada estado tiene una salida por defecto: nadie puede trabar la plata quedándose callado.
+<p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault: la posición, el precio por share, el APY estimado, la ganancia estimada en un año, el edificio con un piso encendido y el formulario para invertir" width="100%" /></p>
 
-## Correr
+### Qué es real y qué no
 
-Contratos, con Docker (en Windows, Control de aplicaciones puede bloquear `cargo test` nativo):
+- **Real:** los contratos, las transacciones y el interés que paga el admin, en USDC de prueba.
+- **Simulado:** el ritmo. Lo decide el admin; no hay un mercado detrás.
+- **APY estimado:** toma cada `accrue` como un mes y repite ese ritmo un año, `precio^(12 / accrues) - 1`. Con `accrue(5)` da 79,59 %. Es un supuesto para la simulación, no un rendimiento observado.
+- **Aparte:** el depósito de una garantía no se invierte.
+- **Sin auditoría externa.** La revisión propia está en [`docs/auditoria.md`](docs/auditoria.md).
 
-```bash
-bash scripts/contratos.sh test     # compila los wasm y corre los 46 tests
-bash scripts/contratos.sh build    # deja los wasm optimizados en wasm/
-```
+## Cómo correrlo
 
-Despliegue y casos en Testnet, con el [CLI de Stellar](https://developers.stellar.org/docs/tools/cli):
-
-```bash
-bash scripts/testnet.sh cuentas      # cuentas de prueba, línea de confianza y USDC por el DEX
-bash scripts/testnet.sh desplegar    # sube el recibo y el contrato; escribe frontend/src/contrato.json
-bash scripts/testnet.sh casos        # cuatro casos reales; anota cada transacción en docs/testnet.md
-```
-
-Web, con Node.js 22:
+La web, con Node.js 22:
 
 ```bash
-cd frontend
-npm install
-npm run dev
-npm test
+cd frontend && npm install && npm run dev
 ```
 
-Para probar la web sin billetera, el botón **Probar sin billetera** crea en el navegador las
-cuatro cuentas de Testnet (inmobiliaria, inquilino, conciliador y árbitro), les da XLM y USDC de
-prueba y deja cambiar de rol con un clic. Con billetera propia, la web activa la cuenta con
-Friendbot, agrega la línea de confianza de USDC y enlaza el [faucet de Circle](https://faucet.circle.com/).
+Los 63 tests de los contratos, con Docker:
 
-## Real vs simulado
+```bash
+bash scripts/contratos.sh test
+```
 
-| Real | Simulado |
-| :-- | :-- |
-| Contrato y recibo rDEPO desplegados en Stellar Testnet | El USDC es el de prueba de Circle en Testnet, sin valor |
-| Cuatro casos completos con transacciones públicas | Inmobiliaria, inquilino, conciliador y árbitro son cuentas de prueba |
-| Tests de intrusos (`mock_auths`) y tres intentos rechazados en la red | Las pruebas de cada rubro y las actas son huellas de archivos de ejemplo |
-| Lógica de rendimiento probada en los tests | La bóveda es [`contracts/boveda-prueba`](contracts/boveda-prueba/src/lib.rs); en Testnet se despliega sin bóveda |
+Tu propio vault en Testnet, con Docker y el [CLI de Stellar](https://developers.stellar.org/docs/tools/cli):
+
+```bash
+bash scripts/contratos.sh build    # compila los wasm
+bash scripts/vault.sh cuentas      # cuentas de prueba con USDC
+bash scripts/vault.sh desplegar    # vault e inversor
+bash scripts/vault.sh recorrido    # invierte 100, corre accrue(5) y muestra la posición
+```
+
+## La garantía del alquiler
+
+El proyecto del que sale el vault, hecho en la semana 4: el depósito de un alquiler en Costa Rica, guardado en un contrato. El inquilino deposita en el contrato y el dinero solo sale por las reglas que firmaron todos: si nadie reclama en 15 días, vuelve entero. Para descontar algo hay que reclamarlo por rubro, con prueba.
+
+<p align="center"><img src="docs/img/transparencia.png" alt="Página Transparencia: saldo del contrato, totales y control de que las cuentas cierran" width="100%" /></p>
+
+La consigna de esa semana, los contratos verificados y los casos en Testnet están en **[docs/semana-4.md](docs/semana-4.md)**. También hay documentos de [diseño](docs/diseno.md), [negocio](docs/negocio.md) y [marco legal en Costa Rica](docs/costa-rica.md).
 
 ## Estructura
 
 ```
-contracts/garantia       contrato de garantías y sus 43 tests
-contracts/recibo         token recibo rDEPO (SEP-41, no transferible) y su test
-contracts/boveda-prueba  bóveda de rendimiento simulada, solo para tests, y sus 2 tests
-frontend/                web (React, Vite, Stellar Wallets Kit) con la sección Transparencia
-scripts/                 Docker, despliegue y casos en Testnet
-docs/                    diseño, negocio, Costa Rica, competencia, auditoría, preguntas y casos
+contracts/vault, inversor                   el vault y el contrato que invierte en él
+contracts/garantia, recibo, boveda-prueba   la garantía, su recibo y una bóveda para tests
+frontend/                                   la web: React, Vite, Tailwind, Radix y Recharts
+scripts/                                    tests, despliegue y recorridos en Testnet
+docs/                                       semana 4, diseño, auditoría y negocio
 ```
 
-## Límites
-
-- Solo Testnet. Sin auditoría de una firma externa: hay una revisión propia en [`docs/auditoria.md`](docs/auditoria.md). En mainnet se usaría el USDC de Circle.
-- No ajusta el depósito ni cobra el alquiler.
-- No guarda datos personales ni documentos: en la cadena solo quedan montos, direcciones y huellas.
-- No elige al conciliador ni al árbitro: los acuerdan las partes al firmar el contrato.
-- No reemplaza al juez: el acta y el laudo quedan fuera de la cadena y el contrato solo ejecuta su reparto.
-- No hay rendimiento en Testnet: el USDC de Circle no tiene un mercado de préstamo en esa red.
-- La sección Transparencia lee los eventos del RPC de Soroban, que guarda unos 7 días. Lo anterior se ve en Stellar Expert.
-- El encaje legal en Costa Rica (cláusula en el contrato de alquiler, conciliación y arbitraje) necesita el dictamen de un abogado antes de mainnet.
-
-Juan Facundo Ayala ([@jfacundoayala](https://github.com/jfacundoayala)) · Pura Vida Bootcamp, diciembre de 2026.
+Hecho por Juan Facundo Ayala ([@jfacundoayala](https://github.com/jfacundoayala)), diciembre de 2026.

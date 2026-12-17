@@ -1,6 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, FlaskConical, LogOut, Wallet } from "lucide-react";
 import { ComoFunciona } from "./ComoFunciona";
 import { NOMBRE } from "./marca";
+import { Menu, OpcionMenu } from "./ui/menu";
 import contrato from "./contrato.json";
 import {
   CLAVE_DEMO,
@@ -13,12 +15,13 @@ import {
   type RolDemo,
 } from "./demo";
 
-// La portada no necesita el SDK de Stellar: se baja recién cuando hace falta,
-// junto con las pantallas que lo usan. Así la primera carga en el celular es liviana.
+// El SDK de Stellar se baja aparte, junto con las pantallas que lo usan:
+// así el menú aparece enseguida también en el celular.
 const sdk = () => import("./stellar");
 const Crear = lazy(() => import("./Crear").then((m) => ({ default: m.Crear })));
 const Garantias = lazy(() => import("./Garantias").then((m) => ({ default: m.Garantias })));
 const Transparencia = lazy(() => import("./Transparencia").then((m) => ({ default: m.Transparencia })));
+const Rendimiento = lazy(() => import("./Rendimiento").then((m) => ({ default: m.Rendimiento })));
 const MiCuenta = lazy(() => import("./MiCuenta").then((m) => ({ default: m.MiCuenta })));
 
 const corta = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -41,17 +44,18 @@ function guardarDemo(e?: EstadoDemo) {
   }
 }
 
-type Ruta = "garantias" | "crear" | "transparencia" | "como";
-const RUTAS: { id: Ruta; texto: string }[] = [
-  { id: "como", texto: "Cómo funciona" },
-  { id: "garantias", texto: "Garantías" },
-  { id: "crear", texto: "Crear" },
+type Ruta = "garantias" | "crear" | "rendimiento" | "transparencia" | "como";
+const RUTAS: Ruta[] = ["rendimiento", "como", "garantias", "crear", "transparencia"];
+/** La web abre en el vault. «Garantías» lleva a su presentación, y de ahí a la lista y a crear una. */
+const MENU: { id: Ruta; texto: string; incluye?: Ruta[] }[] = [
+  { id: "rendimiento", texto: "Vault" },
+  { id: "como", texto: "Garantías", incluye: ["garantias", "crear"] },
   { id: "transparencia", texto: "Transparencia" },
 ];
 
 const rutaActual = (): Ruta => {
   const r = window.location.hash.replace("#/", "") as Ruta;
-  return RUTAS.some((x) => x.id === r) ? r : "como";
+  return RUTAS.includes(r) ? r : "rendimiento";
 };
 
 export default function App() {
@@ -99,8 +103,8 @@ export default function App() {
         activo: "inmobiliaria",
       };
       guardarDemo(e);
-      for (const rol of ROLES_DEMO) {
-        setPreparando(`Preparando la cuenta de ${NOMBRE_ROL[rol].toLowerCase()}…`);
+      for (const [i, rol] of ROLES_DEMO.entries()) {
+        setPreparando(`Preparando tus cuentas de prueba, ${i + 1} de ${ROLES_DEMO.length}…`);
         await s.prepararCuentaDemo(e.claves[rol], USDC_DEMO[rol]);
       }
       if (yo && !demo) await s.desconectar().catch(() => undefined);
@@ -152,46 +156,54 @@ export default function App() {
     }
   }
 
+  const alProbar = !yo && !demo && !preparando ? probarSinBilletera : undefined;
+
   return (
     <>
       <header className="barra">
-        <a className="marca" href="#/como">
-          <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={28} height={28} />
+        <div className="barra-adentro">
+        <a className="marca" href="#/rendimiento">
+          <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={36} height={36} />
           {NOMBRE}
         </a>
-        <nav>
-          {RUTAS.map((r) => (
-            <a key={r.id} href={`#/${r.id}`} className={ruta === r.id ? "activa" : ""}>
-              {r.texto}
-            </a>
-          ))}
+        <nav aria-label="Secciones">
+          {MENU.map((r) => {
+            const activa = ruta === r.id || !!r.incluye?.includes(ruta);
+            return (
+              <a key={r.id} href={`#/${r.id}`} className={activa ? "activa" : ""} aria-current={activa ? "page" : undefined}>
+                {r.texto}
+              </a>
+            );
+          })}
         </nav>
         {demo ? (
           <button className="secundario" onClick={salirDeLaPrueba}>
             Salir de la prueba
           </button>
+        ) : yo ? (
+          <Menu clase="secundario" boton={<>{corta(yo)} <ChevronDown size={17} aria-hidden /></>}>
+            <OpcionMenu icono={<LogOut size={20} aria-hidden />} titulo="Desconectar la billetera" alElegir={botonWallet} />
+          </Menu>
         ) : (
-          <span className="botones-cuenta">
-            {!yo && (
-              <button className="secundario" disabled={!!preparando} onClick={probarSinBilletera}>
-                <span className="solo-ancho">Probar sin billetera</span>
-                <span className="solo-angosto">Probar</span>
-              </button>
-            )}
-            <button className={yo ? "secundario" : ""} onClick={botonWallet}>
-              {yo ? (
-                `${corta(yo)} · salir`
-              ) : (
-                <>
-                  <span className="solo-ancho">Conectar wallet</span>
-                  <span className="solo-angosto">Conectar</span>
-                </>
-              )}
-            </button>
-          </span>
+          <Menu boton={preparando ? "Preparando…" : "Entrar"}>
+            <OpcionMenu
+              icono={<FlaskConical size={20} aria-hidden />}
+              titulo="Probar sin billetera"
+              nota="Te armamos cuentas de prueba con USDC. No instalás nada."
+              alElegir={() => void alProbar?.()}
+            />
+            <OpcionMenu
+              icono={<Wallet size={20} aria-hidden />}
+              titulo="Conectar billetera"
+              nota="Varial (antes Freighter), xBull u otra, en Testnet."
+              alElegir={botonWallet}
+            />
+          </Menu>
         )}
+        </div>
       </header>
-      {demo && (
+      {/* Los roles son de la garantía: en el vault no hacen falta. */}
+      {demo && ruta !== "rendimiento" && (
         <nav className="roles-demo" aria-label="Rol de la prueba">
           <span>Prueba sin billetera, en Testnet. Sos:</span>
           {ROLES_DEMO.map((r) => (
@@ -207,20 +219,32 @@ export default function App() {
 
       <main>
         <Suspense fallback={<p className="cargando">Cargando…</p>}>
-          {yo && ruta !== "como" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} />}
-          {ruta === "como" && <ComoFunciona alProbar={!yo && !demo && !preparando ? probarSinBilletera : undefined} />}
-          {ruta === "garantias" && <Garantias yo={yo} version={version} alCambiar={refrescar} />}
-          {ruta === "crear" && <Crear yo={yo} alCrear={refrescar} cuentasDemo={cuentasDemo} />}
-          {ruta === "transparencia" && <Transparencia version={version} />}
+          {yo && ruta !== "como" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} soloPendientes={ruta === "rendimiento"} />}
+          {ruta === "como" && <ComoFunciona alProbar={alProbar} />}
+          {ruta === "rendimiento" && (
+            <Rendimiento yo={yo} version={version} alCambiar={refrescar} alProbar={alProbar} />
+          )}
+          {ruta !== "como" && ruta !== "rendimiento" && (
+            <div className="pagina">
+              {ruta === "garantias" && <Garantias yo={yo} version={version} alCambiar={refrescar} />}
+              {ruta === "crear" && <Crear yo={yo} alCrear={refrescar} cuentasDemo={cuentasDemo} />}
+              {ruta === "transparencia" && <Transparencia version={version} />}
+            </div>
+          )}
         </Suspense>
       </main>
 
       <footer>
-        Stellar Testnet · USDC de prueba sin valor real ·{" "}
-        <a href="https://github.com/jfacundoayala" target="_blank" rel="noreferrer">
-          Facundo Ayala
-        </a>{" "}
-        · Pura Vida Bootcamp
+        <div className="mx-auto flex max-w-[74rem] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-8 text-[0.95rem]">
+          <p>Funciona en Stellar Testnet, con USDC de prueba sin valor real.</p>
+          <p>
+            Hecho por{" "}
+            <a href="https://github.com/jfacundoayala" target="_blank" rel="noreferrer">
+              Facundo Ayala
+            </a>{" "}
+            en el Pura Vida Bootcamp.
+          </p>
+        </div>
       </footer>
     </>
   );

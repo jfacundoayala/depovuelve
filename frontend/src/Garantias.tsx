@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   accion,
@@ -73,9 +74,14 @@ export function Garantias({ yo, version, alCambiar }: Props) {
 
   return (
     <section>
-      <h1>Garantías</h1>
+      <div className="encabezado-lista">
+        <h1>Garantías</h1>
+        <a className="boton" href="#/crear">
+          <Plus size={19} aria-hidden /> Crear garantía
+        </a>
+      </div>
       {yo && (
-        <label className="en-linea">
+        <label className="en-linea mt-3">
           <input type="checkbox" checked={soloMias} onChange={(e) => setSoloMias(e.target.checked)} />
           Solo donde soy parte
         </label>

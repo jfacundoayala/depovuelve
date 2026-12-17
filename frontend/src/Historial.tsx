@@ -11,7 +11,7 @@ export function textoHistorial(h: Historial): string {
         ? n === 1
           ? "devuelta sin descuentos"
           : "todas devueltas sin descuentos"
-        : `${h.devueltas_completas} devueltas sin descuentos`;
+        : `${h.devueltas_completas} ${h.devueltas_completas === 1 ? "devuelta" : "devueltas"} sin descuentos`;
     partes.push(`${n} ${n === 1 ? "garantía" : "garantías"} como inquilino, ${completas}`);
   }
   if (h.como_dueno > 0) {
