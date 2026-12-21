@@ -50,6 +50,8 @@ export type Garantia = {
   al_inquilino: bigint;
   rendimiento: bigint;
   hash_cierre?: Uint8Array | null;
+  /** Cuándo se creó. Los despliegues anteriores no lo guardan. */
+  creada_en?: bigint;
 };
 export type Config = {
   token: string;

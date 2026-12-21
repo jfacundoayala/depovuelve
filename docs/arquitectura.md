@@ -13,6 +13,9 @@ flowchart TB
     subgraph red["Stellar Testnet"]
         N["Inversor"]
         V["Vault"]
+        VB["Vault con Blend"]
+        NB["Inversor de Blend"]
+        BL["Pool de Blend"]
         G["Garantía"]
         P["Puente"]
         R["Recibo rDEPO"]
@@ -25,6 +28,7 @@ flowchart TB
     B -- "transacción firmada" --> red
     W -- "lee movimientos" --> E
     N -- "try_depositar / try_retirar" --> V
+    NB -- "try_depositar / try_retirar" --> VB -- "submit" --> BL
     G -- "depositar / retirar" --> P --> V
     G -- "acuña y quema" --> R
     N & V & G & P -- "transfer" --> U
@@ -37,6 +41,7 @@ No hay servidor propio ni base de datos. La web es estática y todo lo que muest
 | Contrato | Responsabilidad | De quién depende | Quién lo puede cambiar |
 | :-- | :-- | :-- | :-- |
 | [`vault`](../contracts/vault/src/lib.rs) | Lleva activos y shares, y fija el precio | USDC | Nadie. El admin solo puede sumar interés |
+| [`vault-blend`](../contracts/vault-blend/src/lib.rs) | Las mismas funciones, pero presta en Blend. Sin admin | Un pool de Blend y su USDC | Nadie |
 | [`inversor`](../contracts/inversor/src/lib.rs) | Invierte por cada persona y muestra su posición | `vault` | Nadie |
 | [`garantia`](../contracts/garantia/src/lib.rs) | Las reglas del depósito de un alquiler | USDC, `recibo` y una bóveda opcional | Nadie |
 | [`puente`](../contracts/puente/src/lib.rs) | Adapta el vault a la interfaz de bóveda que usa la garantía | `vault` | Nadie |
@@ -79,6 +84,7 @@ Son las reglas que sostienen el sistema. Cada una se prueba con secuencias al az
 | Sin rendimiento, nadie gana a costa de otro | ídem | |
 | Toda garantía cierra, y el propietario no cobra más que lo reconocido | [`puente/invariantes.rs`](../contracts/puente/src/invariantes.rs) | |
 | El puente respalda todas las cuotas de la garantía | ídem | `npm run salud` |
+| Los bTokens que tiene el vault de Blend alcanzan para todas sus shares | [`vault-blend/test.rs`](../contracts/vault-blend/src/test.rs) | `npm run salud` |
 | Hay un recibo por cada USDC guardado | Tests de `garantia` | `npm run salud` |
 
 ## La web
@@ -104,6 +110,9 @@ frontend/src/
 | Cada cuenta tiene 0 shares o al menos 1 | Con muy pocas shares, el redondeo permite inflar el precio y sacarle plata al que sigue | No se puede dejar un resto menor que 1 share |
 | El admin paga el interés en USDC en cada `accrue` | La ganancia que se ve se puede cobrar | El rendimiento es simulado y depende del admin |
 | Un puente separado, con una semilla fija | La garantía no depende de este vault, y el resto de una garantía no traba a otra | Un contrato más y 2 USDC de prueba inmovilizados |
+| Un vault aparte para Blend, con las mismas funciones | El inversor y el puente sirven para los dos sin cambios, y el de la tarea queda como lo pide la consigna | Dos vaults que mantener |
+| Una share del vault de Blend es un bToken | El precio sale de la tasa del pool: no hay cuenta propia que inflar | No se cobran los BLND que el pool pudiera repartir |
+| Los alquileres no van a Blend | Es plata que tiene que volver en una fecha, y un pool puede no tener liquidez ese día | El rendimiento de los alquileres sigue siendo simulado |
 | Interfaz propia y no SEP-56 | La consigna pide shares, precio y `accrue`, y las shares no necesitan transferirse | Otros protocolos no lo pueden usar sin un adaptador |
 
 ### Qué faltaría para SEP-56
@@ -121,8 +130,8 @@ frontend/src/
 
 ## Camino a mainnet
 
-1. Una estrategia de rendimiento real detrás del vault, por ejemplo un pool de préstamo, con su propio adaptador.
+1. Elegir un pool de Blend de la red pública, con un tope por persona y un aviso si queda poca plata libre. En Testnet ya funciona.
 2. Interfaz SEP-56 y shares SEP-41.
-3. Corregir los límites P-01 a P-04 de la [auditoría](auditoria.md#9-el-puente-y-el-cambio-de-fecha-20122026) en un despliegue nuevo.
-4. Código verificado (SEP-55) en los cinco contratos.
+3. Código verificado (SEP-55) en los seis contratos. Los workflows ya los compilan.
+4. Poder elegir, en cada garantía, si el depósito se invierte o no.
 5. Auditoría externa y dictamen legal en Costa Rica.

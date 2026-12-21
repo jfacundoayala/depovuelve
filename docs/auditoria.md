@@ -210,14 +210,15 @@ cambios de la web. No encontró fallas altas ni críticas en los contratos. Lo q
 
 Revisión propia, con asistencia de IA, de `contracts/puente` y de `proponer_fin` / `aceptar_fin`, ya
 desplegados en Testnet. No encontramos forma de robar, inflar shares ni trabar la plata de otro. Los
-límites que quedan son bajos y están sin corregir: cambiarlos obliga a desplegar un contrato nuevo.
+límites P-01 a P-04 son bajos y ya están corregidos en el código, cada uno con su test. Un contrato
+desplegado no cambia: valen para los que se despliegan desde esa versión (sección 11).
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
-| Baja | **P-01.** `retirar` a otra cuenta falla si la cuenta original no tiene línea de confianza de USDC: el token corta con error en vez de responder que no está autorizada | Sin corregir. No se pierde plata: al recrear la línea se cobra en la misma cuenta, que es lo que hace la web |
-| Baja | **P-02.** `MAX_DURACION` cuenta 10 años desde cada cambio de fecha, no desde que se creó la garantía. Con prórrogas sucesivas se puede pasar | Sin corregir. Cada prórroga necesita la firma de las dos partes |
-| Baja | **P-03.** Una propuesta de fecha no se puede cancelar, y `fin_propuesto` la sigue mostrando después del cierre | Sin corregir. Se reemplaza con otra propuesta, y después del cierre no se puede aceptar |
-| Baja | **P-04.** `validar` rechaza al puente como parte de una garantía, pero no al vault que está detrás. Lo que se le pagara al vault quedaría ahí | Sin corregir. Hace falta que la administradora lo cargue por error y el inquilino lo firme |
+| Baja | **P-01.** `retirar` a otra cuenta falla si la cuenta original no tiene línea de confianza de USDC: el token corta con error en vez de responder que no está autorizada | **Corregido en el código:** si el token no puede confirmar el permiso, responde `CuentaCongelada`. Se cobra en la misma cuenta al recrear la línea |
+| Baja | **P-02.** `MAX_DURACION` cuenta 10 años desde cada cambio de fecha, no desde que se creó la garantía. Con prórrogas sucesivas se puede pasar | **Corregido en el código:** la garantía guarda cuándo se creó y el tope se cuenta desde ahí |
+| Baja | **P-03.** Una propuesta de fecha no se puede cancelar, y `fin_propuesto` la sigue mostrando después del cierre | **Corregido en parte, en el código:** al cerrar se borra. Mientras está abierta no se cancela: se reemplaza con otra |
+| Baja | **P-04.** `validar` rechaza al puente como parte de una garantía, pero no al vault que está detrás. Lo que se le pagara al vault quedaría ahí | **Corregido en el código:** `validar` rechaza también el vault que está detrás del puente |
 | Info | **P-05.** `extender` no renueva el recibo, el puente ni el vault | Sin cambio: lo archivado se restaura pagando la renta |
 | Info | **P-06.** El redondeo del vault puede dejar la devolución 0,0000001 USDC abajo si no hubo rendimiento | Sin cambio: el vault redondea a su favor para que nadie cobre plata ajena |
 
@@ -258,3 +259,19 @@ Los avisos de Scout y la respuesta:
 | Adelantarse a `accrue` | 1 | Es una simulación en Testnet: ver V-04 en la sección 8 |
 | Código de los tests (`assert`, importar contratos) | 8 | No llega al contrato |
 | Versión del SDK | 4 | Se mantiene la 28.0.0, la de los contratos desplegados |
+
+## 11. El vault con Blend (21/12/2026)
+
+Revisión propia, con asistencia de IA, de `contracts/vault-blend`. Son 13 tests, que corren contra el
+`.wasm` real del pool de Blend v2. Solo están simulados el oráculo y el seguro del pool.
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Alta | **B-01.** El permiso para que Blend cobre se daba antes de una lectura. En Soroban ese permiso vale solo para la llamada siguiente, así que ningún depósito entraba | **Corregido** antes de desplegar: lo encontraron los tests |
+| Info | **B-02.** Si casi todo el pool está prestado, el retiro falla con `BlendRechazo` hasta que haya plata libre | Es propio de prestar. Hay un test y la web lo avisa. Se puede retirar una parte |
+| Info | **B-03.** Una pérdida grande en Blend baja el precio de la share | Es propio de prestar. La web lo avisa |
+| Info | **B-04.** Los BLND que el pool pudiera repartir no se cobran | Sin cambio: no hay función para reclamarlos |
+| Info | **B-05.** El pool de Blend tiene su propio administrador y su oráculo | Fuera de este repo: hay que elegir bien el pool, que queda fijo al desplegar |
+
+La cuenta del interés que muestra la web se comparó con la red el 21/12/2026: 10,62 % anual calculado y
+10,62 % medido entre dos lecturas separadas por 45 segundos.

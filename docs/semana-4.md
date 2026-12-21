@@ -106,7 +106,7 @@ Sin la cadena, el depósito sigue en manos de una de las partes o de un tercero 
 Contratos, con Docker (en Windows, Control de aplicaciones puede bloquear `cargo test` nativo):
 
 ```bash
-bash scripts/contratos.sh test     # compila los wasm y corre los 77 tests
+bash scripts/contratos.sh test     # compila los wasm y corre los 94 tests
 bash scripts/contratos.sh build    # deja los wasm optimizados en wasm/
 ```
 

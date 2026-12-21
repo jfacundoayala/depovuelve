@@ -22,6 +22,7 @@ const Crear = lazy(() => import("./pantallas/Crear").then((m) => ({ default: m.C
 const Garantias = lazy(() => import("./pantallas/Garantias").then((m) => ({ default: m.Garantias })));
 const Transparencia = lazy(() => import("./pantallas/Transparencia").then((m) => ({ default: m.Transparencia })));
 const Rendimiento = lazy(() => import("./pantallas/Rendimiento").then((m) => ({ default: m.Rendimiento })));
+const Blend = lazy(() => import("./pantallas/Blend").then((m) => ({ default: m.Blend })));
 const MiCuenta = lazy(() => import("./pantallas/MiCuenta").then((m) => ({ default: m.MiCuenta })));
 
 const corta = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -44,11 +45,14 @@ function guardarDemo(e?: EstadoDemo) {
   }
 }
 
-type Ruta = "garantias" | "crear" | "rendimiento" | "transparencia" | "como";
-const RUTAS: Ruta[] = ["rendimiento", "como", "garantias", "crear", "transparencia"];
+type Ruta = "blend" | "garantias" | "crear" | "rendimiento" | "transparencia" | "como";
+const RUTAS: Ruta[] = ["rendimiento", "blend", "como", "garantias", "crear", "transparencia"];
+/** Las dos pantallas de vault: de noche y sin los roles de la garantía. */
+const DE_VAULT: Ruta[] = ["rendimiento", "blend"];
 /** La web abre en el vault. «Garantías» lleva a su presentación, y de ahí a la lista y a crear una. */
 const MENU: { id: Ruta; texto: string; incluye?: Ruta[] }[] = [
   { id: "rendimiento", texto: "Vault" },
+  { id: "blend", texto: "Blend" },
   { id: "como", texto: "Garantías", incluye: ["garantias", "crear"] },
   { id: "transparencia", texto: "Transparencia" },
 ];
@@ -160,7 +164,7 @@ export default function App() {
 
   return (
     <>
-      <header className={ruta === "rendimiento" ? "barra de-noche" : "barra"}>
+      <header className={DE_VAULT.includes(ruta) ? "barra de-noche" : "barra"}>
         <div className="barra-adentro">
         <a className="marca" href="#/rendimiento">
           <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={36} height={36} />
@@ -203,7 +207,7 @@ export default function App() {
         </div>
       </header>
       {/* Los roles son de la garantía: en el vault no hacen falta. */}
-      {demo && ruta !== "rendimiento" && (
+      {demo && !DE_VAULT.includes(ruta) && (
         <nav className="roles-demo" aria-label="Rol de la prueba">
           <span>Prueba sin billetera, en Testnet. Sos:</span>
           {ROLES_DEMO.map((r) => (
@@ -219,12 +223,13 @@ export default function App() {
 
       <main>
         <Suspense fallback={<p className="cargando">Cargando…</p>}>
-          {yo && ruta !== "como" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} soloPendientes={ruta === "rendimiento"} />}
+          {yo && ruta !== "como" && ruta !== "blend" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} soloPendientes={ruta === "rendimiento"} />}
           {ruta === "como" && <ComoFunciona alProbar={alProbar} />}
           {ruta === "rendimiento" && (
             <Rendimiento yo={yo} version={version} alCambiar={refrescar} alProbar={alProbar} />
           )}
-          {ruta !== "como" && ruta !== "rendimiento" && (
+          {ruta === "blend" && <Blend yo={yo} version={version} alCambiar={refrescar} alProbar={alProbar} />}
+          {ruta !== "como" && !DE_VAULT.includes(ruta) && (
             <div className="pagina">
               {ruta === "garantias" && <Garantias yo={yo} version={version} alCambiar={refrescar} />}
               {ruta === "crear" && <Crear yo={yo} alCrear={refrescar} cuentasDemo={cuentasDemo} />}

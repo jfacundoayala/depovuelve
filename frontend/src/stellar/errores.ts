@@ -35,6 +35,7 @@ const ERRORES: Record<number, string> = {
   203: "El vault no tiene depósitos que puedan rendir: primero alguien tiene que invertir.",
   204: "El porcentaje tiene que estar entre 1 y 100.",
   205: "Lo mínimo es 1 share. Poné un poco más, o retirá todo.",
+  206: "Blend no aceptó la operación: puede que no tenga plata libre ahora. Tu plata no se movió.",
 };
 
 export function mensajeDeError(e: unknown): string {

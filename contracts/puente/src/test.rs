@@ -215,3 +215,31 @@ fn sin_semilla_suficiente_no_se_despliega() {
     t.env
         .register(Puente, (t.v.address.clone(), t.inquilino.clone(), USDC / 2));
 }
+
+/// P-04: el vault que está detrás del puente tampoco puede ser parte.
+#[test]
+fn ni_el_puente_ni_el_vault_pueden_ser_parte_de_una_garantia() {
+    let t = setup();
+    for interna in [&t.p.address, &t.v.address] {
+        let terminos = Terminos {
+            propietario: interna.clone(),
+            inquilino: t.inquilino.clone(),
+            mediador: t.conciliador.clone(),
+            arbitro: t.arbitro.clone(),
+            monto: MONTO,
+            fin: FIN,
+            plazos: Plazos {
+                reclamo: 7 * DIA,
+                respuesta: 7 * DIA,
+                mediacion: 30 * DIA,
+                arbitraje: 30 * DIA,
+            },
+            hash_contrato: h(&t, 1),
+            acta_entrada: h(&t, 3),
+        };
+        assert_eq!(
+            t.g.try_crear(&t.inmobiliaria, &terminos),
+            Err(Ok(garantia_usdc::Error::CuentaInvalida))
+        );
+    }
+}

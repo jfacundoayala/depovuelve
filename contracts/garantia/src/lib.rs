@@ -73,6 +73,8 @@ pub trait Boveda {
     fn depositar(env: Env, de: Address, monto: i128) -> i128;
     fn retirar(env: Env, a: Address, cuotas: i128) -> i128;
     fn valor(env: Env, cuotas: i128) -> i128;
+    /// Si la bóveda es un puente, el vault que tiene detrás. Es opcional.
+    fn vault(env: Env) -> Address;
 }
 
 #[contracttype]
@@ -206,6 +208,8 @@ pub struct Historial {
 pub struct Garantia {
     /// La inmobiliaria o el dueño que alquila directo.
     pub administra: Address,
+    /// Cuándo se creó: el alquiler termina a lo sumo `MAX_DURACION` después.
+    pub creada_en: u64,
     pub terminos: Terminos,
     pub estado: Estado,
     /// Tarifa cobrada al crear (queda fija aunque sea de otro despliegue).
@@ -287,7 +291,8 @@ pub enum Error {
     CuentaInvalida = 21,
     /// La bóveda no entregó cuotas por el depósito.
     BovedaInvalida = 22,
-    /// La cuenta está congelada por el emisor: solo puede cobrar en ella misma.
+    /// El emisor congeló la cuenta, o le falta la línea de confianza: solo puede
+    /// cobrar en ella misma.
     CuentaCongelada = 23,
     /// Falta la configuración del despliegue. No pasa nunca: la fija el constructor.
     SinConfiguracion = 24,
@@ -548,6 +553,7 @@ impl GarantiaContract {
 
         let g = Garantia {
             administra: administra.clone(),
+            creada_en: ahora(&env),
             terminos: terminos.clone(),
             estado: Estado::Creada,
             tarifa: cfg.tarifa,
@@ -982,8 +988,10 @@ impl GarantiaContract {
     pub fn retirar(env: Env, cuenta: Address, destino: Address) -> Result<i128, Error> {
         cuenta.require_auth();
         let cfg = config(&env);
+        // Sin línea de confianza el token no contesta: tampoco vale para otra cuenta.
         if destino != cuenta
-            && !token::StellarAssetClient::new(&env, &cfg.token).authorized(&cuenta)
+            && token::StellarAssetClient::new(&env, &cfg.token).try_authorized(&cuenta)
+                != Ok(Ok(true))
         {
             return Err(Error::CuentaCongelada);
         }
@@ -1094,6 +1102,9 @@ fn validar(env: &Env, administra: &Address, t: &Terminos) -> Result<(), Error> {
     internas.push_back(cfg.recibo.clone());
     if let Some(b) = &cfg.boveda {
         internas.push_back(b.clone());
+        if let Ok(Ok(v)) = BovedaClient::new(env, b).try_vault() {
+            internas.push_back(v);
+        }
     }
     for rol in [&t.propietario, &t.inquilino, &t.mediador, &t.arbitro] {
         if internas.contains(rol) {
@@ -1132,7 +1143,8 @@ fn exigir(g: &Garantia, estado: Estado) -> Result<(), Error> {
 fn fin_valido(env: &Env, g: &Garantia, fin: u64) -> Result<(), Error> {
     exigir(g, Estado::Activa)?;
     let t = ahora(env);
-    if t >= g.terminos.fin || fin <= t || fin > t + MAX_DURACION || fin == g.terminos.fin {
+    if t >= g.terminos.fin || fin <= t || fin > g.creada_en + MAX_DURACION || fin == g.terminos.fin
+    {
         return Err(Error::FinInvalido);
     }
     Ok(())
@@ -1307,6 +1319,7 @@ fn cerrar(
     g.hash_cierre = hash;
     guardar(env, id, g);
     borrar_acuerdo(env, id);
+    env.storage().persistent().remove(&DataKey::Fin(id));
 
     let mut t: Totales = env
         .storage()
