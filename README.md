@@ -15,10 +15,13 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 ## Para verlo en dos minutos
 
+¿Solo tenés uno? Está el **[video de 60 segundos](docs/vault.mp4)**.
+
 1. Abrí la [web](https://jfacundoayala.github.io/depovuelve/) y mové los meses del simulador: es la cuenta del contrato, sin firmar nada.
 2. Tocá «Probar sin billetera», invertí 100 USDC y mirá tu posición. Son transacciones reales en Testnet.
 3. En [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) está cada movimiento de las garantías, con su link a Stellar Expert.
-4. La teoría, con las cuentas y los riesgos, está en **[docs/teoria.md](docs/teoria.md)**.
+4. Comprobalo en la red: [una inversión de 100 USDC](https://stellar.expert/explorer/testnet/tx/5dc2c9b457977d7a22843c3f4f7f224fb2a91dfe29f452c6da900771461f3ff7) y [el `accrue(5)`](https://stellar.expert/explorer/testnet/tx/536fc07b241ef69c440cf69a8f9885dd8689899f8bb8e323991ab5d9076b0b97) que la llevó a 105.
+5. La teoría, con las cuentas y los riesgos, está en **[docs/teoria.md](docs/teoria.md)**.
 
 ## La consigna, punto por punto
 
