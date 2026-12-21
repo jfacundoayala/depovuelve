@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Address, Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import "./polyfill";
-import { aMovimiento, aUnidad, usdc } from "./stellar";
+import { aMovimiento, aUnidad, claveEvento, usdc } from "./stellar";
 
 const sym = (s: string) => xdr.ScVal.scvSymbol(s);
 const u64 = (n: number) => nativeToScVal(BigInt(n), { type: "u64" });
@@ -25,6 +25,13 @@ describe("montos", () => {
     expect(aUnidad("0,0000001")).toBe(1n);
     expect(aUnidad("abc")).toBeNull();
     expect(aUnidad("1,12345678")).toBeNull();
+  });
+});
+
+describe("claveEvento", () => {
+  it("el mismo evento del RPC y de Stellar Expert tiene la misma clave", () => {
+    expect(claveEvento("0026445505210953729-0000000003")).toBe(claveEvento("026445505210953729-0003"));
+    expect(claveEvento("026445505210953729-0003")).toBe("26445505210953729-3");
   });
 });
 

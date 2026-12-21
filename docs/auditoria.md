@@ -32,7 +32,7 @@ Sin bóveda, que es como está desplegado, no encontramos forma de robar ni de t
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
-| Alta | **H1.** Con bóveda, todo el capital vive en ella: si se pausa o se queda sin liquidez, ninguna salida funciona, y su admin podría llevarse todo | Documentado. Testnet y mainnet van **sin bóveda** hasta tener un adaptador sin admin y una salida que no se trabe |
+| Alta | **H1.** Con bóveda, todo el capital vive en ella: si se pausa o se queda sin liquidez, ninguna salida funciona, y su admin podría llevarse todo | Documentado. Mainnet va **sin bóveda**. En Testnet, el [`puente`](../contracts/puente/src/lib.rs) no tiene admin, pausa ni `upgrade`, el admin del vault solo puede sumar interés, y una semilla fija evita que el resto de una garantía trabe a otra |
 | Media | **M1.** `retirar(cuenta, destino)` dejaba que una cuenta congelada por el emisor cobrara en otra cuenta | **Corregido:** si `destino` no es la cuenta, el contrato exige que esté autorizada (`CuentaCongelada`) |
 | Media | **M2.** El propietario no firma al crear, así que cualquiera podía sumarle reclamos y disputas a su historial | **Corregido:** el historial anota solo a las cuentas que firman, inquilino y administradora |
 | Media | **M3.** El contrato creía lo que la bóveda decía que pagaba, y aceptaba un depósito por 0 cuotas | **Corregido:** exige cuotas > 0 (`BovedaInvalida`) y usa el USDC que llegó de verdad |

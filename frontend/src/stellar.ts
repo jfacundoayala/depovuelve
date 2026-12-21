@@ -118,6 +118,8 @@ export type Config = {
   boveda?: string | null;
 };
 export type Acuerdo = { por: string; al_propietario: bigint; hash: Uint8Array };
+/** Otra fecha de fin, que vale si la firma la otra parte. */
+export type FinPropuesto = { por: string; fin: bigint };
 export type Totales = {
   depositado: bigint;
   al_inquilino: bigint;
@@ -425,6 +427,11 @@ export const lectura = {
   garantia: async (id: number) => normalizar(id, await leer(CONTRACT_ID, "obtener", arg.u64(id))),
   /** La propuesta de acuerdo abierta de una garantía, o null. */
   acuerdo: (id: number) => leer<Acuerdo | null>(CONTRACT_ID, "acuerdo", arg.u64(id)),
+  /** La propuesta abierta de otra fecha de fin, o null. */
+  finPropuesto: (id: number) => leer<FinPropuesto | null>(CONTRACT_ID, "fin_propuesto", arg.u64(id)),
+  /** Lo que valen hoy en el vault todas las garantías juntas, a través del puente. */
+  valorEnVault: async (puente: string) =>
+    leer<bigint>(puente, "valor", arg.i128(await leer<bigint>(puente, "cuotas_de", arg.direccion(CONTRACT_ID)))),
   valorActual: (id: number) => leer<bigint>(CONTRACT_ID, "valor_actual", arg.u64(id)),
   retirable: (quien: string) => leer<bigint>(CONTRACT_ID, "retirable", arg.direccion(quien)),
   /** Historial público de una cuenta. */
@@ -518,6 +525,11 @@ export const accion = {
   depositar: (inquilino: string, g: Garantia) =>
     llamar(inquilino, "depositar", arg.u64(g.id), arg.terminos(g.terminos)),
   liberar: (quien: string, id: number) => llamar(quien, "liberar", arg.u64(id)),
+  /** Salida anticipada o prórroga: una parte propone la fecha y la otra la firma. */
+  proponerFin: (quien: string, id: number, fin: bigint) =>
+    llamar(quien, "proponer_fin", arg.u64(id), arg.direccion(quien), arg.u64(fin)),
+  aceptarFin: (quien: string, id: number, fin: bigint) =>
+    llamar(quien, "aceptar_fin", arg.u64(id), arg.direccion(quien), arg.u64(fin)),
   reclamar: (quien: string, id: number, rubros: Rubro[]) => llamar(quien, "reclamar", arg.u64(id), arg.rubros(rubros)),
   aceptarReclamo: (quien: string, id: number) => llamar(quien, "aceptar_reclamo", arg.u64(id)),
   disputar: (quien: string, id: number) => llamar(quien, "disputar", arg.u64(id)),
@@ -600,6 +612,10 @@ export function aMovimiento(
       return { ...base, garantia, motivo: motivo(nativo(2)) };
     case "acuerdo_propuesto":
       return { ...base, garantia, cuenta: nativo(2) as string, motivo: `Propone ${usdc(datos.al_propietario as bigint)} USDC al propietario` };
+    case "cambio_de_fin":
+      return { ...base, garantia, cuenta: nativo(2) as string, motivo: `Propone terminar el ${fecha(Number(datos.fin))}` };
+    case "fin_cambiado":
+      return { ...base, garantia, motivo: `Ahora termina el ${fecha(Number(datos.fin))}` };
     default:
       return { ...base, garantia };
   }
@@ -609,20 +625,88 @@ export function aMovimiento(
 const TRAMO = 10_000;
 
 /**
- * Los movimientos de los últimos días, leídos de los eventos del contrato en el
- * RPC de Soroban, que guarda unos 7 días. La API de Stellar Expert tiene toda la
- * historia pero no acepta pedidos desde páginas web, así que la historia
- * completa queda enlazada a su explorador.
+ * Todos los movimientos del contrato: la historia completa sale de la API de
+ * Stellar Expert y los de los últimos días, del RPC de Soroban (que guarda unos
+ * 7 días). Si una de las dos fuentes falla, alcanza con la otra.
  */
 export async function movimientos(): Promise<{ lista: Movimiento[]; desde?: number }> {
   if (!CONTRACT_ID) return { lista: [] };
   return eventosDe([CONTRACT_ID], aMovimiento);
 }
 
-/** Los eventos de esos contratos en los últimos días, del más nuevo al más viejo. */
+type LeerEvento<T> = (id: string, ts: number, topicos: xdr.ScVal[], cuerpo: xdr.ScVal, enlace: string) => T;
+
+const API_EXPERT = "https://api.stellar.expert/explorer/testnet";
+const HORIZON = "https://horizon-testnet.stellar.org";
+
+/**
+ * El mismo evento tiene otro formato de id en cada fuente: en el RPC
+ * `0026445505210953729-0000000003`, en Stellar Expert `026445505210953729-0003`.
+ * Las dos son la operación y el número de evento.
+ */
+export function claveEvento(id: string): string {
+  const [op, n = "0"] = id.split("-");
+  return `${BigInt(op)}-${Number(n)}`;
+}
+
+/** Hash de la transacción de una operación, para enlazarla en Stellar Expert. */
+async function hashDeOperacion(op: string): Promise<string | undefined> {
+  const r = await fetch(`${HORIZON}/operations/${op}`);
+  if (!r.ok) return undefined;
+  return ((await r.json()) as { transaction_hash?: string }).transaction_hash;
+}
+
+type RegistroExpert = { id: string; ts: number; contract: string; topicsXdr: string[]; bodyXdr: string };
+
+/** La historia completa de eventos de un contrato, según Stellar Expert (hasta 1.000). */
+async function historiaExpert<T>(contrato: string, leerEvento: LeerEvento<T>): Promise<{ clave: string; valor: T }[]> {
+  const registros: RegistroExpert[] = [];
+  let url = `${API_EXPERT}/contract/${contrato}/events?order=desc&limit=200`;
+  for (let i = 0; i < 5; i++) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`Stellar Expert respondió ${r.status}`);
+    const j = (await r.json()) as { _links: { next?: { href: string } }; _embedded: { records: RegistroExpert[] } };
+    registros.push(...j._embedded.records);
+    if (j._embedded.records.length < 200 || !j._links.next) break;
+    url = `https://api.stellar.expert${j._links.next.href}`;
+  }
+  const ops = [...new Set(registros.map((e) => String(BigInt(e.id.split("-")[0]))))];
+  const hashes = new Map(await Promise.all(ops.map(async (op) => [op, await hashDeOperacion(op).catch(() => undefined)] as const)));
+  return registros.map((e) => {
+    const hash = hashes.get(String(BigInt(e.id.split("-")[0])));
+    const enlace = hash ? `${EXPLORADOR}/tx/${hash}` : `${EXPLORADOR}/contract/${contrato}`;
+    const topicos = e.topicsXdr.map((t) => xdr.ScVal.fromXDR(t, "base64"));
+    return { clave: claveEvento(e.id), valor: leerEvento(e.id, e.ts, topicos, xdr.ScVal.fromXDR(e.bodyXdr, "base64"), enlace) };
+  });
+}
+
+/**
+ * Los eventos de esos contratos, del más nuevo al más viejo. Junta la historia
+ * de Stellar Expert con los últimos días del RPC, sin repetir. `desde` solo
+ * viene cuando faltó Stellar Expert y la lista son únicamente los últimos días.
+ */
 export async function eventosDe<T extends { id: string; ts: number }>(
   contratos: string[],
-  leerEvento: (id: string, ts: number, topicos: xdr.ScVal[], cuerpo: xdr.ScVal, enlace: string) => T,
+  leerEvento: LeerEvento<T>,
+): Promise<{ lista: T[]; desde?: number }> {
+  const [recientes, historia] = await Promise.allSettled([
+    eventosRecientes(contratos, leerEvento),
+    Promise.all(contratos.map((c) => historiaExpert(c, leerEvento))).then((x) => x.flat()),
+  ]);
+  if (recientes.status === "rejected" && historia.status === "rejected") throw recientes.reason;
+  const porClave = new Map<string, T>();
+  if (historia.status === "fulfilled") for (const { clave, valor } of historia.value) porClave.set(clave, valor);
+  // El RPC trae el hash exacto: si los dos tienen el evento, gana el del RPC.
+  if (recientes.status === "fulfilled") for (const e of recientes.value.lista) porClave.set(claveEvento(e.id), e);
+  const lista = [...porClave.values()].sort((a, b) => b.ts - a.ts || b.id.localeCompare(a.id));
+  const desde = historia.status === "rejected" && recientes.status === "fulfilled" ? recientes.value.desde : undefined;
+  return { lista, desde };
+}
+
+/** Los eventos de esos contratos en los últimos días, según el RPC de Soroban. */
+async function eventosRecientes<T extends { id: string; ts: number }>(
+  contratos: string[],
+  leerEvento: LeerEvento<T>,
 ): Promise<{ lista: T[]; desde?: number }> {
   const { oldestLedger, latestLedger, oldestLedgerCloseTime } = (await server.getHealth()) as rpc.Api.GetHealthResponse & {
     oldestLedgerCloseTime?: string;

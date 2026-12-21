@@ -22,6 +22,8 @@ const TIPOS: Record<string, string> = {
   disputa: "Disputa: empieza la conciliación",
   arbitraje: "Pasa al árbitro",
   acuerdo_propuesto: "Propuesta de acuerdo",
+  cambio_de_fin: "Propuesta de otra fecha de fin",
+  fin_cambiado: "Fecha de fin cambiada",
   pago: "Pago",
   cerrada: "Cierre",
   pago_retenido: "Pago retenido",
@@ -48,6 +50,7 @@ const MOTIVOS: Record<string, string> = {
  */
 export function Transparencia({ version }: { version: number }) {
   const [saldo, setSaldo] = useState<bigint>();
+  const [enVault, setEnVault] = useState<bigint>();
   const [totales, setTotales] = useState<Totales>();
   const [cantidad, setCantidad] = useState<number>();
   const [config, setConfig] = useState<Config>();
@@ -66,8 +69,10 @@ export function Transparencia({ version }: { version: number }) {
       lectura.config(),
       lectura.recibosTotal(),
     ])
-      .then(([s, t, c, cfg, r]) => {
+      .then(async ([s, t, c, cfg, r]) => {
+        const v = cfg.boveda ? await lectura.valorEnVault(cfg.boveda) : undefined;
         if (!vivo) return;
+        setEnVault(v);
         setSaldo(s);
         setTotales(t);
         setCantidad(c);
@@ -83,9 +88,11 @@ export function Transparencia({ version }: { version: number }) {
     };
   }, [version]);
 
-  // Con bóveda, lo guardado vive en la bóveda y no en el saldo del contrato.
+  // Con bóveda, lo guardado vive en el vault y no en el saldo del contrato.
   const conBoveda = !!config?.boveda;
-  const cuadra = saldo !== undefined && totales !== undefined && (conBoveda || saldo >= totales.en_guarda);
+  const respaldo = conBoveda ? enVault : saldo;
+  // El vault redondea a su favor la última cifra: se tolera menos de un centavo.
+  const cuadra = respaldo !== undefined && totales !== undefined && respaldo + (conBoveda ? 100_000n : 0n) > totales.en_guarda - (conBoveda ? 0n : 1n);
   const recibosCuadran = recibos !== undefined && totales !== undefined && recibos === totales.en_guarda;
   const lista = movs?.lista.filter((m) => !soloPlata || m.monto !== undefined);
 
@@ -98,8 +105,9 @@ export function Transparencia({ version }: { version: number }) {
 
       <div className="cifras">
         <div className="cifra principal">
-          <span>Saldo del contrato</span>
-          <strong>{saldo === undefined ? "…" : `${usdc(saldo)} USDC`}</strong>
+          <span>{conBoveda ? "Guardado para los inquilinos, en el vault" : "Saldo del contrato"}</span>
+          <strong>{respaldo === undefined ? "…" : `${usdc(respaldo)} USDC`}</strong>
+          {conBoveda && saldo !== undefined && <span>En el contrato, sin invertir: {usdc(saldo)} USDC</span>}
           <a href={`${EXPLORADOR}/contract/${CONTRACT_ID}`} target="_blank" rel="noreferrer">
             {CONTRACT_ID ? corta(CONTRACT_ID) : "sin desplegar"} en Stellar Expert
           </a>
@@ -136,8 +144,8 @@ export function Transparencia({ version }: { version: number }) {
           {!totales || saldo === undefined
             ? "Revisando que las cuentas cierren: el saldo del contrato contra lo que suman las garantías abiertas…"
             : cuadra
-            ? `Las cuentas cierran: el contrato tiene ${usdc(saldo)} USDC y las garantías abiertas suman ${usdc(totales.en_guarda)}.`
-            : `Atención: el contrato tiene ${usdc(saldo)} USDC y debería tener al menos ${usdc(totales.en_guarda)}.`}{" "}
+            ? `Las cuentas cierran: ${conBoveda ? "en el vault hay" : "el contrato tiene"} ${usdc(respaldo ?? 0n)} USDC y las garantías abiertas suman ${usdc(totales.en_guarda)}.`
+            : `Atención: ${conBoveda ? "en el vault hay" : "el contrato tiene"} ${usdc(respaldo ?? 0n)} USDC y debería haber al menos ${usdc(totales.en_guarda)}.`}{" "}
           {totales &&
             saldo !== undefined &&
             !conBoveda &&
@@ -160,7 +168,7 @@ export function Transparencia({ version }: { version: number }) {
       {config && (
         <p className="pie-tabla">
           {conBoveda
-            ? "Lo guardado está en una bóveda de rendimiento; el interés es del inquilino."
+            ? "Lo guardado rinde en el vault mientras dura el alquiler, y el rendimiento es del inquilino. En Testnet es simulado: lo pone el admin del vault."
             : "En Testnet lo guardado queda en el contrato, sin rendimiento: el USDC de Circle no tiene un mercado de préstamo en esta red."}{" "}
           Tesorería:{" "}
           <a href={`${EXPLORADOR}/account/${config.tesoreria}`} target="_blank" rel="noreferrer">
@@ -181,8 +189,13 @@ export function Transparencia({ version }: { version: number }) {
       {!movs && !error && <p>Leyendo los eventos del contrato…</p>}
       {movs && (
         <p className="pie-tabla">
-          Se muestran los movimientos de los últimos días{movs.desde ? `, desde el ${fecha(movs.desde)}` : ""}: el RPC
-          de Soroban guarda unos 7 días. La historia completa está en{" "}
+          {movs.desde ? (
+            <>
+              No se pudo leer la historia completa: se muestran los últimos días, desde el {fecha(movs.desde)}. Todo está en{" "}
+            </>
+          ) : (
+            <>Toda la historia del contrato, desde su despliegue. Cada fila abre su transacción en </>
+          )}
           <a href={`${EXPLORADOR}/contract/${CONTRACT_ID}`} target="_blank" rel="noreferrer">
             Stellar Expert
           </a>
@@ -236,7 +249,7 @@ export function Transparencia({ version }: { version: number }) {
         <a href={`${EXPLORADOR}/contract/${USDC_ID}`} target="_blank" rel="noreferrer">
           {corta(USDC_ID)}
         </a>
-        ). Fuente de los movimientos: eventos del contrato en el RPC de Soroban.
+        ). Fuente de los movimientos: eventos del contrato, de la API de Stellar Expert y del RPC de Soroban.
       </p>
     </section>
   );

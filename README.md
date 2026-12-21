@@ -11,6 +11,8 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 **[Abrir la web](https://jfacundoayala.github.io/depovuelve/)** y tocar «Probar sin billetera»: no hay que instalar nada. Todo corre en Testnet, con USDC sin valor.
 
+> **Un repo, dos tareas del bootcamp.** Semana 5 (Neko), «Su propio vault»: esta página. Semana 4 (KindFi), «Tu idea, con dinero adentro»: la garantía de un alquiler, punto por punto en **[docs/semana-4.md](docs/semana-4.md)**, con su [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia).
+
 ## El vault
 
 El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce completan el año.
@@ -63,7 +65,6 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 - **Real:** los contratos, las transacciones y el interés que paga el admin, en USDC de prueba.
 - **Simulado:** el ritmo. Lo decide el admin; no hay un mercado detrás.
 - **APY estimado:** toma cada `accrue` como un mes y repite ese ritmo un año, `precio^(12 / accrues) - 1`. Con `accrue(5)` da 79,59 %. Es un supuesto para la simulación, no un rendimiento observado.
-- **Aparte:** el depósito de una garantía no se invierte.
 - **Sin auditoría externa.** La revisión propia está en [`docs/auditoria.md`](docs/auditoria.md).
 
 ## Cómo correrlo
@@ -74,7 +75,7 @@ La web, con Node.js 22:
 cd frontend && npm install && npm run dev
 ```
 
-Los 63 tests de los contratos, con Docker:
+Los 73 tests de los contratos, con Docker:
 
 ```bash
 bash scripts/contratos.sh test
@@ -97,10 +98,27 @@ El proyecto del que sale el vault, hecho en la semana 4: el depósito de un alqu
 
 La consigna de esa semana, los contratos verificados y los casos en Testnet están en **[docs/semana-4.md](docs/semana-4.md)**. También hay documentos de [diseño](docs/diseno.md), [negocio](docs/negocio.md) y [marco legal en Costa Rica](docs/costa-rica.md).
 
+### La garantía rinde en el vault
+
+El contrato [`puente`](contracts/puente/src/lib.rs) une las dos tareas: el depósito del alquiler se invierte en el vault y lo que rinde es del inquilino. El propietario cobra solo lo que se le reconozca. Está probado con los tres contratos reales en [`el_deposito_del_alquiler_rinde_en_el_vault_y_vuelve_con_ganancia`](contracts/puente/src/test.rs).
+
+```mermaid
+flowchart LR
+    I([Inquilino]) -- "deposita 1.000" --> G[Garantía]
+    G --> P[Puente] --> V[Vault]
+    A([Admin]) -- "accrue(5)" --> V
+    V -- "1.050 al terminar" --> P --> G -- "sin reclamos: 1.050" --> I
+```
+
+### Los datos también pagan alquiler
+
+En Stellar, lo que guarda un contrato paga renta por el tiempo que vive (su TTL). Si nadie la renueva, el dato se archiva: no se pierde, pero hay que pagar para restaurarlo. El máximo ronda los 180 días y un alquiler dura más. Por eso cada operación renueva los datos que toca, y cualquiera puede llamar a `extender` para renovar una garantía sin mover plata.
+
 ## Estructura
 
 ```
 contracts/vault, inversor                   el vault y el contrato que invierte en él
+contracts/puente                            invierte en el vault el depósito de la garantía
 contracts/garantia, recibo, boveda-prueba   la garantía, su recibo y una bóveda para tests
 frontend/                                   la web: React, Vite, Tailwind, Radix y Recharts
 scripts/                                    tests, despliegue y recorridos en Testnet

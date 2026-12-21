@@ -1098,3 +1098,89 @@ fn cada_cambio_de_estado_renueva_la_instancia() {
     t.c.disputar(&id);
     assert_eq!(ttl(), t.env.storage().max_ttl());
 }
+
+// ------------------------------------- salida anticipada y prórroga
+
+#[test]
+fn la_salida_anticipada_necesita_las_dos_firmas() {
+    let t = setup();
+    let id = activa(&t);
+    let antes = INICIO + 100 * DIA;
+    t.c.proponer_fin(&id, &t.inquilino, &antes);
+    // Quien propuso no se acepta solo, y la otra parte firma la misma fecha.
+    assert_eq!(
+        t.c.try_aceptar_fin(&id, &t.inquilino, &antes),
+        Err(Ok(Error::MismaParte))
+    );
+    assert_eq!(
+        t.c.try_aceptar_fin(&id, &t.administra, &(antes + 1)),
+        Err(Ok(Error::AcuerdoDistinto))
+    );
+    assert_eq!(t.c.obtener(&id).terminos.fin, FIN);
+
+    t.c.aceptar_fin(&id, &t.administra, &antes);
+    assert_eq!(t.c.obtener(&id).terminos.fin, antes);
+    assert!(t.c.fin_propuesto(&id).is_none());
+    // Los plazos corren desde la fecha nueva.
+    ir_a(&t, antes + 7 * DIA);
+    t.c.devolver_sin_reclamo(&id);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
+}
+
+#[test]
+fn la_prorroga_corre_el_plazo_para_reclamar() {
+    let t = setup();
+    let id = activa(&t);
+    let despues = FIN + 365 * DIA;
+    t.c.proponer_fin(&id, &t.administra, &despues);
+    t.c.aceptar_fin(&id, &t.inquilino, &despues);
+    ir_a(&t, FIN + 7 * DIA);
+    assert!(t.c.try_devolver_sin_reclamo(&id).is_err());
+    ir_a(&t, despues);
+    t.c.reclamar(&id, &danos(&t, 100 * USDC, 2));
+    cuadra(&t);
+}
+
+#[test]
+fn una_fecha_de_fin_vencida_o_de_un_tercero_no_vale() {
+    let t = setup();
+    let id = activa(&t);
+    let cerca = INICIO + DIA;
+    assert_eq!(
+        t.c.try_proponer_fin(&id, &t.arbitro, &cerca),
+        Err(Ok(Error::NoEsParte))
+    );
+    for fin in [INICIO, FIN, INICIO + MAX_DURACION + 1] {
+        assert_eq!(
+            t.c.try_proponer_fin(&id, &t.inquilino, &fin),
+            Err(Ok(Error::FinInvalido))
+        );
+    }
+    // El inquilino no puede esperar a que pase la fecha para dejar a la
+    // inmobiliaria sin plazo para reclamar.
+    t.c.proponer_fin(&id, &t.administra, &cerca);
+    ir_a(&t, cerca);
+    assert_eq!(
+        t.c.try_aceptar_fin(&id, &t.inquilino, &cerca),
+        Err(Ok(Error::FinInvalido))
+    );
+    // Terminado el alquiler, la fecha ya no se toca.
+    ir_a(&t, FIN);
+    assert_eq!(
+        t.c.try_proponer_fin(&id, &t.inquilino, &(FIN + DIA)),
+        Err(Ok(Error::FinInvalido))
+    );
+}
+
+#[test]
+fn nadie_cambia_la_fecha_en_nombre_de_otro() {
+    let t = setup();
+    let id = activa(&t);
+    t.c.proponer_fin(&id, &t.administra, &(INICIO + DIA));
+    t.env.set_auths(&[]);
+    assert!(t
+        .c
+        .try_aceptar_fin(&id, &t.inquilino, &(INICIO + DIA))
+        .is_err());
+    assert_eq!(t.c.obtener(&id).terminos.fin, FIN);
+}

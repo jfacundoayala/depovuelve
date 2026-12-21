@@ -341,7 +341,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
           {movs?.length === 0 && movsFallo && <p className="vacio mt-4">No se pudieron leer los movimientos. Recargá la página para probar de nuevo.</p>}
           {movs?.length === 0 && !movsFallo && (
             <p className="vacio mt-4">
-              Acá se ven los movimientos de los últimos 7 días, que es lo que guarda la red. La historia completa está en{" "}
+              Todavía no hay movimientos. La historia del contrato está en{" "}
               <a href={`${EXPLORADOR}/contract/${VAULT_ID}`} target="_blank" rel="noreferrer">
                 Stellar Expert
               </a>
@@ -383,7 +383,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             <h3>Qué es real y qué no</h3>
             <p className="mt-2 text-suave">
               Los contratos, las transacciones y el interés son reales en Testnet. El ritmo lo decide el admin: no hay un
-              mercado detrás, y el APY repite ese ritmo un año. Va aparte de las garantías, que no se invierten.
+              mercado detrás, y el APY repite ese ritmo un año. Los depósitos de las garantías nuevas también se invierten acá, y lo que rinden es del inquilino.
             </p>
           </div>
           {desplegado && (
