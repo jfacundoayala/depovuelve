@@ -6,8 +6,8 @@ performance de Cloudflare. Lo que se corrigió está en el código, en los tests
 Testnet [`CCPK…Q4OV`](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV),
 desplegado el 7/12/2026 con los cuatro casos de nuevo (`docs/testnet-2026-12-09.md`).
 
-> El contrato actual es otro: [`CC4K…EX7G`](https://stellar.expert/explorer/testnet/contract/CC4KEOMDURI4PPZIQ7TZGL64KJM5H2L54QBQDNX2VRJ6GMM43DX3EX7G),
-> del 21/12/2026, compilado en el release v2.0.0. Invierte los depósitos en el vault y trae los arreglos de la
+> El contrato actual es otro: [`CCOR…AZCH`](https://stellar.expert/explorer/testnet/contract/CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH),
+> del 21/12/2026, compilado en el release v3.0.0. Invierte los depósitos de quienes lo eligen y trae los arreglos de la
 > [sección 9](#9-el-puente-y-el-cambio-de-fecha-20122026). Las secciones 1 a 8 quedan como se escribieron en su fecha.
 
 ## 1. Stellar Raven: lo que encontraron en escrows parecidos
@@ -211,7 +211,7 @@ cambios de la web. No encontró fallas altas ni críticas en los contratos. Lo q
 Revisión propia, con asistencia de IA, de `contracts/puente` y de `proponer_fin` / `aceptar_fin`, ya
 desplegados en Testnet. No encontramos forma de robar, inflar shares ni trabar la plata de otro. Los
 límites P-01 a P-04 son bajos y ya están corregidos, cada uno con su test, en los contratos
-de la v2.0.0 que están en Testnet desde el 21/12/2026.
+de la v2.0.0 y en los que la siguen.
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
