@@ -1,7 +1,9 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, TrendingUp } from "lucide-react";
 import { Edificio, MESES, encendidos } from "../ui/Edificio";
 import { ListaPestanas, Panel, Pestana, Pestanas } from "../ui/pestanas";
+import { Ciudad } from "../ui/Ciudad";
+import { Simulador, serieDe } from "../ui/Simulador";
 import { EXPLORADOR, aUnidad, corta, fecha, lectura, mensajeDeError, usdc } from "../stellar";
 import {
   INVERSOR_ID, PUENTE_ID, VAULT_ID, apyEstimado, centavos, gananciaAnual, movimientosVault, preciosPorMes, sharesPor, vault, type EstadoVault, type MovimientoVault, type Posicion,
@@ -16,6 +18,13 @@ type Props = { yo?: string; version: number; alCambiar: () => void; alProbar?: (
 const CADA_MS = 6_000;
 
 const porciento = (n: number) => `${(n * 100).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
+
+const RIESGOS = [
+  ["El vault falla", "El inversor lo llama con try_ y avisa el motivo. La red deshace la operación entera, también tu transferencia: la plata queda donde estaba."],
+  ["Alguien infla el precio", "Mandarle tokens al vault no mueve el precio, y nadie puede quedar con menos de una share. Así se corta el ataque que más se repite en vaults."],
+  ["El admin desaparece", "Deja de rendir, pero no toca lo tuyo. Solo puede sumar interés: no hay pausa ni cambio de contrato, y retirás cuando querés."],
+  ["Circle congela el USDC", "Esto no lo frena el contrato. Es un riesgo del token, y lo aceptás al usar USDC."],
+];
 
 /** Cuando el número cambia, corre hasta el valor nuevo. La primera lectura aparece de una. */
 function useContador(destino: bigint | undefined): bigint | undefined {
@@ -59,6 +68,28 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
   const [datos, setDatos] = useState<Datos>();
   const [movs, setMovs] = useState<MovimientoVault[]>();
   const [movsFallo, setMovsFallo] = useState(false);
+  // La simulación de la portada: arranca apagada y se enciende una sola vez, al abrir.
+  const [mes, setMes] = useState(() => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 6 : 0));
+  const [ritmo, setRitmo] = useState(5);
+  const tocado = useRef(false);
+  const serie = useMemo(() => serieDe(ritmo), [ritmo]);
+  const elegirMes = (n: number) => {
+    tocado.current = true;
+    setMes(n);
+  };
+  useEffect(() => {
+    const reloj = setInterval(() => {
+      setMes((m) => {
+        if (tocado.current || m >= 6) {
+          clearInterval(reloj);
+          return m;
+        }
+        return m + 1;
+      });
+    }, 260);
+    return () => clearInterval(reloj);
+  }, []);
+  const [reparto, setReparto] = useState<{ garantias: bigint; personas: bigint }>();
   const [todos, setTodos] = useState(false);
   const [monto, setMonto] = useState("100");
   const [porcentaje, setPorcentaje] = useState("5");
@@ -116,6 +147,19 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
     };
   }, [leido, version, accrues]);
 
+  const activos = datos?.estado.activos;
+  const circulan = datos?.estado.shares;
+  useEffect(() => {
+    if (!activos || !circulan) return setReparto(undefined);
+    let vivo = true;
+    Promise.all([vault.sharesDe(PUENTE_ID), vault.sharesDe(INVERSOR_ID)])
+      .then(([g, q]) => vivo && setReparto({ garantias: (g * activos) / circulan, personas: (q * activos) / circulan }))
+      .catch(() => vivo && setReparto(undefined));
+    return () => {
+      vivo = false;
+    };
+  }, [activos, circulan]);
+
   const p = datos?.posicion;
   const valor = useContador(p?.valor);
   const precio = useContador(datos?.precio);
@@ -164,18 +208,101 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
   const precioDespues = datos && datos.estado.shares > 0n ? ((datos.estado.activos + costo) * 10_000_000n) / datos.estado.shares : 10_000_000n;
   const invirtio = !!p && p.shares > 0n;
 
+  /** El piso que se toca: la planta baja es el mes 0. */
+  function tocarPiso(e: PointerEvent<HTMLDivElement>) {
+    if (e.type === "pointermove" && (e.pointerType !== "mouse" || e.buttons !== 1)) return;
+    const caja = e.currentTarget.getBoundingClientRect();
+    const y = ((e.clientY - caja.top) / caja.height) * 616;
+    elegirMes(Math.min(MESES, Math.max(0, Math.ceil((560 - y) / 40))));
+  }
+  const cifras: [string, string][] = [
+    ["Precio por share", datos ? usdc(precio ?? datos.precio, 4) : "…"],
+    ["APY estimado", !datos ? "…" : apy === undefined ? "Sin datos" : porciento(apy)],
+    ["Total en el vault", datos ? `${usdc(centavos(datos.estado.activos))} USDC` : "…"],
+    invirtio && p
+      ? ["Ganarías en un año", apy === undefined ? "Sin datos" : `+${usdc(gananciaAnual(p.valor, apy))}`]
+      : ["Veces que rindió", datos ? String(accrues) : "…"],
+  ];
+  const franja = (
+    <div className="relative bg-noche">
+      <div className="mx-auto max-w-[74rem] px-6 pt-6 pb-7">
+        <h2 className="text-lg! font-normal! tracking-normal! text-niebla">Hoy, en Testnet</h2>
+        <dl className="mt-3 grid! grid-cols-2 gap-x-6! gap-y-5! md:grid-cols-4">
+          {cifras.map(([que, cuanto]) => (
+            <div key={que}>
+              <dt className="text-base text-niebla!">{que}</dt>
+              <dd className="text-left! text-2xl whitespace-nowrap">{cuanto}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-5 text-[0.95rem] text-niebla">
+          {datos && apy === undefined
+            ? "El APY aparece cuando el vault rinde por primera vez."
+            : "El APY supone que cada accrue es un mes y que el ritmo sigue igual. Es una simulación, no una promesa."}
+        </p>
+      </div>
+    </div>
+  );
+
   return (
     <>
+      {desplegado && !yo ? (
+        <section className="escena-noche">
+          <div className="cielo">
+          <Ciudad meses={mes} />
+          <div className="relative mx-auto grid max-w-[74rem] items-end gap-x-10 px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
+            <div className="self-center pt-12 pb-8 lg:pt-16 lg:pb-14">
+              <h1 className="cifra-grande text-[clamp(3rem,6.6vw,5.4rem)]! leading-[0.98]! tracking-[-0.05em]!">Que tu plata no quede a oscuras</h1>
+              <p className="mt-6 max-w-[40ch] text-xl text-[#d5e2e4]">
+                Invertís USDC y recibís shares. Cada mes que el vault rinde se enciende un piso, y tus shares valen más.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <button className="boton-luz" disabled={!alProbar} onClick={alProbar}>
+                  Probar sin billetera
+                </button>
+                <a className="boton boton-vidrio" href="#/como">
+                  Ver las garantías
+                </a>
+              </div>
+              {error && <p className="mt-4 text-[#ffd0c8]">{error}</p>}
+            </div>
+
+            <figure className="mx-auto w-full max-w-[19rem] pt-6 lg:mr-0 lg:max-w-[28rem] lg:pt-10">
+              <div className="edificio-vivo" onPointerDown={tocarPiso} onPointerMove={tocarPiso}>
+                <Edificio noche meses={mes} className="w-full" />
+                <p className="cartel" style={{ top: `${((mes === 0 ? 590 : 580 - mes * 40) / 616) * 100}%` }}>
+                  <strong>{usdc(centavos(serie[mes].valor))}</strong>
+                  <span>{mes === 0 ? "al depositar" : mes === 1 ? "en 1 mes" : `en ${mes} meses`}</span>
+                </p>
+              </div>
+            </figure>
+          </div>
+          </div>
+          <div className="piso-calle">
+            <div className="mx-auto flex max-w-[74rem] flex-wrap items-center justify-between gap-x-10 gap-y-3 px-6 py-5">
+              <label className="min-w-[min(100%,24rem)] flex-1 text-white">
+                <span className="font-normal">
+                  Tocá un piso o mové los meses. 100 USDC a {ritmo}&nbsp;% por mes: <output className="font-semibold text-luz">{usdc(centavos(serie[mes].valor))}</output>
+                </span>
+                <input type="range" min={0} max={MESES} value={mes} onChange={(e) => elegirMes(Number(e.target.value))} />
+              </label>
+            </div>
+          </div>
+          {franja}
+        </section>
+      ) : (
       <section className="escena-noche">
-        <div className="mx-auto grid max-w-[74rem] items-end gap-x-8 px-6 md:grid-cols-[minmax(0,1fr)_17rem] lg:grid-cols-[minmax(0,1fr)_19rem_21.5rem]">
-          <div className="self-center py-10 lg:py-16">
-            <h1 className={invirtio ? "text-xl! font-normal! tracking-normal! text-niebla" : "cifra-grande text-[clamp(2.6rem,5vw,3.9rem)]! tracking-[-0.045em]!"}>
+          <div className="cielo">
+          <Ciudad meses={accrues} />
+        <div className="relative mx-auto grid max-w-[74rem] items-end gap-x-8 px-6 md:grid-cols-[minmax(0,1fr)_17rem] lg:grid-cols-[minmax(0,1fr)_13rem_19rem] xl:grid-cols-[minmax(0,1fr)_19rem_21.5rem]">
+          <div className="self-start pt-12 pb-6 lg:pt-20">
+            <h1 className={invirtio ? "text-xl! font-normal! tracking-normal! text-niebla" : "cifra-grande text-[clamp(2.6rem,6.2vw-1.2rem,3.9rem)]! tracking-[-0.045em]!"}>
               {invirtio ? "Tu plata en el vault" : "Que tu plata no quede a oscuras"}
             </h1>
             {invirtio ? (
               <>
                 <p className="cifra-grande mt-2 -ml-1 text-[clamp(4.6rem,9vw,7rem)]">{usdc(centavos(valor ?? p.valor))}</p>
-                <p className="mt-3 text-lg text-niebla">
+                <p className="mt-4 max-w-[34ch] text-xl text-[#d5e2e4]">
                   Pusiste {usdc(p.invertido)} USDC, tenés {usdc(p.shares)} shares y ganaste <strong className="font-semibold text-luz">{usdc(centavos(p.ganancia))}</strong>.
                 </p>
               </>
@@ -183,30 +310,6 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
               <p className="mt-5 max-w-[38ch] text-lg text-niebla">
                 Invertís USDC y recibís shares. Cada mes que el vault rinde se enciende un piso, y tus shares valen más.
               </p>
-            )}
-            {desplegado && (
-              <>
-                <dl className="mt-9 grid! max-w-[27rem] grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6! gap-y-5!">
-                  {[
-                    ["Precio por share", datos ? usdc(precio ?? datos.precio, 4) : "…"],
-                    ["APY estimado", !datos ? "…" : apy === undefined ? "Sin datos" : porciento(apy)],
-                    ["Total en el vault", datos ? `${usdc(centavos(datos.estado.activos))} USDC` : "…"],
-                    ...(invirtio
-                      ? [["Ganarías en un año", apy === undefined ? "Sin datos" : `+${usdc(gananciaAnual(p.valor, apy))}`]]
-                      : []),
-                  ].map(([que, cuanto]) => (
-                    <div key={que}>
-                      <dt className="text-base text-niebla!">{que}</dt>
-                      <dd className="text-left! text-2xl whitespace-nowrap">{cuanto}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="mt-5 max-w-[42ch] text-[0.95rem] text-niebla">
-                  {datos && apy === undefined
-                    ? "El APY aparece cuando el vault rinde por primera vez."
-                    : "Si cada accrue fuera un mes y el ritmo siguiera igual. Es una simulación, no una promesa."}
-                </p>
-              </>
             )}
           </div>
 
@@ -222,7 +325,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             />
           </figure>
 
-          <div className="mb-10 self-center rounded-[18px] bg-white p-6 text-tinta md:col-span-2 lg:col-span-1 lg:mb-0">
+          <div className="mb-10 self-center rounded-[18px] bg-white p-6 text-tinta md:col-span-2 lg:col-span-1 lg:my-9">
             {!desplegado ? (
               <p>El vault todavía no está desplegado en Testnet.</p>
             ) : !yo ? (
@@ -324,14 +427,26 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             </div>
           </div>
         </div>
+        </div>
+        {desplegado && franja}
+      </section>
+      )}
+
+      <section className="franja pb-0!">
+        <h2>Tenés las mismas shares, pero cada una vale más</h2>
+        <p className="mt-3 mb-8 max-w-[62ch] text-lg text-suave">
+          Depositás 100 USDC y recibís 100 shares a 1,00. Con un mes al 5 %, cada share vale 1,05 y tu posición, 105. Mové los
+          meses: es la misma cuenta que hace el contrato, sin firmar nada.
+        </p>
+        <Simulador serie={serie} mes={mes} alMes={elegirMes} porcentaje={ritmo} alPorcentaje={setRitmo} />
       </section>
 
       <div className="franja grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="min-w-0">
           {desplegado && (
             <div className="mb-14">
-              <h2>Precio por share</h2>
-              <p className="mt-2 mb-5 text-suave">Arranca en 1 y solo sube cuando el vault rinde.</p>
+              <h2>El precio real, en Testnet</h2>
+              <p className="mt-2 mb-5 text-suave">Arranca en 1 y solo sube cuando el vault rinde. Cada escalón es un accrue.</p>
               <div className="h-[300px]">
                 <Suspense fallback={null}>{puntos && <GraficoPrecio puntos={puntos} />}</Suspense>
               </div>
@@ -351,7 +466,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
           )}
           {movs && movs.length > 0 && (
             <ul className="mt-5 grid gap-0">
-              {(todos ? movs : movs.slice(0, 8)).map((m) => (
+              {(todos ? movs : movs.slice(0, 5)).map((m) => (
                 <li key={m.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-4 border-b border-linea py-3.5">
                   <span
                     className={`grid size-10 place-items-center rounded-full ${m.tipo === "vault_accrue" ? "bg-luz" : "bg-petroleo-claro text-petroleo"}`}
@@ -379,19 +494,38 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
               ))}
             </ul>
           )}
-          {movs && movs.length > 8 && !todos && (
+          {movs && movs.length > 5 && !todos && (
             <button type="button" className="secundario mt-5" onClick={() => setTodos(true)}>
               Ver los {movs.length} movimientos
             </button>
           )}
         </section>
 
-        <aside className="grid content-start gap-8">
+        <aside className="grid content-start gap-10">
+          {reparto && !!activos && (
+            <div>
+              <h3>Dos contratos, un mismo vault</h3>
+              <div className="mt-4 flex h-4 gap-0.5" aria-hidden>
+                <span className="bg-petroleo" style={{ width: `${(Number(reparto.garantias) / Number(activos)) * 100}%` }} />
+                <span className="flex-1 bg-[#7fb0b8]" />
+              </div>
+              <dl className="mt-4 gap-y-2! text-base!">
+                <dt className="flex items-center gap-2"><i className="size-3 bg-petroleo" aria-hidden /> Garantías de alquiler</dt>
+                <dd className="font-semibold">{usdc(centavos(reparto.garantias))} USDC</dd>
+                <dt className="flex items-center gap-2"><i className="size-3 bg-[#7fb0b8]" aria-hidden /> Personas que invierten</dt>
+                <dd className="font-semibold">{usdc(centavos(reparto.personas))} USDC</dd>
+              </dl>
+              <p className="mt-3 text-suave">
+                El depósito de un alquiler se invierte solo mientras dura el contrato, y lo que rinde es del inquilino. Incluye 2 USDC fijos del puente.{" "}
+                <a href="#/como">Ver las garantías</a>
+              </p>
+            </div>
+          )}
           <div>
             <h3>Qué es real y qué no</h3>
             <p className="mt-2 text-suave">
               Los contratos, las transacciones y el interés son reales en Testnet. El ritmo lo decide el admin: no hay un
-              mercado detrás, y el APY repite ese ritmo un año. Los depósitos de las garantías nuevas también se invierten acá, y lo que rinden es del inquilino.
+              mercado detrás, y el APY repite ese ritmo un año.
             </p>
           </div>
           {desplegado && (
@@ -410,6 +544,25 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
           )}
         </aside>
       </div>
+
+      <section className="border-t border-linea">
+        <div className="franja">
+          <h2>Qué puede salir mal</h2>
+          <dl className="mt-8 grid! gap-x-14! gap-y-8! text-base! grid-cols-1 md:grid-cols-2">
+            {RIESGOS.map(([que, respuesta]) => (
+              <div key={que}>
+                <dt className="text-xl font-semibold tracking-[-0.02em] text-tinta!">{que}</dt>
+                <dd className="mt-2 max-w-[52ch] text-left! whitespace-normal text-suave">{respuesta}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-9">
+            <a href="https://github.com/jfacundoayala/depovuelve/blob/main/docs/teoria.md" target="_blank" rel="noreferrer">
+              La teoría detrás del vault, con las cuentas
+            </a>
+          </p>
+        </div>
+      </section>
     </>
   );
 }
