@@ -4,7 +4,7 @@ use super::*;
 use depovuelve_vault::{Vault as VaultReal, VaultClient as VaultRealClient};
 use garantia_usdc::{Concepto, GarantiaContract, GarantiaContractClient, Plazos, Rubro, Terminos};
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, EnvTestConfig, Ledger},
     token::StellarAssetClient,
     BytesN, Vec,
 };
@@ -13,29 +13,32 @@ mod recibo {
     soroban_sdk::contractimport!(file = "../../wasm/garantia_recibo.wasm");
 }
 
-const USDC: i128 = 10_000_000;
-const MONTO: i128 = 1_000 * USDC;
+pub(crate) const USDC: i128 = 10_000_000;
+pub(crate) const MONTO: i128 = 1_000 * USDC;
 const TARIFA: i128 = 30 * USDC;
 const DIA: u64 = 24 * 60 * 60;
 const INICIO: u64 = 1_800_000_000;
 const FIN: u64 = INICIO + 365 * DIA;
 
 /// La garantía, el puente y el vault de verdad, conectados.
-struct T<'a> {
-    env: Env,
-    g: GarantiaContractClient<'a>,
-    p: PuenteClient<'a>,
-    v: VaultRealClient<'a>,
-    usdc: TokenClient<'a>,
-    inmobiliaria: Address,
-    propietario: Address,
-    inquilino: Address,
-    conciliador: Address,
-    arbitro: Address,
+pub(crate) struct T<'a> {
+    pub(crate) env: Env,
+    pub(crate) g: GarantiaContractClient<'a>,
+    pub(crate) p: PuenteClient<'a>,
+    pub(crate) v: VaultRealClient<'a>,
+    pub(crate) usdc: TokenClient<'a>,
+    pub(crate) inmobiliaria: Address,
+    pub(crate) propietario: Address,
+    pub(crate) inquilino: Address,
+    pub(crate) conciliador: Address,
+    pub(crate) arbitro: Address,
 }
 
-fn setup<'a>() -> T<'a> {
-    let env = Env::default();
+pub(crate) fn setup<'a>() -> T<'a> {
+    // Sin guardar una foto por caso: las pruebas al azar arman cientos.
+    let env = Env::new_with_config(EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
     env.mock_all_auths();
     env.ledger().with_mut(|l| l.timestamp = INICIO);
     let sac = env.register_stellar_asset_contract_v2(Address::generate(&env));
@@ -92,7 +95,7 @@ fn h(t: &T, n: u8) -> BytesN<32> {
 }
 
 /// Crea una garantía y la deposita: la plata termina en el vault.
-fn activa(t: &T, monto: i128) -> u64 {
+pub(crate) fn activa(t: &T, monto: i128) -> u64 {
     let terminos = Terminos {
         propietario: t.propietario.clone(),
         inquilino: t.inquilino.clone(),
@@ -118,7 +121,7 @@ fn activa(t: &T, monto: i128) -> u64 {
     id
 }
 
-fn reclamar(t: &T, id: u64, monto: i128) {
+pub(crate) fn reclamar(t: &T, id: u64, monto: i128) {
     let rubro = Rubro {
         concepto: Concepto::Danos,
         monto,
@@ -127,7 +130,7 @@ fn reclamar(t: &T, id: u64, monto: i128) {
     t.g.reclamar(&id, &Vec::from_array(&t.env, [rubro]));
 }
 
-fn terminar_alquiler(t: &T) {
+pub(crate) fn terminar_alquiler(t: &T) {
     t.env.ledger().with_mut(|l| l.timestamp = FIN);
 }
 

@@ -175,4 +175,8 @@ fn guardar(env: &Env, cuenta: &Address, cuotas: i128) {
         .extend_ttl(TTL_UMBRAL, env.storage().max_ttl());
 }
 
+#[cfg(test)]
+extern crate std;
+
+mod invariantes;
 mod test;

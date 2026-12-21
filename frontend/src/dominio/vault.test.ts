@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mensajeDeError, usdc } from "./stellar";
+import { marcasDePrecio } from "../ui/grafico";
+import { mensajeDeError, usdc } from "../stellar";
 import { INVERSOR_ID, PUENTE_ID, aMovimientoVault, apyEstimado, centavos, gananciaAnual, preciosPorMes, sharesPor, type MovimientoVault } from "./vault";
 
 describe("APY estimado", () => {
@@ -49,6 +50,17 @@ describe("movimientos del vault", () => {
   it("no cuenta dos veces lo que entra por el inversor", () => {
     expect(aMovimientoVault("vault_deposito", INVERSOR_ID, { monto: 5n, shares: 4n }).tipo).toBe("otro");
     expect(aMovimientoVault("invirtio", "GABC", { monto: 5n }).tipo).toBe("invirtio");
+  });
+});
+
+describe("eje del gráfico", () => {
+  it("usa marcas redondas que encierran todos los precios", () => {
+    for (const [min, max] of [[1, 1], [1, 1.0605], [1, 1.7959], [1.05, 12]]) {
+      const m = marcasDePrecio(min, max);
+      expect(m[0]).toBeLessThanOrEqual(min + 1e-9);
+      expect(m.at(-1)!).toBeGreaterThan(max);
+      expect(m.length).toBeLessThanOrEqual(7);
+    }
   });
 });
 

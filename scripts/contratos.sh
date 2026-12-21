@@ -49,6 +49,11 @@ docker run --rm \
       test)
         # Los tests de garantías usan el wasm del recibo, que se despliega desde el constructor.
         compilar
+        # Se prueba en una copia adentro del contenedor: cada test guarda una foto
+        # de la red, y en la carpeta compartida eso tarda minutos en vez de segundos.
+        mkdir -p /tmp/repo
+        cp -r contracts wasm Cargo.toml Cargo.lock /tmp/repo/
+        cd /tmp/repo
         cargo test "$@" ;;
       build)
         compilar

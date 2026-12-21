@@ -269,4 +269,8 @@ fn guardar_shares(env: &Env, cuenta: &Address, cantidad: i128) {
     s.extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
 }
 
+#[cfg(test)]
+extern crate std;
+
+mod invariantes;
 mod test;

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, FlaskConical, LogOut, Wallet } from "lucide-react";
-import { ComoFunciona } from "./ComoFunciona";
+import { ComoFunciona } from "./pantallas/ComoFunciona";
 import { NOMBRE } from "./marca";
 import { Menu, OpcionMenu } from "./ui/menu";
 import contrato from "./contrato.json";
@@ -13,16 +13,16 @@ import {
   serializarDemo,
   type EstadoDemo,
   type RolDemo,
-} from "./demo";
+} from "./dominio/demo";
 
 // El SDK de Stellar se baja aparte, junto con las pantallas que lo usan:
 // así el menú aparece enseguida también en el celular.
 const sdk = () => import("./stellar");
-const Crear = lazy(() => import("./Crear").then((m) => ({ default: m.Crear })));
-const Garantias = lazy(() => import("./Garantias").then((m) => ({ default: m.Garantias })));
-const Transparencia = lazy(() => import("./Transparencia").then((m) => ({ default: m.Transparencia })));
-const Rendimiento = lazy(() => import("./Rendimiento").then((m) => ({ default: m.Rendimiento })));
-const MiCuenta = lazy(() => import("./MiCuenta").then((m) => ({ default: m.MiCuenta })));
+const Crear = lazy(() => import("./pantallas/Crear").then((m) => ({ default: m.Crear })));
+const Garantias = lazy(() => import("./pantallas/Garantias").then((m) => ({ default: m.Garantias })));
+const Transparencia = lazy(() => import("./pantallas/Transparencia").then((m) => ({ default: m.Transparencia })));
+const Rendimiento = lazy(() => import("./pantallas/Rendimiento").then((m) => ({ default: m.Rendimiento })));
+const MiCuenta = lazy(() => import("./pantallas/MiCuenta").then((m) => ({ default: m.MiCuenta })));
 
 const corta = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const CLAVE_SESION = "@StellarWalletsKit/activeAddress";

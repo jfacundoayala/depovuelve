@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { lectura, type Historial } from "./stellar";
+import { lectura, type Historial } from "../stellar";
 
 /** Texto corto del historial público de una cuenta. Solo cuenta garantías cerradas. */
 export function textoHistorial(h: Historial): string {

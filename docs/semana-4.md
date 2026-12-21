@@ -45,7 +45,7 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
 | **Mecánica 3:** repartir o devolver según una condición | [`reclamar`](../contracts/garantia/src/lib.rs#L708) devuelve lo no reclamado; [`devolver_sin_reclamo`](../contracts/garantia/src/lib.rs#L694), el acuerdo, el acta y [`laudar`](../contracts/garantia/src/lib.rs#L937) reparten | Tests [`sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento`](../contracts/garantia/src/test.rs#L342), [`lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta`](../contracts/garantia/src/test.rs#L383) y [`sin_acuerdo_decide_el_arbitro`](../contracts/garantia/src/test.rs#L480) |
 | **Mecánica 4:** token propio que solo tu contrato acuña | Recibo rDEPO: [`mint`](../contracts/recibo/src/lib.rs#L76) solo lo llama el contrato de garantías y [`transfer`](../contracts/recibo/src/lib.rs#L124) siempre falla | Tests [`el_recibo_lo_acuna_solo_este_contrato`](../contracts/garantia/src/test.rs#L180) y [`solo_el_admin_acuna_y_nadie_transfiere`](../contracts/recibo/src/lib.rs#L185) |
 | Un test en el que alguien sin permiso intenta mover fondos y falla | [`un_intruso_no_puede_mover_la_garantia`](../contracts/garantia/src/test.rs#L728), [`un_intruso_no_puede_sacar_usdc_del_contrato_por_el_token`](../contracts/garantia/src/test.rs#L759), [`un_intruso_no_puede_usar_el_approve_del_inquilino`](../contracts/garantia/src/test.rs#L770) y [`nadie_acuna_recibos_por_fuera_del_contrato`](../contracts/garantia/src/test.rs#L789) | `bash scripts/contratos.sh test`; además, tres intentos rechazados en Testnet en [`docs/testnet.md`](testnet.md) |
-| Página de transparencia con el saldo y los movimientos enlazados a Stellar Expert | [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) ([`Transparencia.tsx`](../frontend/src/Transparencia.tsx)): saldo, totales, recibos en circulación y cada movimiento con su link "Ver" | Abrirla sin conectar nada; cada fila abre la transacción en Stellar Expert |
+| Página de transparencia con el saldo y los movimientos enlazados a Stellar Expert | [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) ([`Transparencia.tsx`](../frontend/src/pantallas/Transparencia.tsx)): saldo, totales, recibos en circulación y cada movimiento con su link "Ver" | Abrirla sin conectar nada; cada fila abre la transacción en Stellar Expert |
 | El contrato en Testnet y el frontend en el repositorio | [Contrato en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CABJM6IQVYFISBLXLNZKPFQOOOS2JZJ5ZSLQPAPGG7WUK7BB55UYMPZK) y [`frontend/`](../frontend/) | La web publicada lee ese contrato |
 | README con el problema, para quién es y por qué el dinero se mueve así | Arriba: "El problema" y "Para quién es"; abajo: "Por qué blockchain" | — |
 
@@ -88,7 +88,7 @@ flowchart LR
 
 Lecturas sin firmar: `config`, `obtener`, `acuerdo`, `valor_actual`, `cantidad`, `totales`, `retirable` e `historial`, que muestra las garantías cerradas de cada inquilino e inmobiliaria.
 
-**Resultados:** cuatro casos reales en Testnet, el 20/12/2026: 2.500 USDC depositados, 330 pagados a propietarios (150 por acta, 100 por laudo y 80 por acuerdo) y el resto devuelto a inquilinos, con el 1 % que rindió el vault mientras estaban guardados. El caso 4 terminó antes de lo pactado, con las dos firmas. Los intentos sin permiso contra la red fueron rechazados. Queda abierta una garantía de 500 USDC, para ver plata guardada en Transparencia. 73 tests de contrato en verde. La revisión de seguridad y de la web está en [`docs/auditoria.md`](auditoria.md).
+**Resultados:** cuatro casos reales en Testnet, el 20/12/2026: 2.500 USDC depositados, 330 pagados a propietarios (150 por acta, 100 por laudo y 80 por acuerdo) y el resto devuelto a inquilinos, con el 1 % que rindió el vault mientras estaban guardados. El caso 4 terminó antes de lo pactado, con las dos firmas. Los intentos sin permiso contra la red fueron rechazados. Queda abierta una garantía de 500 USDC, para ver plata guardada en Transparencia. 77 tests de contrato en verde. La revisión de seguridad y de la web está en [`docs/auditoria.md`](auditoria.md).
 
 ## Por qué blockchain
 
@@ -106,7 +106,7 @@ Sin la cadena, el depósito sigue en manos de una de las partes o de un tercero 
 Contratos, con Docker (en Windows, Control de aplicaciones puede bloquear `cargo test` nativo):
 
 ```bash
-bash scripts/contratos.sh test     # compila los wasm y corre los 73 tests
+bash scripts/contratos.sh test     # compila los wasm y corre los 77 tests
 bash scripts/contratos.sh build    # deja los wasm optimizados en wasm/
 ```
 
@@ -146,9 +146,9 @@ Friendbot, agrega la línea de confianza de USDC y enlaza el [faucet de Circle](
 ```
 contracts/garantia       contrato de garantías y sus 47 tests
 contracts/recibo         token recibo rDEPO (SEP-41, no transferible) y su test
-contracts/vault          vault con shares y accrue, y sus 10 tests
+contracts/vault          vault con shares y accrue, y sus 13 tests
 contracts/inversor       invierte en el vault y lee la posición, y sus 7 tests
-contracts/puente         invierte los depósitos en el vault, y sus 6 tests
+contracts/puente         invierte los depósitos en el vault, y sus 7 tests
 contracts/boveda-prueba  bóveda de rendimiento simulada, solo para tests, y sus 2 tests
 frontend/                web (React, Vite, Stellar Wallets Kit) con la sección Transparencia
 scripts/                 Docker, despliegue y casos en Testnet

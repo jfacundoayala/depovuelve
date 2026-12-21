@@ -1,13 +1,13 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, TrendingUp } from "lucide-react";
-import { Edificio, MESES, encendidos } from "./Edificio";
-import { ListaPestanas, Panel, Pestana, Pestanas } from "./ui/pestanas";
-import { EXPLORADOR, aUnidad, corta, fecha, lectura, mensajeDeError, usdc } from "./stellar";
+import { Edificio, MESES, encendidos } from "../ui/Edificio";
+import { ListaPestanas, Panel, Pestana, Pestanas } from "../ui/pestanas";
+import { EXPLORADOR, aUnidad, corta, fecha, lectura, mensajeDeError, usdc } from "../stellar";
 import {
   INVERSOR_ID, PUENTE_ID, VAULT_ID, apyEstimado, centavos, gananciaAnual, movimientosVault, preciosPorMes, sharesPor, vault, type EstadoVault, type MovimientoVault, type Posicion,
-} from "./vault";
+} from "../dominio/vault";
 
-const GraficoPrecio = lazy(() => import("./ui/grafico"));
+const GraficoPrecio = lazy(() => import("../ui/grafico"));
 
 type Datos = { estado: EstadoVault; precio: bigint; admin: string; posicion?: Posicion; saldo?: bigint };
 type Props = { yo?: string; version: number; alCambiar: () => void; alProbar?: () => void };

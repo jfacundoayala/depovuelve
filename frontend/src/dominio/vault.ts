@@ -1,9 +1,9 @@
 // Rendimiento del depósito: la web invierte a través del contrato inversor y
 // lee los números generales del vault.
 import { Contract, scValToNative } from "@stellar/stellar-sdk/base";
-import garantia from "./contrato.json";
-import ids from "./vault.json";
-import { arg, enviarSoroban, eventosDe, leer } from "./stellar";
+import garantia from "../contrato.json";
+import ids from "../vault.json";
+import { arg, enviarSoroban, eventosDe, leer } from "../stellar";
 
 export const VAULT_ID: string = ids.vault;
 export const INVERSOR_ID: string = ids.inversor;

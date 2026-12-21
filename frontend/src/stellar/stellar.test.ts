@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Address, Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
-import "./polyfill";
-import { aMovimiento, aUnidad, claveEvento, usdc } from "./stellar";
+import "../polyfill";
+import { aMovimiento, aUnidad, claveEvento, usdc } from ".";
 
 const sym = (s: string) => xdr.ScVal.scvSymbol(s);
 const u64 = (n: number) => nativeToScVal(BigInt(n), { type: "u64" });

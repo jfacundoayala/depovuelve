@@ -13,10 +13,10 @@ import {
   usdc,
   type Config,
   type Terminos,
-} from "./stellar";
-import { HistorialDe } from "./Historial";
-import { documentoDeEjemplo, type RolDemo } from "./demo";
-import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
+} from "../stellar";
+import { HistorialDe } from "../ui/Historial";
+import { documentoDeEjemplo, type RolDemo } from "../dominio/demo";
+import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "../dominio/cambio";
 
 type Unidad = "minutos" | "dias";
 const SEG: Record<Unidad, number> = { minutos: 60, dias: 86_400 };

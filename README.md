@@ -47,6 +47,10 @@ flowchart LR
 
 El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que ves se puede retirar.
 
+### Arquitectura
+
+Cinco contratos sin `upgrade`, una web estática y ningún servidor propio. En **[docs/arquitectura.md](docs/arquitectura.md)** están los diagramas, las reglas que se prueban, las decisiones con su costo y el camino a mainnet.
+
 ### La consigna
 
 | Pide | Está en |
@@ -55,7 +59,7 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 | Otro contrato que invierte, con `#[contractclient]` y `try_` | [`contracts/inversor`](contracts/inversor/src/lib.rs) |
 | Test: invertís, corre `accrue` y la posición sube | [`invierte_corre_accrue_y_la_posicion_sube`](contracts/inversor/src/test.rs) |
 | Test: algo falla | [`si_el_vault_falla_la_plata_no_se_mueve`](contracts/inversor/src/test.rs) |
-| Invertir y ver posición, precio y APY | [`Rendimiento.tsx`](frontend/src/Rendimiento.tsx) |
+| Invertir y ver posición, precio y APY | [`Rendimiento.tsx`](frontend/src/pantallas/Rendimiento.tsx) |
 | Video de 60 segundos: invertir, `accrue` y la posición sube | [`docs/vault.mp4`](docs/vault.mp4) |
 
 <p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault: la posición, el precio por share, el APY estimado, la ganancia estimada en un año, el edificio con un piso encendido y el formulario para invertir" width="100%" /></p>
@@ -65,7 +69,7 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 - **Real:** los contratos, las transacciones y el interés que paga el admin, en USDC de prueba.
 - **Simulado:** el ritmo. Lo decide el admin; no hay un mercado detrás.
 - **APY estimado:** toma cada `accrue` como un mes y repite ese ritmo un año, `precio^(12 / accrues) - 1`. Con `accrue(5)` da 79,59 %. Es un supuesto para la simulación, no un rendimiento observado.
-- **Sin auditoría externa.** La revisión propia está en [`docs/auditoria.md`](docs/auditoria.md).
+- **Sin auditoría externa.** Hay una [revisión propia](docs/auditoria.md) y un [modelo de amenazas](docs/amenazas.md).
 
 ## Cómo correrlo
 
@@ -75,10 +79,16 @@ La web, con Node.js 22:
 cd frontend && npm install && npm run dev
 ```
 
-Los 73 tests de los contratos, con Docker:
+Los 77 tests de los contratos, con Docker. Cuatro arman cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
 
 ```bash
 bash scripts/contratos.sh test
+```
+
+Un control de los contratos publicados: que las cuentas cierren entre ellos y cuántos días de renta les quedan:
+
+```bash
+cd frontend && npm run salud
 ```
 
 Tu propio vault en Testnet, con Docker y el [CLI de Stellar](https://developers.stellar.org/docs/tools/cli):
@@ -120,9 +130,9 @@ En Stellar, lo que guarda un contrato paga renta por el tiempo que vive (su TTL)
 contracts/vault, inversor                   el vault y el contrato que invierte en él
 contracts/puente                            invierte en el vault el depósito de la garantía
 contracts/garantia, recibo, boveda-prueba   la garantía, su recibo y una bóveda para tests
-frontend/                                   la web: React, Vite, Tailwind, Radix y Recharts
+frontend/                                   la web: React, Vite, Tailwind y Radix
 scripts/                                    tests, despliegue y recorridos en Testnet
-docs/                                       semana 4, diseño, auditoría y negocio
+docs/                                       arquitectura, amenazas, auditoría, diseño, semana 4 y negocio
 ```
 
 Hecho por Juan Facundo Ayala ([@jfacundoayala](https://github.com/jfacundoayala)), diciembre de 2026.

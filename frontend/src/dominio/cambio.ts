@@ -5,7 +5,7 @@
 // Ministerio de Hacienda, pero su API solo responde desde Costa Rica. Si no
 // responde, se usa una referencia pública y la web avisa que es aproximada.
 
-import { UNIDAD } from "./stellar";
+import { UNIDAD } from "../stellar";
 
 export type TipoDeCambio = { venta: number; fuente: "bccr" | "referencia" };
 

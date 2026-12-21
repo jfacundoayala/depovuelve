@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Keypair } from "@stellar/stellar-sdk";
-import "./polyfill";
+import "../polyfill";
 import { parsearDemo, serializarDemo, type EstadoDemo } from "./demo";
 
 const claves = () => ({
