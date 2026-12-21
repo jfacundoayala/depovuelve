@@ -49,6 +49,8 @@ Lo que importa es el USDC guardado y que las reglas de salida se cumplan. La web
 | **I** | Robo de la clave de «Probar sin billetera» | Es una clave de Testnet, sin valor, que no sale del navegador | No se debe usar ese modo con plata real |
 | **D** Trabar | Una parte que no contesta | Cada etapa tiene un plazo y una salida que ejecuta cualquiera | |
 | **D** | Un pago que no puede entrar y frena el cierre | `try_transfer`: el pago queda retenido y el cierre sigue | Ver P-01 en la auditoría |
+| **T** | Una pérdida del vault se lleva los depósitos de los alquileres | Cada garantía elige si se invierte, y lo firman las dos partes. Las que no invierten tienen su plata en el contrato, aparte | Quien elige invertir acepta el riesgo del vault |
+| **S** | Mover las shares de otro en el vault de Blend | `require_auth` de quien opera y, si no es el dueño, un permiso con monto y vencimiento (`approve`) | Quien da un permiso grande confía en esa cuenta hasta que vence |
 | **D** | El pool de Blend queda sin plata libre | El retiro se rechaza entero y las shares quedan como estaban. Se puede retirar una parte | Hay que esperar a que devuelvan. Los alquileres no se invierten ahí |
 | **D** | Los datos se archivan por falta de renta | Las operaciones renuevan el plazo, y `extender` lo renueva cualquiera. `npm run salud` avisa cuántos días quedan | Lo archivado se restaura pagando |
 | **D** | Circle congela el contrato | Nada: es una propiedad del USDC | Riesgo aceptado del token |
@@ -58,6 +60,7 @@ Lo que importa es el USDC guardado y que las reglas de salida se cumplan. La web
 ## Dependencias
 
 - **Web:** `npm audit` marca avisos en librerías que trae el kit de billeteras (`@creit.tech/stellar-wallets-kit`), por sus conectores para otras redes. Hoy no hay una versión del kit que los resuelva sin volver a la 1.x. El kit se baja solo al tocar «Conectar».
+- **Contratos:** ninguna de las librerías con vulnerabilidades conocidas (`cargo audit`) entra en el `.wasm`. El detalle, en la [sección 12](auditoria.md#12-librerías-accesibilidad-y-sep-56-21122026) de la auditoría.
 - **Claves:** `gitleaks` revisa toda la historia del repo en cada cambio.
 
 ## Lista del Stellar Community Fund para estar listo para auditar

@@ -64,7 +64,7 @@ Después: alquileres de temporada en dólares y propietarios que alquilan direct
 | Moneda | USDC de Circle, el mismo en Testnet y en mainnet |
 | Entrada y salida de dólares | Rampas que lleven dólares bancarios a USDC en Stellar **[S: relevar opciones y comisiones en Costa Rica]** |
 | Facilidad de uso | Wallets con passkeys y avisos de cada vencimiento |
-| Rendimiento | Recién en mainnet, con Blend, opcional por garantía y avisando el riesgo |
+| Rendimiento | Opcional por garantía, a elección de las partes y avisando el riesgo. Con interés real, recién en mainnet |
 
 ## 7. Qué tenemos que validar primero
 

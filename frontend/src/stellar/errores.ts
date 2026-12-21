@@ -16,7 +16,7 @@ const ERRORES: Record<number, string> = {
   13: "Falta la huella del documento.",
   14: "No hay nada para retirar.",
   15: "Esa cuenta no es parte de esta garantía.",
-  16: "No hay una propuesta de acuerdo abierta.",
+  16: "No hay una propuesta abierta: puede que la otra parte la haya retirado.",
   17: "La propuesta cambió: revisá el monto y el documento.",
   18: "La propuesta es de tu lado: la tiene que aceptar la otra parte.",
   19: "La tarifa del contrato no es válida.",
@@ -25,6 +25,7 @@ const ERRORES: Record<number, string> = {
   22: "La bóveda no aceptó el depósito.",
   23: "La cuenta está congelada por el emisor del USDC: solo puede cobrar en ella misma.",
   24: "El contrato no tiene su configuración. Avisá al equipo de DepoVuelve.",
+  25: "Este contrato no tiene un vault donde invertir el depósito.",
   101: "El monto tiene que ser mayor que cero.",
   102: "No tenés esa cantidad de shares invertidas.",
   103: "El vault rechazó la operación. Tu plata no se movió.",
@@ -36,6 +37,8 @@ const ERRORES: Record<number, string> = {
   204: "El porcentaje tiene que estar entre 1 y 100.",
   205: "Lo mínimo es 1 share. Poné un poco más, o retirá todo.",
   206: "Blend no aceptó la operación: puede que no tenga plata libre ahora. Tu plata no se movió.",
+  207: "Falta el permiso del dueño de esas shares, o no alcanza.",
+  208: "Ese permiso vence en una fecha que ya pasó.",
 };
 
 export function mensajeDeError(e: unknown): string {

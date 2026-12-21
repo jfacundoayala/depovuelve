@@ -66,6 +66,8 @@ export const accion = {
     llamar(quien, "proponer_fin", arg.u64(id), arg.direccion(quien), arg.u64(fin)),
   aceptarFin: (quien: string, id: number, fin: bigint) =>
     llamar(quien, "aceptar_fin", arg.u64(id), arg.direccion(quien), arg.u64(fin)),
+  /** Da de baja la propuesta de fecha: la retira quien la hizo o la rechaza la otra parte. */
+  cancelarFin: (quien: string, id: number) => llamar(quien, "cancelar_fin", arg.u64(id), arg.direccion(quien)),
   reclamar: (quien: string, id: number, rubros: Rubro[]) => llamar(quien, "reclamar", arg.u64(id), arg.rubros(rubros)),
   aceptarReclamo: (quien: string, id: number) => llamar(quien, "aceptar_reclamo", arg.u64(id)),
   disputar: (quien: string, id: number) => llamar(quien, "disputar", arg.u64(id)),

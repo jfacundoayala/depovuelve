@@ -59,6 +59,9 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
   const [actaArchivo, setActaArchivo] = useState<File>();
   const [acta, setActa] = useState<Uint8Array>();
   const [config, setConfig] = useState<Config>();
+  /** Si este despliegue deja elegir. Los anteriores invierten siempre que tengan vault. */
+  const [seElige, setSeElige] = useState(false);
+  const [invertir, setInvertir] = useState(true);
   const [permiso, setPermiso] = useState<bigint>();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
@@ -66,6 +69,7 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
 
   useEffect(() => {
     lectura.config().then(setConfig).catch(() => undefined);
+    lectura.totales().then((t) => setSeElige(t.invertido !== undefined)).catch(() => undefined);
     tipoDeCambio().then(setTc);
   }, []);
 
@@ -139,6 +143,7 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
     return {
       propietario: prop,
       inquilino: inq,
+      ...(seElige && { invertir: invertir && !!config?.boveda }),
       mediador: med,
       arbitro: arb,
       monto: m,
@@ -250,6 +255,26 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
           mientras dura el alquiler, al volver el depósito alcanza para menos colones de los que puso, y si se deprecia,
           para más.
         </small>
+        {seElige && config?.boveda && (
+          <fieldset>
+            <legend>Mientras dura el alquiler, el depósito</legend>
+            <label className="opcion">
+              <input type="radio" name="invertir" checked={invertir} onChange={() => setInvertir(true)} />
+              <span>
+                Rinde en el vault
+                <small>El interés es del inquilino. Si el vault pierde, la pérdida también es suya.</small>
+              </span>
+            </label>
+            <label className="opcion">
+              <input type="radio" name="invertir" checked={!invertir} onChange={() => setInvertir(false)} />
+              <span>
+                Queda quieto en el contrato
+                <small>No gana ni pierde: al final está el mismo monto que entró.</small>
+              </span>
+            </label>
+            <small>El inquilino lo ve antes de depositar y firma lo mismo. Después nadie lo puede cambiar.</small>
+          </fieldset>
+        )}
         {masDeUnMes && <p className="nota">El depósito supera un mes de alquiler.</p>}
 
         <fieldset>
@@ -329,9 +354,9 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
             {ocupado ? "Firmando…" : tarifa > 0n ? "2. Crear garantía" : "Crear garantía"}
           </button>
         </div>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         {hecho && (
-          <p className="ok">
+          <p className="ok" role="status">
             Garantía N.º {hecho.id} creada.{" "}
             <a href={`${EXPLORADOR}/tx/${hecho.hash}`} target="_blank" rel="noreferrer">
               Ver la transacción
