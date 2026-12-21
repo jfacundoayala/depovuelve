@@ -1,16 +1,17 @@
-import { useMemo, useState } from "react";
-import { simular } from "../dominio/simulador";
+import { simular, type MesSimulado } from "../dominio/simulador";
 import { centavos } from "../dominio/vault";
 import { usdc } from "../stellar";
 
 const MESES = 12;
 const MONTO = 100n * 10_000_000n;
 
+/** Los 12 meses de 100 USDC a ese ritmo. */
+export const serieDe = (porcentaje: number) => simular(MONTO, porcentaje, MESES);
+
+type Props = { serie: MesSimulado[]; mes: number; alMes: (n: number) => void; porcentaje: number; alPorcentaje: (n: number) => void };
+
 /** El ejemplo de la consigna, para mover con la mano. Cuenta en el navegador: no firma ni lee nada. */
-export function Simulador() {
-  const [porcentaje, setPorcentaje] = useState(5);
-  const [mes, setMes] = useState(1);
-  const serie = useMemo(() => simular(MONTO, porcentaje, MESES), [porcentaje]);
+export function Simulador({ serie, mes, alMes, porcentaje, alPorcentaje }: Props) {
   const hoy = serie[mes];
   const techo = Number(serie[MESES].valor);
   const alto = (n: bigint) => `${(Number(n) / techo) * 100}%`;
@@ -22,13 +23,13 @@ export function Simulador() {
           <span className="flex justify-between gap-3">
             Meses que pasaron <output>{mes}</output>
           </span>
-          <input type="range" min={0} max={MESES} value={mes} onChange={(e) => setMes(Number(e.target.value))} />
+          <input type="range" min={0} max={MESES} value={mes} onChange={(e) => alMes(Number(e.target.value))} />
         </label>
         <label>
           <span className="flex justify-between gap-3">
             Lo que rinde cada mes <output>{porcentaje} %</output>
           </span>
-          <input type="range" min={1} max={10} value={porcentaje} onChange={(e) => setPorcentaje(Number(e.target.value))} />
+          <input type="range" min={1} max={10} value={porcentaje} onChange={(e) => alPorcentaje(Number(e.target.value))} />
         </label>
         <dl className="border-t border-linea pt-5 text-base!">
           <dt>Tus shares (no cambian)</dt>
@@ -52,7 +53,7 @@ export function Simulador() {
           {serie.map((m) => (
             <div
               key={m.mes}
-              onPointerDown={() => setMes(m.mes)}
+              onPointerDown={() => alMes(m.mes)}
               className={`flex h-full cursor-pointer flex-col justify-end transition-opacity ${m.mes > mes ? "opacity-25" : ""}`}
             >
               <div className="bg-luz transition-[height] duration-300" style={{ height: alto(m.ganancia) }} />

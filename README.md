@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/portada.png" alt="DepoVuelve: invertís USDC en un vault de Stellar y ves crecer tu posición" width="100%" /></p>
+<p align="center"><img src="docs/img/portada.png" alt="La portada de DepoVuelve: una ciudad al atardecer y un edificio con seis pisos encendidos. 100 USDC pasan a 134,01 en seis meses simulados" width="100%" /></p>
 
 <p align="center">
   <a href="https://github.com/jfacundoayala/depovuelve/actions/workflows/contrato.yml"><img src="https://github.com/jfacundoayala/depovuelve/actions/workflows/contrato.yml/badge.svg" alt="Tests del contrato" /></a>
@@ -73,7 +73,7 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 
 Cinco contratos sin `upgrade`, una web estática y ningún servidor propio. En **[docs/arquitectura.md](docs/arquitectura.md)** están los diagramas, las reglas que se prueban, las decisiones con su costo y el camino a mainnet.
 
-<p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault: la posición, el precio por share, el APY estimado, la ganancia estimada en un año, el edificio con un piso encendido y el formulario para invertir" width="100%" /></p>
+<p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault con 100 USDC invertidos: la posición, el edificio con dos pisos encendidos, el formulario para invertir y, abajo, el precio por share y el APY estimado" width="100%" /></p>
 
 ### Qué puede salir mal
 

@@ -160,7 +160,7 @@ export default function App() {
 
   return (
     <>
-      <header className="barra">
+      <header className={ruta === "rendimiento" ? "barra de-noche" : "barra"}>
         <div className="barra-adentro">
         <a className="marca" href="#/rendimiento">
           <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width={36} height={36} />

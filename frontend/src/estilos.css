@@ -10,7 +10,7 @@
   --color-petroleo: #0e5663;
   --color-petroleo-osc: #0a414b;
   --color-petroleo-claro: #e1edef;
-  --color-noche: #192127;
+  --color-noche: #081f27;
   --color-niebla: #aab6bd;
   --color-luz: #edbe6c;
   --color-falla: #b4231c;
@@ -139,7 +139,7 @@
   .cifra { padding: 1.1rem 1.5rem; display: grid; gap: 0.1rem; border-bottom: 1.5px solid var(--color-fondo); border-right: 1.5px solid var(--color-fondo); }
   .cifra span { color: var(--color-suave); font-size: 0.92rem; }
   .cifra strong { font-size: 1.6rem; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
-  .cifra.principal { grid-column: 1 / -1; background: var(--color-noche); color: #fff; padding: 1.8rem 1.5rem; border: 0; }
+  .cifra.principal { grid-column: 1 / -1; background: linear-gradient(100deg, #082b36, #0e5663 70%, #2a6468); color: #fff; padding: 1.8rem 1.5rem; border: 0; }
   .cifra.principal span, .cifra.principal a { color: var(--color-niebla); }
   .cifra.principal strong { font-size: clamp(2.6rem, 7vw, 4.4rem); font-weight: 300; letter-spacing: -0.045em; line-height: 1.1; }
 
@@ -159,11 +159,41 @@
 
   /* De noche: el vault */
   .escena-noche { background: var(--color-noche); color: #fff; overflow: hidden; }
+  .cielo { position: relative; isolation: isolate; background: linear-gradient(#082b36 0%, #0c4350 34%, #235c63 56%, #a98a62 73%, #e9ad62 86%); }
+  .ciudad { position: absolute; z-index: -1; left: 0; bottom: 0; width: 100%; height: 26rem; }
+  .c-lejos { fill: #3c6a6b; } .c-cerca { fill: #255159; } .c-casa { fill: #0f3640; }
+  .c-ventana { fill: #1c4852; transition: fill 0.6s; } .c-ventana.prendida { fill: var(--color-luz); }
+  .piso-calle { position: relative; background: #0a2730; }
+  .boton-luz { background: var(--color-luz); color: #21190a; }
+  .boton-luz:hover:not(:disabled) { background: #f7d391; }
+  .boton-vidrio { background: rgb(255 255 255 / 0.12); color: #fff; }
+  .boton-vidrio:hover { background: rgb(255 255 255 / 0.2); }
+  .piso-calle input[type="range"] { accent-color: var(--color-luz); }
+  .edificio-vivo { position: relative; cursor: pointer; user-select: none; }
+  .cartel { position: absolute; right: 85%; transform: translateY(-50%); display: grid; line-height: 1.1; white-space: nowrap; background: var(--color-luz); color: #21190a; padding: 0.45rem 0.8rem 0.5rem; border-radius: 8px 0 0 8px; transition: top 0.35s ease-out; pointer-events: none; }
+  .cartel strong { font-size: 1.45rem; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .cartel span { font-size: 0.88rem; }
+  .portada-garantias { margin: -2.5rem calc(50% - 50vw) 2.2rem; background: linear-gradient(100deg, #082b36, #0e5663 70%, #2a6468); color: #fff; }
+
+  /* La casa de cada garantía */
+  .casita { display: block; width: calc(100% + 2.8rem); max-width: none; height: 8.6rem; margin: -1.4rem -1.4rem 0; border-radius: 16px 16px 0 0; }
+  .casita.de-noche { background: linear-gradient(#0b3a46, #2a6468 70%, #c4935a); --cerro: #1f5660; --pared: #f0e4cd; --techo: #0a2730; --vidrio: var(--color-luz); --puerta: #0e5663; --copa: #134049; --suelo: #0a2730; --astro: #f7dda8; --marco: #0a2730; --llave: var(--color-luz); }
+  .casita.de-dia { background: linear-gradient(#cfe1e4, #eaf1f1); --cerro: #b4cdd1; --pared: #fff; --techo: #7fa5ac; --vidrio: #c3d3da; --puerta: #9ab8bd; --copa: #9dbdbf; --suelo: #a9c3c7; --astro: #f3d394; --marco: #fff; --llave: #15202b; }
+  .estado-Cancelada .casita { filter: grayscale(1); }
+  .k-cerro { fill: var(--cerro); } .k-pared { fill: var(--pared); } .k-techo { fill: var(--techo); } .k-vidrio { fill: var(--vidrio); } .k-puerta { fill: var(--puerta); }
+  .k-copa { fill: var(--copa); } .k-tronco { stroke: var(--copa); stroke-width: 3; } .k-suelo { fill: var(--suelo); } .k-astro { fill: var(--astro); } .k-marco { stroke: var(--marco); stroke-width: 2; }
+  circle.k-llave { fill: var(--llave); } path.k-llave { stroke: var(--llave); stroke-width: 1.8; fill: none; }
+
+  .barra.de-noche { background: #082b36; border-color: #082b36; color: #fff; }
+  .barra.de-noche nav a { color: var(--color-niebla); }
+  .barra.de-noche nav a:hover, .barra.de-noche nav a.activa { color: #fff; }
+  .barra.de-noche button { background: #fff; color: var(--color-tinta); box-shadow: none; }
+  .barra.de-noche button:hover:not(:disabled) { background: #dfe6e9; }
   .cifra-grande { font-weight: 300; letter-spacing: -0.055em; line-height: 1; font-variant-numeric: tabular-nums; }
 
   /* Edificio, de día y de noche */
   .edificio { --frente: #fff; --lado: #dbe3e7; --losa: #b4c1c8; --vidrio: #c3d3da; --vidrio-lado: #b2c3cb; --marco: #fff; --reja: #8797a0; --zocalo: #22303a; --zocalo-lado: #18232b; --hall: #dfe9ec; --copa: #a3bfc1; --calle: #8797a0; display: block; }
-  .edificio.noche { --frente: #35424c; --lado: #27323a; --losa: #4b5a65; --vidrio: #202a31; --vidrio-lado: #1d262c; --marco: #35424c; --reja: #65757f; --zocalo: #2a363f; --zocalo-lado: #212b32; --hall: var(--color-luz); --copa: #2b3b40; --calle: #53626d; }
+  .edificio.noche { --frente: #21505b; --lado: #143a44; --losa: #3d7480; --vidrio: #0d313b; --vidrio-lado: #0c2b34; --marco: #21505b; --reja: #6a99a2; --zocalo: #0c2e37; --zocalo-lado: #092329; --hall: var(--color-luz); --copa: #16444e; --calle: #2c5963; }
   .e-frente { fill: var(--frente); } .e-lado { fill: var(--lado); } .e-losa { fill: var(--losa); }
   .e-vidrio { fill: var(--vidrio); } .e-vidrio-lado { fill: var(--vidrio-lado); } .e-marcado { fill: var(--color-petroleo); }
   .e-marco { stroke: var(--marco); stroke-width: 1.6; } .e-reja { stroke: var(--reja); stroke-width: 1; fill: none; }
@@ -184,6 +214,7 @@
   .pregunta p { padding: 0 2.5rem 1.2rem 0; color: var(--color-suave); max-width: 68ch; }
 }
 
+#root { overflow-x: clip; }
 #root > footer { background: var(--color-noche); color: var(--color-niebla); }
 
 @media (max-width: 60rem) {
@@ -198,6 +229,9 @@
   .barra nav { gap: 1.4rem; }
   .barra nav a { padding: 0.3rem 0; }
   .pagina { padding: 1.8rem 1rem 3rem; }
+  .portada-garantias { margin-top: -1.8rem; }
+  .cartel { right: 82%; padding: 0.35rem 0.55rem; }
+  .cartel strong { font-size: 1.15rem; }
   .franja { padding: 2.8rem 1.25rem; }
   .formulario { padding: 1.2rem; }
   .tarjetas { grid-template-columns: minmax(0, 1fr); }
