@@ -279,7 +279,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
           <div className="relative mx-auto grid max-w-[74rem] items-end gap-x-10 px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
             <div className="self-center pt-12 pb-8 lg:pt-16 lg:pb-14">
               <h1 className="cifra-grande text-[clamp(3rem,6.6vw,5.4rem)]! leading-[0.98]! tracking-[-0.05em]!">Que tu plata no quede a oscuras</h1>
-              <p className="mt-6 max-w-[40ch] text-xl text-[#d5e2e4]">
+              <p className="mt-6 max-w-[40ch] text-xl text-[#eaf1f2]">
                 Invertís USDC y recibís shares. Cada mes que el vault rinde se enciende un piso, y tus shares valen más.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">

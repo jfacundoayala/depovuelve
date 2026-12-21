@@ -100,6 +100,7 @@ fn terminos(t: &T) -> Terminos {
     Terminos {
         propietario: t.propietario.clone(),
         inquilino: t.inquilino.clone(),
+        invertir: t.boveda.is_some(),
         mediador: t.mediador.clone(),
         arbitro: t.arbitro.clone(),
         monto: MONTO,
@@ -169,8 +170,10 @@ fn reclamada(t: &T, monto: i128) -> u64 {
 fn cuadra(t: &T) {
     let tot = t.c.totales();
     assert_eq!(t.recibo.total(), tot.en_guarda);
+    // Lo que no está invertido está en el contrato, siempre.
+    assert!(t.usdc.balance(&t.c.address) >= tot.en_guarda - tot.invertido);
     if t.boveda.is_none() {
-        assert!(t.usdc.balance(&t.c.address) >= tot.en_guarda);
+        assert_eq!(tot.invertido, 0);
     }
 }
 
@@ -1236,4 +1239,121 @@ fn al_cerrar_se_borra_la_propuesta_de_fecha() {
     assert!(t.c.fin_propuesto(&id).is_some());
     t.c.liberar(&id);
     assert!(t.c.fin_propuesto(&id).is_none());
+}
+
+/// Quien propuso otra fecha la puede retirar, y la otra parte la puede rechazar.
+#[test]
+fn una_propuesta_de_fecha_se_da_de_baja() {
+    let t = setup();
+    let id = activa(&t);
+    let otra = FIN + 30 * DIA;
+    assert_eq!(
+        t.c.try_cancelar_fin(&id, &t.inquilino),
+        Err(Ok(Error::SinAcuerdo))
+    );
+    for quien in [&t.inquilino, &t.administra] {
+        t.c.proponer_fin(&id, &t.inquilino, &otra);
+        // Un tercero no.
+        assert_eq!(
+            t.c.try_cancelar_fin(&id, &t.arbitro),
+            Err(Ok(Error::NoEsParte))
+        );
+        t.c.cancelar_fin(&id, quien);
+        assert!(t.c.fin_propuesto(&id).is_none());
+        assert_eq!(
+            t.c.try_aceptar_fin(&id, &t.administra, &otra),
+            Err(Ok(Error::SinAcuerdo))
+        );
+    }
+    assert_eq!(t.c.obtener(&id).terminos.fin, FIN);
+    // Sin la firma de quien dice darla de baja, no pasa nada.
+    t.c.proponer_fin(&id, &t.inquilino, &otra);
+    t.env.set_auths(&[]);
+    assert!(t.c.try_cancelar_fin(&id, &t.administra).is_err());
+    assert!(t.c.fin_propuesto(&id).is_some());
+}
+
+// ------------------------------------------- invertir o no, a elección
+
+/// Crea y deposita una garantía que elige si se invierte.
+fn activa_eligiendo(t: &T, invertir: bool) -> u64 {
+    let x = Terminos {
+        invertir,
+        ..terminos(t)
+    };
+    t.usdc
+        .approve(&t.administra, &t.c.address, &TARIFA, &vence(t));
+    let id = t.c.crear(&t.administra, &x);
+    aprobar(t, MONTO);
+    t.c.depositar(&id, &x);
+    id
+}
+
+#[test]
+fn sin_invertir_el_deposito_queda_en_el_contrato_y_ni_gana_ni_pierde() {
+    let t = armar(true);
+    let b = t.boveda.as_ref().unwrap();
+    let quieta = activa_eligiendo(&t, false);
+    assert_eq!(t.usdc.balance(&t.c.address), MONTO);
+    assert_eq!(t.usdc.balance(&b.address), 0);
+    assert_eq!(t.c.obtener(&quieta).cuotas, 0);
+
+    let invertida = activa_eligiendo(&t, true);
+    let tot = t.c.totales();
+    assert_eq!((tot.en_guarda, tot.invertido), (2 * MONTO, MONTO));
+
+    // La bóveda pierde casi todo: solo le toca a la que eligió invertir.
+    b.perder(&(2_400 * USDC));
+    assert_eq!(t.c.valor_actual(&quieta), MONTO);
+    assert_eq!(t.c.valor_actual(&invertida), 100 * USDC);
+    t.c.liberar(&invertida);
+    cuadra(&t);
+    assert_eq!(t.usdc.balance(&t.inquilino), 100 * USDC);
+    t.c.liberar(&quieta);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + 100 * USDC);
+    assert_eq!(t.c.obtener(&quieta).rendimiento, 0);
+    let tot = t.c.totales();
+    assert_eq!((tot.en_guarda, tot.invertido), (0, 0));
+}
+
+#[test]
+fn sin_invertir_el_reclamo_parcial_paga_en_el_acto() {
+    let t = armar(true);
+    let id = activa_eligiendo(&t, false);
+    ir_a(&t, FIN);
+    t.c.reclamar(&id, &danos(&t, 300 * USDC, 2));
+    // Lo no reclamado sale entero del contrato, sin pasar por la bóveda.
+    assert_eq!(t.usdc.balance(&t.inquilino), 2 * MONTO - 300 * USDC);
+    cuadra(&t);
+    t.c.aceptar_reclamo(&id);
+    assert_eq!(t.usdc.balance(&t.propietario), 300 * USDC);
+    cuadra(&t);
+}
+
+/// La elección es parte de lo que firman los dos: nadie la cambia solo.
+#[test]
+fn invertir_lo_firman_las_dos_partes() {
+    let t = armar(true);
+    let id = creada(&t);
+    aprobar(&t, MONTO);
+    let x = Terminos {
+        invertir: false,
+        ..terminos(&t)
+    };
+    assert_eq!(
+        t.c.try_depositar(&id, &x),
+        Err(Ok(Error::TerminosDistintos))
+    );
+}
+
+#[test]
+fn sin_boveda_no_se_puede_elegir_invertir() {
+    let t = setup();
+    let x = Terminos {
+        invertir: true,
+        ..terminos(&t)
+    };
+    t.usdc
+        .approve(&t.administra, &t.c.address, &TARIFA, &vence(&t));
+    assert_eq!(t.c.try_crear(&t.administra, &x), Err(Ok(Error::SinBoveda)));
 }

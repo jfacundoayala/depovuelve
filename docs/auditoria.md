@@ -235,7 +235,7 @@ Lo nuevo son pruebas, controles, documentos y la web separada en capas.
 | Lighthouse 13 (Google), web publicada | Celular 97 · 100 · 100 · 100. Escritorio 99 · 100 · 100 · 100 |
 | `gitleaks` | 85 commits, sin claves filtradas |
 | `npm audit --omit=dev` | 29 avisos (8 altos), todos por librerías del kit de billeteras. El único arreglo que ofrece es volver a la versión 1.9.2 |
-| `cargo audit` | 4 avisos de vulnerabilidad y 14 advertencias en las dependencias de Rust. **Pendiente:** ver cuáles son y si llegan al contrato compilado |
+| `cargo audit` | 4 avisos de vulnerabilidad y 14 advertencias en las dependencias de Rust. Revisados en la [sección 12](#12-librerías-accesibilidad-y-sep-56-21122026) |
 | `npm run salud` | Las cuentas del vault, el puente, la garantía y los recibos cierran entre sí. Quedan entre 175 y 179 días de renta |
 | Stellar Raven | Los hallazgos típicos en vaults (inflar la share, creerle el monto a otro contrato) ya estaban cubiertos: ver la sección 8 |
 
@@ -243,7 +243,7 @@ Lo nuevo son pruebas, controles, documentos y la web separada en capas.
 | :-- | :-- | :-- |
 | Web | **G-01.** Un solo archivo de 789 líneas juntaba billetera, lecturas, escrituras y formato | **Corregido:** está partido en módulos en `frontend/src/stellar/` |
 | Web | **G-02.** El gráfico del precio cargaba una librería de 418 KB | **Corregido:** es un SVG propio, sin librería |
-| Info | **G-03.** El vault no sigue la interfaz estándar de vaults, [SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md) | Sin cambio: obliga a desplegar un vault nuevo. Está en el [camino a mainnet](arquitectura.md#camino-a-mainnet) |
+| Info | **G-03.** El vault no sigue la interfaz estándar de vaults, [SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md) | **Corregido** en el vault de Blend, que ahora sigue SEP-56 y SEP-41. El de la tarea queda como lo pide la consigna |
 | Info | **G-04.** `main` no tiene protección de rama en GitHub | Sin cambio: es una configuración de la cuenta |
 
 Los avisos de Scout y la respuesta:
@@ -262,7 +262,7 @@ Los avisos de Scout y la respuesta:
 
 ## 11. El vault con Blend (21/12/2026)
 
-Revisión propia, con asistencia de IA, de `contracts/vault-blend`. Son 13 tests, que corren contra el
+Revisión propia, con asistencia de IA, de `contracts/vault-blend`. Eran 13 tests, que corren contra el
 `.wasm` real del pool de Blend v2. Solo están simulados el oráculo y el seguro del pool.
 
 | | Hallazgo | Estado |
@@ -275,3 +275,47 @@ Revisión propia, con asistencia de IA, de `contracts/vault-blend`. Son 13 tests
 
 La cuenta del interés que muestra la web se comparó con la red el 21/12/2026: 10,62 % anual calculado y
 10,62 % medido entre dos lecturas separadas por 45 segundos.
+
+## 12. Librerías, accesibilidad y SEP-56 (21/12/2026)
+
+### Las librerías de Rust
+
+`cargo audit` marcaba 4 vulnerabilidades y 14 advertencias. Lo que importa es si llegan al contrato, así que
+las cruzamos con `cargo tree --target wasm32v1-none -e normal,no-proc-macro`, que lista lo que entra en el `.wasm`.
+
+| Librería | Aviso | ¿Entra en el contrato? | Qué hicimos |
+| :-- | :-- | :-- | :-- |
+| `serde_json` | RUSTSEC-2026-0649 y 0650 | No | **Actualizada** a 1.0.157 |
+| `serde` y dos más | Versión retirada | No | **Actualizadas** a 1.0.230 |
+| `crypto-bigint` | RUSTSEC-2026-0387 | No: es del simulador de red que usan los tests | Depende de una versión nueva del SDK |
+| `curve25519-dalek` | RUSTSEC-2026-0620 | No: ídem | Ídem |
+| `heapless` | 9 advertencias, sobre `Deque`, `IndexMap`, `SortedLinkedList`, `Spsc` y otras | Sí, por `stellar-strkey` | Nada: esa librería usa solo `String` y `Vec`, que no están en los avisos |
+| `chrono` y `paste` | Sin mantenimiento | No | Nada |
+
+Quedan 2 vulnerabilidades y 11 advertencias, y ninguna alcanza a los contratos.
+
+### Accesibilidad de la web
+
+Pasamos axe 4.14 (WCAG 2.2 AA y buenas prácticas) por las seis pantallas, en escritorio y en celular: sin
+fallas. axe no puede medir texto sobre degradados ni varias cosas del teclado. Eso lo revisamos aparte:
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Web | **A-01.** Textos claros sobre la parte más clara del cielo: hasta 3,3 de contraste, y hacen falta 4,5 | **Corregido:** el cielo es más oscuro y esos textos, más claros |
+| Web | **A-02.** El borde de los campos casi no se veía | **Corregido:** ahora contrasta más de 3 a 1 |
+| Web | **A-03.** Con teclado había que pasar por todo el menú, y el foco no se veía sobre lo oscuro | **Corregido:** hay un «Saltar al contenido» y el foco cambia de color según el fondo |
+| Web | **A-04.** Un lector de pantalla no se enteraba de los errores ni del cambio de pantalla | **Corregido:** los avisos se anuncian, y cada pantalla cambia el título y lleva el foco |
+
+### Lo nuevo de los contratos
+
+La garantía suma elegir si se invierte y dar de baja una propuesta de fecha. El vault de Blend suma SEP-56 y
+SEP-41. Son 108 tests en total, 22 de ellos en el vault de Blend.
+
+Después, una revisión aparte leyó todo el cambio sin haberlo escrito y volvió a correr los tests. No encontró
+cómo robar ni trabar plata. Dejó tres puntos:
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Media, a futuro | **R-01.** Un reclamo parcial devuelve en el acto lo no reclamado. Si el depósito estuviera en Blend y el pool no tuviera plata libre, el reclamo se revierte entero, y si sigue así hasta que vence el plazo, el propietario pierde el derecho a reclamar | Hoy no puede pasar: los alquileres no van a Blend. Hay que resolverlo **antes** de conectarlos, por ejemplo guardando el reclamo aunque la devolución quede pendiente |
+| Baja | **R-02.** El vault de Blend ahora emite `deposit` y `withdraw`, como pide SEP-56, en lugar de `vault_deposito` y `vault_retiro` | A propósito. Quien lea los eventos viejos tiene que cambiar los nombres |
+| Baja | **R-03.** Si Blend rechaza, el inversor lo informa como `VaultNoResponde` y no como `VaultRechazo`, porque no conoce el código 206 | Aceptado: la operación se revierte igual, y el inversor sigue siendo el de la tarea |

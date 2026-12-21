@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mensajeDeError } from "../stellar";
-import { aPool, conDecimales, reparto100, sharesA, tasaEn, valorA, type Reserva } from "./blend";
+import { aPool, conDecimales, reparto100, sharesA, sharesParaCobrar, tasaEn, valorA, type Reserva } from "./blend";
 
 /** Una lectura real del pool TestnetV2. El interés medido en la red ese minuto fue 10,62 %. */
 const REAL: Reserva = {
@@ -56,6 +56,24 @@ describe("el precio en vivo", () => {
     // La inversión de prueba en Testnet: 10 USDC dieron 92.474.360 unidades de share.
     expect(valorA(92_474_360n, 1_081_380_000_000)).toBe(99_999_923n);
     expect(sharesA(1_000_000_000n, 1_250_000_000_000)).toBe(800_000_000n);
+  });
+});
+
+describe("retirar una parte", () => {
+  const tasa = 1_081_380_000_000;
+  const shares = 92_474_360n;
+  it("devuelve las shares justas para cobrar al menos ese monto", () => {
+    const s = sharesParaCobrar(30_000_000n, shares, tasa) as bigint;
+    expect(valorA(s, tasa)).toBeGreaterThanOrEqual(30_000_000n);
+    expect(valorA(s - 1n, tasa)).toBeLessThan(30_000_000n);
+  });
+  it("si pide todo lo que vale, no queda nada adentro", () => {
+    expect(sharesParaCobrar(valorA(shares, tasa), shares, tasa)).toBe(shares);
+  });
+  it("avisa antes de firmar si el contrato lo va a rechazar", () => {
+    expect(sharesParaCobrar(null, shares, tasa)).toMatch(/mayor que cero/);
+    expect(sharesParaCobrar(200_000_000n, shares, tasa)).toMatch(/No tenés tanto/);
+    expect(sharesParaCobrar(95_000_000n, shares, tasa)).toMatch(/menos de 1 share/);
   });
 });
 

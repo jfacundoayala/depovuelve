@@ -117,6 +117,8 @@ impl Inversor {
         let s = env.storage().instance();
         s.set(&DataKey::Vault, &vault);
         s.set(&DataKey::Token, &token);
+        // Recién desplegado vive pocos días: se renueva antes del primer uso.
+        s.extend_ttl(TTL_UMBRAL, env.storage().max_ttl());
     }
 
     /// Cobra `monto` a `de` y lo deposita en el vault. Devuelve las shares.

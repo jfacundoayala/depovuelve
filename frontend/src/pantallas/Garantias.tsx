@@ -111,7 +111,7 @@ export function Garantias({ yo, version, alCambiar }: Props) {
           Solo donde soy parte
         </label>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {!lista && !error && <p>Leyendo el contrato…</p>}
       {visibles?.length === 0 && (
         <p className="vacio">
@@ -285,6 +285,12 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
               <dd>{usdc(g.tarifa)} USDC</dd>
             </>
           )}
+          {t.invertir !== undefined && (
+            <>
+              <dt>Mientras dura</dt>
+              <dd>{t.invertir ? "Rinde en el vault" : "Quieto en el contrato"}</dd>
+            </>
+          )}
           <dt>Acta de entrada</dt>
           <dd title={hex(t.acta_entrada)}>{hex(t.acta_entrada).slice(0, 12)}…</dd>
           {g.hash_cierre && (
@@ -311,6 +317,14 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         {/* ---- Inicio ---- */}
         {g.estado === "Creada" && soy.inquilino && (
           <>
+            {t.invertir !== undefined && (
+              <p className="nota">
+                {t.invertir
+                  ? "Tu depósito va a rendir en el vault. El interés es tuyo y, si el vault pierde, la pérdida también."
+                  : "Tu depósito queda quieto en el contrato: no gana interés ni puede perder valor."}{" "}
+                Si no es lo que acordaron, no deposites y pedile a la inmobiliaria que la cree de nuevo.
+              </p>
+            )}
             <Comprobar
               texto="Antes de depositar, subí el acta de entrada que firmaste para comprobar que es la misma"
               hash={t.acta_entrada}
@@ -348,6 +362,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             ocupado={ocupado}
             alProponer={(f) => hacer(() => accion.proponerFin(yo!, g.id, f))}
             alAceptar={(f) => hacer(() => accion.aceptarFin(yo!, g.id, f))}
+            alDescartar={t.invertir === undefined ? undefined : () => hacer(() => accion.cancelarFin(yo!, g.id))}
           />
         )}
         {g.estado === "Activa" && soy.administra && ahora >= fin && ahora < vence.reclamo && (
@@ -446,9 +461,9 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
       {!yo && g.estado !== "Cerrada" && g.estado !== "Cancelada" && (
         <small>Conectá tu wallet para ver lo que podés hacer.</small>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {ultima && (
-        <p className="ok">
+        <p className="ok" role="status">
           Listo.{" "}
           <a href={`${EXPLORADOR}/tx/${ultima}`} target="_blank" rel="noreferrer">
             Ver la transacción
@@ -544,7 +559,7 @@ function MontoYDocumento(p: {
         {p.boton}
       </button>
       {p.nota && <small>{p.nota}</small>}
-      {error && <span className="error">{error}</span>}
+      {error && <span className="error" role="alert">{error}</span>}
     </div>
   );
 }
@@ -556,6 +571,8 @@ function OtraFecha(p: {
   ocupado: boolean;
   alProponer: (fin: bigint) => void;
   alAceptar: (fin: bigint) => void;
+  /** Los despliegues anteriores no dejan dar de baja una propuesta. */
+  alDescartar?: () => void;
 }) {
   const [cuando, setCuando] = useState("");
   const [error, setError] = useState<string>();
@@ -578,6 +595,11 @@ function OtraFecha(p: {
           Firmar la fecha nueva
         </button>
       )}
+      {p.propuesta && p.alDescartar && (
+        <button className="secundario" disabled={p.ocupado} onClick={p.alDescartar}>
+          {p.propuestaMia ? "Retirar mi propuesta" : "Rechazar la propuesta"}
+        </button>
+      )}
       <label className="archivo">
         <small>Cambiar la fecha de fin: antes (salida anticipada) o después (prórroga)</small>
         <input type="datetime-local" value={cuando} onChange={(e) => setCuando(e.target.value)} />
@@ -586,7 +608,7 @@ function OtraFecha(p: {
         Proponer esta fecha
       </button>
       <small>Vale solo si firman las dos partes.</small>
-      {error && <span className="error">{error}</span>}
+      {error && <span className="error" role="alert">{error}</span>}
     </div>
   );
 }
@@ -670,7 +692,7 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
         Reclamar {usdc(total)} USDC
       </button>
       <small>Lo que no reclames vuelve al inquilino en el acto.</small>
-      {error && <span className="error">{error}</span>}
+      {error && <span className="error" role="alert">{error}</span>}
     </div>
   );
 }
@@ -692,9 +714,9 @@ function Comprobar(p: { texto: string; hash: Uint8Array }) {
           Usar el acta de ejemplo
         </button>
       )}
-      {coincide === true && <span className="ok">Es la misma acta.</span>}
+      {coincide === true && <span className="ok" role="status">Es la misma acta.</span>}
       {coincide === false && (
-        <span className="error">Ese archivo no es el acta que cargó la inmobiliaria. No deposites.</span>
+        <span className="error" role="alert">Ese archivo no es el acta que cargó la inmobiliaria. No deposites.</span>
       )}
     </div>
   );
@@ -721,7 +743,7 @@ function AceptarAcuerdo(p: { acuerdo: Acuerdo; ocupado: boolean; alAceptar: () =
           Usar el acuerdo de ejemplo
         </button>
       )}
-      {coincide === false && <span className="error">Ese documento no es el de la propuesta.</span>}
+      {coincide === false && <span className="error" role="alert">Ese documento no es el de la propuesta.</span>}
       <button disabled={p.ocupado || !coincide} onClick={p.alAceptar}>
         Aceptar el acuerdo: {usdc(p.acuerdo.al_propietario)} USDC al propietario
       </button>

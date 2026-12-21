@@ -24,6 +24,7 @@ const TIPOS: Record<string, string> = {
   arbitraje: "Pasa al árbitro",
   acuerdo_propuesto: "Propuesta de acuerdo",
   cambio_de_fin: "Propuesta de otra fecha de fin",
+  fin_descartado: "Propuesta de fecha dada de baja",
   fin_cambiado: "Fecha de fin cambiada",
   pago: "Pago",
   cerrada: "Cierre",
@@ -89,11 +90,17 @@ export function Transparencia({ version }: { version: number }) {
     };
   }, [version]);
 
-  // Con bóveda, lo guardado vive en el vault y no en el saldo del contrato.
+  // Lo invertido vive en el vault; lo demás, en el saldo del contrato. Los
+  // despliegues que no dejan elegir invierten todo.
   const conBoveda = !!config?.boveda;
-  const respaldo = conBoveda ? enVault !== undefined ? centavos(enVault) : undefined : saldo;
+  const invertido = totales && (totales.invertido ?? (conBoveda ? totales.en_guarda : 0n));
+  const quieto = totales && invertido !== undefined ? totales.en_guarda - invertido : undefined;
+  const respaldo = !conBoveda ? saldo : enVault !== undefined && quieto !== undefined ? centavos(enVault) + quieto : undefined;
   // El vault redondea a su favor la última cifra: se tolera menos de un centavo.
-  const cuadra = respaldo !== undefined && totales !== undefined && respaldo + (conBoveda ? 100_000n : 0n) > totales.en_guarda - (conBoveda ? 0n : 1n);
+  const cuadra =
+    saldo !== undefined && quieto !== undefined && saldo >= quieto &&
+    (!conBoveda || (enVault !== undefined && invertido !== undefined && centavos(enVault) + 100_000n > invertido));
+  const donde = !conBoveda ? "el contrato tiene" : quieto ? "entre el vault y el contrato hay" : "en el vault hay";
   const recibosCuadran = recibos !== undefined && totales !== undefined && recibos === totales.en_guarda;
   const lista = movs?.lista.filter((m) => !soloPlata || m.monto !== undefined);
 
@@ -106,9 +113,13 @@ export function Transparencia({ version }: { version: number }) {
 
       <div className="cifras">
         <div className="cifra principal">
-          <span>{conBoveda ? "Guardado para los inquilinos, en el vault" : "Saldo del contrato"}</span>
+          <span>{conBoveda ? "Guardado para los inquilinos" : "Saldo del contrato"}</span>
           <strong>{respaldo === undefined ? "…" : `${usdc(respaldo)} USDC`}</strong>
-          {conBoveda && saldo !== undefined && <span>En el contrato, sin invertir: {usdc(saldo)} USDC</span>}
+          {conBoveda && enVault !== undefined && quieto !== undefined && (
+            <span>
+              {usdc(centavos(enVault))} rinden en el vault y {usdc(quieto)} están quietos en el contrato
+            </span>
+          )}
           <a href={`${EXPLORADOR}/contract/${CONTRACT_ID}`} target="_blank" rel="noreferrer">
             {CONTRACT_ID ? corta(CONTRACT_ID) : "sin desplegar"} en Stellar Expert
           </a>
@@ -145,8 +156,8 @@ export function Transparencia({ version }: { version: number }) {
           {!totales || saldo === undefined
             ? "Revisando que las cuentas cierren: el saldo del contrato contra lo que suman las garantías abiertas…"
             : cuadra
-            ? `Las cuentas cierran: ${conBoveda ? "en el vault hay" : "el contrato tiene"} ${usdc(respaldo ?? 0n)} USDC y las garantías abiertas suman ${usdc(totales.en_guarda)}.`
-            : `Atención: ${conBoveda ? "en el vault hay" : "el contrato tiene"} ${usdc(respaldo ?? 0n)} USDC y debería haber al menos ${usdc(totales.en_guarda)}.`}{" "}
+            ? `Las cuentas cierran: ${donde} ${usdc(respaldo ?? 0n)} USDC y las garantías abiertas suman ${usdc(totales.en_guarda)}.`
+            : `Atención: ${donde} ${usdc(respaldo ?? 0n)} USDC y debería haber al menos ${usdc(totales.en_guarda)}.`}{" "}
           {totales &&
             saldo !== undefined &&
             !conBoveda &&
@@ -169,7 +180,7 @@ export function Transparencia({ version }: { version: number }) {
       {config && (
         <p className="pie-tabla">
           {conBoveda
-            ? "Lo guardado rinde en el vault mientras dura el alquiler, y el rendimiento es del inquilino. En Testnet es simulado: lo pone el admin del vault."
+            ? "Lo invertido rinde en el vault mientras dura el alquiler, y el rendimiento es del inquilino. En Testnet es simulado: lo pone el admin del vault."
             : "En Testnet lo guardado queda en el contrato, sin rendimiento: el USDC de Circle no tiene un mercado de préstamo en esta red."}{" "}
           Tesorería:{" "}
           <a href={`${EXPLORADOR}/account/${config.tesoreria}`} target="_blank" rel="noreferrer">
@@ -186,7 +197,7 @@ export function Transparencia({ version }: { version: number }) {
           Solo los que mueven plata
         </label>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {!movs && !error && <p>Leyendo los eventos del contrato…</p>}
       {movs && (
         <p className="pie-tabla">

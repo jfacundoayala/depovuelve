@@ -17,6 +17,8 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 ¿Solo tenés uno? Está el **[video de 60 segundos](docs/vault.mp4)**.
 
+¿Querés la historia entera? Está el **[video de dos minutos](docs/depovuelve.mp4)**: el problema del depósito, la garantía y el interés real en Blend. Y la **[presentación](docs/presentacion.pdf)**, de diez diapositivas ([PowerPoint](docs/presentacion.pptx), con notas).
+
 1. Abrí la [web](https://jfacundoayala.github.io/depovuelve/) y mové los meses del simulador: es la cuenta del contrato, sin firmar nada.
 2. Tocá «Probar sin billetera», invertí 100 USDC y mirá tu posición. Son transacciones reales en Testnet.
 3. En [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) está cada movimiento de las garantías, con su link a Stellar Expert.
@@ -111,7 +113,11 @@ Hay un segundo vault, [`vault-blend`](contracts/vault-blend/src/lib.rs), que pre
 | Su inversor | [`CCUGFKAA7LOHUU6LX7WEPY5DAW2Q2VYL4CM7TK2UCMZBGX6DB4XCN65R`](https://stellar.expert/explorer/testnet/contract/CCUGFKAA7LOHUU6LX7WEPY5DAW2Q2VYL4CM7TK2UCMZBGX6DB4XCN65R) |
 | Pool de Blend | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
 
-El vault y su inversor figuran verificados en Stellar Expert: su `.wasm` lo compiló GitHub Actions desde este repo. Los 13 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet. Lo que se suma son riesgos: si casi todo está prestado hay que esperar para retirar, y si Blend sufre una pérdida la share baja. Por eso los depósitos de alquiler siguen en el otro vault.
+El vault y su inversor figuran verificados en Stellar Expert: su `.wasm` lo compiló GitHub Actions desde este repo. Los 22 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet.
+
+Sigue los dos estándares de Stellar para esto: las shares son un token [SEP-41](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md) y el vault habla [SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md), así que otra app lo puede usar sin código a medida. En la web se puede retirar todo o una parte.
+
+Lo que se suma son riesgos: si casi todo está prestado hay que esperar para retirar, y si Blend sufre una pérdida la share baja. Por eso los depósitos de alquiler siguen en el otro vault.
 
 ## Cómo correrlo
 
@@ -121,7 +127,7 @@ La web, con Node.js 22:
 cd frontend && npm install && npm run dev
 ```
 
-Los 94 tests de los contratos, con Docker. Cinco arman cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
+Los 108 tests de los contratos, con Docker. Seis arman cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
 
 ```bash
 bash scripts/contratos.sh test
@@ -162,6 +168,10 @@ flowchart LR
     A([Admin]) -- "accrue(5)" --> V
     V -- "1.050 al terminar" --> P --> G -- "sin reclamos: 1.050" --> I
 ```
+
+### Se puede elegir no invertir
+
+Cada garantía dice si el depósito rinde en el vault o queda quieto en el contrato. Es parte de los términos: lo carga la inmobiliaria, lo firma el inquilino al depositar y después nadie lo cambia. Quieto no gana ni pierde. Lo que le pase al vault no toca a las garantías que eligieron no invertir: hay un [test](contracts/garantia/src/test.rs) donde el vault pierde casi todo y esas devuelven el 100 %.
 
 ### Los datos también pagan alquiler
 

@@ -26,6 +26,8 @@ export const arg = {
       entrada("fin", arg.u64(t.fin)),
       entrada("hash_contrato", arg.hash(t.hash_contrato)),
       entrada("inquilino", arg.direccion(t.inquilino)),
+      // Un contrato anterior no conoce este campo: si no vino de la red, no se manda.
+      ...(t.invertir === undefined ? [] : [entrada("invertir", xdr.ScVal.scvBool(t.invertir))]),
       entrada("mediador", arg.direccion(t.mediador)),
       entrada("monto", arg.i128(t.monto)),
       entrada(

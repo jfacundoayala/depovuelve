@@ -71,6 +71,8 @@ export function aMovimiento(
       return { ...base, garantia, cuenta: nativo(2) as string, motivo: `Propone terminar el ${fecha(Number(datos.fin))}` };
     case "fin_cambiado":
       return { ...base, garantia, motivo: `Ahora termina el ${fecha(Number(datos.fin))}` };
+    case "fin_descartado":
+      return { ...base, garantia, cuenta: nativo(2) as string, motivo: "Queda la fecha de antes" };
     default:
       return { ...base, garantia };
   }

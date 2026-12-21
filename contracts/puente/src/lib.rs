@@ -82,6 +82,8 @@ impl Puente {
         s.set(&DataKey::Token, &token);
         TokenClient::new(&env, &token).transfer(&padrino, env.current_contract_address(), &semilla);
         invertir(&env, semilla);
+        // Recién desplegado vive pocos días: se renueva antes del primer uso.
+        s.extend_ttl(TTL_UMBRAL, env.storage().max_ttl());
     }
 
     /// Invierte `monto`, que `de` ya transfirió a este contrato, y le anota las

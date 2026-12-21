@@ -57,6 +57,15 @@ const MENU: { id: Ruta; texto: string; incluye?: Ruta[] }[] = [
   { id: "transparencia", texto: "Transparencia" },
 ];
 
+const TITULOS: Record<Ruta, string> = {
+  rendimiento: "Un vault en Stellar",
+  blend: "Rendimiento real con Blend",
+  como: "Garantías de alquiler",
+  garantias: "Las garantías",
+  crear: "Crear una garantía",
+  transparencia: "Transparencia",
+};
+
 const rutaActual = (): Ruta => {
   const r = window.location.hash.replace("#/", "") as Ruta;
   return RUTAS.includes(r) ? r : "rendimiento";
@@ -72,7 +81,16 @@ export default function App() {
   const [demo, setDemo] = useState<EstadoDemo>();
   const [preparando, setPreparando] = useState<string>();
   const [cuentasDemo, setCuentasDemo] = useState<Record<RolDemo, string>>();
+  const principal = useRef<HTMLElement>(null);
+  const primera = useRef(true);
   const soltarWallet = useRef<() => void>(undefined);
+
+  // Al cambiar de pantalla, el título y el foco avisan a quien usa un lector de pantalla.
+  useEffect(() => {
+    document.title = `${TITULOS[ruta]} | ${NOMBRE}`;
+    if (primera.current) primera.current = false;
+    else principal.current?.focus({ preventScroll: true });
+  }, [ruta]);
 
   async function escucharWallet() {
     const s = await sdk();
@@ -164,6 +182,17 @@ export default function App() {
 
   return (
     <>
+      <a
+        className="saltar"
+        href="#contenido"
+        onClick={(e) => {
+          // El # de la dirección es la pantalla: se mueve el foco sin tocarlo.
+          e.preventDefault();
+          principal.current?.focus();
+        }}
+      >
+        Saltar al contenido
+      </a>
       <header className={DE_VAULT.includes(ruta) ? "barra de-noche" : "barra"}>
         <div className="barra-adentro">
         <a className="marca" href="#/rendimiento">
@@ -217,11 +246,11 @@ export default function App() {
           ))}
         </nav>
       )}
-      {preparando && <p className="aviso">{preparando} Tarda unos segundos por cuenta.</p>}
-      {error && <p className="aviso error">{error}</p>}
+      {preparando && <p className="aviso" role="status">{preparando} Tarda unos segundos por cuenta.</p>}
+      {error && <p className="aviso error" role="alert">{error}</p>}
       {!contrato.contractId && <p className="aviso">El contrato todavía no está desplegado en Testnet.</p>}
 
-      <main>
+      <main id="contenido" ref={principal} tabIndex={-1}>
         <Suspense fallback={<p className="cargando">Cargando…</p>}>
           {yo && ruta !== "como" && ruta !== "blend" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} soloPendientes={ruta === "rendimiento"} />}
           {ruta === "como" && <ComoFunciona alProbar={alProbar} />}

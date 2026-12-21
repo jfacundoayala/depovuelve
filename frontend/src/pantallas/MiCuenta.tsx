@@ -91,7 +91,7 @@ export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
           )}
         </>
       )}
-      {error && <span className="error">{error}</span>}
+      {error && <span className="error" role="alert">{error}</span>}
       </div>
     </section>
   );

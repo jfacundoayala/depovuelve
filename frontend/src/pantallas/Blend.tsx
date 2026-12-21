@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { BLEND, blend, reparto100, sharesA, valorA, type EstadoBlend, type Pool } from "../dominio/blend";
+import { BLEND, blend, reparto100, sharesA, sharesParaCobrar, valorA, type EstadoBlend, type Pool } from "../dominio/blend";
 import { centavos, type Posicion } from "../dominio/vault";
 import { Ciudad } from "../ui/Ciudad";
 import { PrecioVivo, usePool, useTasaViva } from "../ui/PrecioVivo";
@@ -82,6 +82,7 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
   const [estado, setEstado] = useState<EstadoBlend>();
   const [xlm, setXlm] = useState<number>();
   const [monto, setMonto] = useState(COMPRA);
+  const [aCobrar, setACobrar] = useState("");
   const [ocupado, setOcupado] = useState<"comprar" | "invertir" | "retirar">();
   const [error, setError] = useState<string>();
   const [hecho, setHecho] = useState<{ texto: string; hash: string }>();
@@ -151,6 +152,15 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
     void hacer("invertir", () => blend.invertir(yo, aInvertir), `Prestaste ${usdc(aInvertir)} USDC en Blend.`);
   }
 
+  function retirarParte(e: FormEvent) {
+    e.preventDefault();
+    if (!yo || !p || !tasa) return;
+    const cuanto = aUnidad(aCobrar);
+    const shares = sharesParaCobrar(cuanto, p.shares, tasa);
+    if (typeof shares === "string") return setError(shares);
+    void hacer("retirar", () => blend.retirar(yo, shares), `Retiraste ${usdc(cuanto!)} USDC de Blend.`).then(() => setACobrar(""));
+  }
+
   const cifras: [string, string][] = [
     ["Rinde por año, hoy", pool ? porciento(pool.reciben) : "…"],
     ["Pagan los que piden prestado", pool ? porciento(pool.pagan) : "…"],
@@ -176,13 +186,13 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
   return (
     <>
       <section className="escena-noche">
-        <div className="cielo">
+        <div className="cielo sin-sol">
           <Ciudad meses={9} />
           <div className="relative mx-auto grid max-w-[74rem] items-center gap-x-12 px-6 pt-12 pb-16 lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:pt-16 lg:pb-56">
             <div className="min-w-0 pb-10 lg:pb-0">
               {invirtio ? (
                 <>
-                  <h1 className="text-xl! font-normal! tracking-normal! text-niebla">Tu plata, prestada en Blend</h1>
+                  <h1 className="text-xl! font-normal! tracking-normal! text-[#d5e2e4]">Tu plata, prestada en Blend</h1>
                   <p className="cifra-grande mt-3 -ml-1 text-[clamp(3rem,9vw,6.6rem)]">{usdc(valor, 7)}</p>
                   <p className="mt-5 max-w-[38ch] text-xl text-[#d5e2e4]">
                     Pusiste {usdc(p.invertido)} USDC y ganaste <strong className="font-semibold text-luz tabular-nums">{usdc(ganancia, 7)}</strong>. Sube solo, sin que nadie toque nada.
@@ -195,7 +205,7 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
                     Este vault presta tus USDC en Blend, un mercado de préstamos de Stellar. No hay admin ni meses simulados: mirá subir la share.
                   </p>
                   <p className="mt-9">
-                    <span className="block text-niebla">Una share vale ahora</span>
+                    <span className="block text-[#d5e2e4]">Una share vale ahora</span>
                     <PrecioVivo pool={pool} className="cifra-grande mt-2 -ml-0.5 block text-[clamp(2.7rem,7.4vw,5.4rem)] text-luz" />
                   </p>
                 </>
@@ -244,9 +254,19 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
                   <Panel value="retirar">
                     {invirtio ? (
                       <>
-                        <Filas filas={[["Devolvés", `${usdc(p.shares, 4)} shares`], ["Cobrás", `${usdc(valor, 7)} USDC`], ["De ganancia", `${usdc(ganancia, 7)} USDC`]]} />
+                        <Filas filas={[["Tenés", `${usdc(p.shares, 4)} shares`], ["Valen", `${usdc(valor, 7)} USDC`], ["De ganancia", `${usdc(ganancia, 7)} USDC`]]} />
+                        <form onSubmit={retirarParte}>
+                          <label>
+                            Sacar una parte, en USDC
+                            <input className="font-semibold tabular-nums" value={aCobrar} onChange={(e) => setACobrar(e.target.value)} inputMode="decimal" placeholder="Por ejemplo, 3" />
+                          </label>
+                          <button className="mt-3 w-full" disabled={!!ocupado || !aCobrar || !tasa}>
+                            Retirar esa parte
+                          </button>
+                        </form>
                         <button
-                          className="mt-4 w-full"
+                          type="button"
+                          className="secundario mt-3 w-full"
                           disabled={!!ocupado}
                           onClick={() => yo && void hacer("retirar", () => blend.retirar(yo, p.shares), "Retiraste todo de Blend.")}
                         >
