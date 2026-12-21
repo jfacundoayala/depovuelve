@@ -110,12 +110,14 @@ desplegar() {
   recibo=$(stellar contract upload --wasm "$WASM_RECIBO" --source gu-desplegador --network "$RED" | tail -1)
   echo "Wasm del recibo: $recibo"
   # El puente invierte los depósitos en el vault de frontend/src/vault.json.
-  puente=$(stellar contract deploy --wasm "$WASM_PUENTE" --source gu-desplegador --network "$RED" \
+  # PUENTE=C… reusa uno ya desplegado.
+  puente="${PUENTE:-}"
+  [ -n "$puente" ] || puente=$(stellar contract deploy --wasm "$WASM_PUENTE" --source gu-desplegador --network "$RED" \
     -- --vault "$(vault)" --padrino "$(dir gu-desplegador)" --semilla "$SEMILLA" | tail -1)
   echo "Puente: $puente"
   id=$(stellar contract deploy --wasm "$WASM" --source gu-desplegador --network "$RED" \
     -- --token "$(usdc_id)" --tesoreria "$(dir gu-tesoreria)" --tarifa "$TARIFA" \
-    --min_plazo "$MIN_PLAZO" --recibo_wasm "$recibo" --boveda "$puente" | tail -1)
+    --min_plazo "$MIN_PLAZO" --recibo_wasm "$recibo" --boveda "\"$puente\"" | tail -1)
   printf '{ "contractId": "%s", "lector": "%s" }\n' "$id" "$(dir gu-desplegador)" >frontend/src/contrato.json
   echo "Contrato: $id"
 }
@@ -166,6 +168,12 @@ abrir() {
   invocar gu-inquilino "${nombre}: el inquilino deposita (transfer_from) y recibe rDEPO" \
     depositar --id "$id" --terminos "$t" >/dev/null
   echo "$id"
+}
+
+abierta() {
+  comprar_usdc gu-inmobiliaria "$TARIFA"
+  aprobar gu-inmobiliaria "$TARIFA" "La inmobiliaria aprueba al contrato por una tarifa más"
+  abrir "$(($(date +%s) + 31536000))" 5000000000 "Garantía abierta (500 USDC, un año)" >/dev/null
 }
 
 casos() {
@@ -237,6 +245,9 @@ casos() {
   esperar_hasta $((fin + PLAZO + 5))
   invocar gu-mediador "Caso 4: un tercero que no es parte devuelve el 100 % porque nadie reclamó" \
     devolver_sin_reclamo --id "$c4" >/dev/null
+
+  # Una garantía de un año queda abierta: así la web muestra plata guardada.
+  abierta
 
   {
     echo

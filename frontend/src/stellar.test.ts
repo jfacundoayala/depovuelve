@@ -30,8 +30,13 @@ describe("montos", () => {
 
 describe("claveEvento", () => {
   it("el mismo evento del RPC y de Stellar Expert tiene la misma clave", () => {
-    expect(claveEvento("0026445505210953729-0000000003")).toBe(claveEvento("026445505210953729-0003"));
-    expect(claveEvento("026445505210953729-0003")).toBe("26445505210953729-3");
+    // Ids reales de la misma garantía creada en Testnet, según cada fuente.
+    expect(claveEvento("0027307341938475008-0000000001")).toBe(claveEvento("027307341938475009-0001"));
+  });
+
+  it("dos eventos de la misma transacción, o de transacciones distintas, no se confunden", () => {
+    expect(claveEvento("027307354823426049-0006")).not.toBe(claveEvento("027307354823426049-0008"));
+    expect(claveEvento("027307341938475009-0001")).not.toBe(claveEvento("027307363413311489-0001"));
   });
 });
 

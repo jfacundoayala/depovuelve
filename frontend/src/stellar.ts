@@ -641,12 +641,14 @@ const HORIZON = "https://horizon-testnet.stellar.org";
 
 /**
  * El mismo evento tiene otro formato de id en cada fuente: en el RPC
- * `0026445505210953729-0000000003`, en Stellar Expert `026445505210953729-0003`.
- * Las dos son la operación y el número de evento.
+ * `0027307341938475008-0000000001`, en Stellar Expert `027307341938475009-0001`.
+ * La primera parte es la operación, y el RPC las cuenta desde 0 y Stellar Expert
+ * desde 1. Una transacción de Soroban tiene una sola operación: alcanza con la
+ * transacción (se descartan los 12 bits de la operación) y el número de evento.
  */
 export function claveEvento(id: string): string {
   const [op, n = "0"] = id.split("-");
-  return `${BigInt(op)}-${Number(n)}`;
+  return `${BigInt(op) >> 12n}-${Number(n)}`;
 }
 
 /** Hash de la transacción de una operación, para enlazarla en Stellar Expert. */

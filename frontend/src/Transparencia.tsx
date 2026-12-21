@@ -13,6 +13,7 @@ import {
   type Movimiento,
   type Totales,
 } from "./stellar";
+import { centavos } from "./vault";
 
 const TIPOS: Record<string, string> = {
   creada: "Garantía creada",
@@ -90,7 +91,7 @@ export function Transparencia({ version }: { version: number }) {
 
   // Con bóveda, lo guardado vive en el vault y no en el saldo del contrato.
   const conBoveda = !!config?.boveda;
-  const respaldo = conBoveda ? enVault : saldo;
+  const respaldo = conBoveda ? enVault !== undefined ? centavos(enVault) : undefined : saldo;
   // El vault redondea a su favor la última cifra: se tolera menos de un centavo.
   const cuadra = respaldo !== undefined && totales !== undefined && respaldo + (conBoveda ? 100_000n : 0n) > totales.en_guarda - (conBoveda ? 0n : 1n);
   const recibosCuadran = recibos !== undefined && totales !== undefined && recibos === totales.en_guarda;
@@ -118,7 +119,7 @@ export function Transparencia({ version }: { version: number }) {
         </div>
         <div className="cifra">
           <span>Devuelto a inquilinos</span>
-          <strong>{totales ? usdc(totales.al_inquilino) : "…"}</strong>
+          <strong>{totales ? usdc(centavos(totales.al_inquilino)) : "…"}</strong>
         </div>
         <div className="cifra">
           <span>Pagado a propietarios</span>
@@ -130,7 +131,7 @@ export function Transparencia({ version }: { version: number }) {
         </div>
         <div className="cifra">
           <span>Rendimiento para inquilinos</span>
-          <strong>{totales ? usdc(totales.rendimiento) : "…"}</strong>
+          <strong>{totales ? usdc(centavos(totales.rendimiento)) : "…"}</strong>
         </div>
         <div className="cifra">
           <span>Garantías creadas</span>
@@ -232,7 +233,7 @@ export function Transparencia({ version }: { version: number }) {
                   )}
                 </td>
                 <td className={`numero ${m.monto === undefined ? "" : m.monto > 0n ? "entra" : "sale"}`}>
-                  {m.monto === undefined ? "" : `${m.monto > 0n ? "+" : ""}${usdc(m.monto)}`}
+                  {m.monto === undefined ? "" : `${m.monto > 0n ? "+" : ""}${usdc(centavos(m.monto))}`}
                 </td>
                 <td>
                   <a href={m.enlace} target="_blank" rel="noreferrer">

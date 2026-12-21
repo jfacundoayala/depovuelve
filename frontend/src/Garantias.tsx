@@ -22,6 +22,7 @@ import {
   type Garantia,
   type Rubro,
 } from "./stellar";
+import { centavos } from "./vault";
 import { HistorialDe } from "./Historial";
 import { documentoDeEjemplo } from "./demo";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
@@ -229,7 +230,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         {g.cuotas > 0n && valor !== undefined && (
           <>
             <dt>Vale hoy en el vault</dt>
-            <dd>{usdc(valor)} USDC</dd>
+            <dd>{usdc(centavos(valor))} USDC</dd>
           </>
         )}
         <dt>Acta de entrada</dt>
@@ -252,13 +253,13 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         {g.estado === "Cerrada" && (
           <>
             <dt>Al inquilino</dt>
-            <dd>{usdc(g.al_inquilino)} USDC</dd>
+            <dd>{usdc(centavos(g.al_inquilino))} USDC</dd>
             <dt>Al propietario</dt>
             <dd>{usdc(g.al_propietario)} USDC</dd>
             {g.rendimiento !== 0n && (
               <>
                 <dt>Rendimiento</dt>
-                <dd>{usdc(g.rendimiento)} USDC (para el inquilino)</dd>
+                <dd>{usdc(centavos(g.rendimiento))} USDC (para el inquilino)</dd>
               </>
             )}
             {g.hash_cierre && (
@@ -523,7 +524,7 @@ function OtraFecha(p: {
       {p.propuesta && (
         <p className="nota">
           {p.propuestaMia ? "Propusiste" : "La otra parte propone"} terminar el alquiler el{" "}
-          <strong>{fecha(p.propuesta.fin)}</strong>.{p.propuestaMia && " Falta la firma de la otra parte."}
+          <strong>{fecha(p.propuesta.fin)}</strong>{p.propuestaMia && " (falta la firma de la otra parte)"}
         </p>
       )}
       {p.propuesta && !p.propuestaMia && (

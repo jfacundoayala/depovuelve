@@ -100,7 +100,7 @@ La consigna de esa semana, los contratos verificados y los casos en Testnet est�
 
 ### La garantía rinde en el vault
 
-El contrato [`puente`](contracts/puente/src/lib.rs) une las dos tareas: el depósito del alquiler se invierte en el vault y lo que rinde es del inquilino. El propietario cobra solo lo que se le reconozca. Está probado con los tres contratos reales en [`el_deposito_del_alquiler_rinde_en_el_vault_y_vuelve_con_ganancia`](contracts/puente/src/test.rs).
+El contrato [`puente`](contracts/puente/src/lib.rs) une las dos tareas: el depósito del alquiler se invierte en el vault y lo que rinde es del inquilino. El propietario cobra solo lo que se le reconozca. En Testnet están la [garantía](https://stellar.expert/explorer/testnet/contract/CABJM6IQVYFISBLXLNZKPFQOOOS2JZJ5ZSLQPAPGG7WUK7BB55UYMPZK) y el [puente](https://stellar.expert/explorer/testnet/contract/CDJCETKSNWJSD2UJQEOZELIFVUK7VQG2SD5MVOIVNPH4J6Y3PPWYT3MD), sobre el mismo vault de arriba. Está probado con los tres contratos reales en [`el_deposito_del_alquiler_rinde_en_el_vault_y_vuelve_con_ganancia`](contracts/puente/src/test.rs).
 
 ```mermaid
 flowchart LR
