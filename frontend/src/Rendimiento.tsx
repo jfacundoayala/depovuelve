@@ -4,7 +4,7 @@ import { Edificio, MESES, encendidos } from "./Edificio";
 import { ListaPestanas, Panel, Pestana, Pestanas } from "./ui/pestanas";
 import { EXPLORADOR, aUnidad, corta, fecha, lectura, mensajeDeError, usdc } from "./stellar";
 import {
-  INVERSOR_ID, VAULT_ID, apyEstimado, centavos, gananciaAnual, movimientosVault, preciosPorMes, sharesPor, vault, type EstadoVault, type MovimientoVault, type Posicion,
+  INVERSOR_ID, PUENTE_ID, VAULT_ID, apyEstimado, centavos, gananciaAnual, movimientosVault, preciosPorMes, sharesPor, vault, type EstadoVault, type MovimientoVault, type Posicion,
 } from "./vault";
 
 const GraficoPrecio = lazy(() => import("./ui/grafico"));
@@ -59,6 +59,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
   const [datos, setDatos] = useState<Datos>();
   const [movs, setMovs] = useState<MovimientoVault[]>();
   const [movsFallo, setMovsFallo] = useState(false);
+  const [todos, setTodos] = useState(false);
   const [monto, setMonto] = useState("100");
   const [porcentaje, setPorcentaje] = useState("5");
   const [ocupado, setOcupado] = useState<"invertir" | "retirar" | "accrue">();
@@ -185,7 +186,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             )}
             {desplegado && (
               <>
-                <dl className="mt-9 grid! max-w-[27rem] grid-cols-2 gap-x-8! gap-y-5!">
+                <dl className="mt-9 grid! max-w-[27rem] grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6! gap-y-5!">
                   {[
                     ["Precio por share", datos ? usdc(precio ?? datos.precio, 4) : "…"],
                     ["APY estimado", !datos ? "…" : apy === undefined ? "Sin datos" : porciento(apy)],
@@ -350,7 +351,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
           )}
           {movs && movs.length > 0 && (
             <ul className="mt-5 grid gap-0">
-              {movs.slice(0, 8).map((m) => (
+              {(todos ? movs : movs.slice(0, 8)).map((m) => (
                 <li key={m.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-4 border-b border-linea py-3.5">
                   <span
                     className={`grid size-10 place-items-center rounded-full ${m.tipo === "vault_accrue" ? "bg-luz" : "bg-petroleo-claro text-petroleo"}`}
@@ -362,7 +363,9 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                     <strong className="block font-semibold">
                       {m.tipo === "vault_accrue"
                         ? `Rindió ${m.porcentaje} % y la share pasó a ${usdc(m.precio!, 4)}`
-                        : `${m.cuenta === yo ? "Vos" : corta(m.cuenta!)} ${m.tipo === "invirtio" ? (m.cuenta === yo ? "invertiste" : "invirtió") : m.cuenta === yo ? "retiraste" : "retiró"}`}
+                        : m.cuenta === PUENTE_ID
+                          ? m.tipo === "invirtio" ? "Las garantías invirtieron" : "Las garantías retiraron"
+                          : `${m.cuenta === yo ? "Vos" : corta(m.cuenta!)} ${m.tipo === "invirtio" ? (m.cuenta === yo ? "invertiste" : "invirtió") : m.cuenta === yo ? "retiraste" : "retiró"}`}
                     </strong>
                     <a href={m.enlace} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[0.92rem] text-suave hover:underline">
                       {fecha(m.ts)} <ExternalLink size={13} aria-hidden /> <span className="solo-lector">Ver en Stellar Expert</span>
@@ -375,6 +378,11 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                 </li>
               ))}
             </ul>
+          )}
+          {movs && movs.length > 8 && !todos && (
+            <button type="button" className="secundario mt-5" onClick={() => setTodos(true)}>
+              Ver los {movs.length} movimientos
+            </button>
           )}
         </section>
 
@@ -390,7 +398,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             <div>
               <h3>Los contratos</h3>
               <ul className="mt-2 grid gap-1">
-                {([["Vault", VAULT_ID], ["Inversor", INVERSOR_ID]] as const).map(([nombre, id]) => (
+                {([["Vault", VAULT_ID], ["Inversor", INVERSOR_ID], ["Puente de las garantías", PUENTE_ID]] as const).map(([nombre, id]) => (
                   <li key={id}>
                     <a href={`${EXPLORADOR}/contract/${id}`} target="_blank" rel="noreferrer">
                       {nombre} {corta(id)}

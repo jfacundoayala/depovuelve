@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mensajeDeError, usdc } from "./stellar";
-import { apyEstimado, centavos, gananciaAnual, preciosPorMes, sharesPor, type MovimientoVault } from "./vault";
+import { INVERSOR_ID, PUENTE_ID, aMovimientoVault, apyEstimado, centavos, gananciaAnual, preciosPorMes, sharesPor, type MovimientoVault } from "./vault";
 
 describe("APY estimado", () => {
   it("no inventa un número si el vault todavía no rindió", () => {
@@ -38,6 +38,17 @@ describe("lo que se muestra", () => {
     expect(usdc(centavos(99_999_999n))).toBe("10,00");
     expect(usdc(centavos(-1n))).toBe("0,00");
     expect(usdc(centavos(-12_300_000n))).toBe("-1,23");
+  });
+});
+
+describe("movimientos del vault", () => {
+  it("muestra lo que entra y sale por las garantías", () => {
+    expect(aMovimientoVault("vault_deposito", PUENTE_ID, { monto: 5n, shares: 4n })).toEqual({ tipo: "invirtio", monto: 5n, cuenta: PUENTE_ID });
+    expect(aMovimientoVault("vault_retiro", PUENTE_ID, { monto: 5n, shares: 4n })).toEqual({ tipo: "retiro", monto: 5n, cuenta: PUENTE_ID });
+  });
+  it("no cuenta dos veces lo que entra por el inversor", () => {
+    expect(aMovimientoVault("vault_deposito", INVERSOR_ID, { monto: 5n, shares: 4n }).tipo).toBe("otro");
+    expect(aMovimientoVault("invirtio", "GABC", { monto: 5n }).tipo).toBe("invirtio");
   });
 });
 

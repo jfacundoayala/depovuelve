@@ -39,7 +39,7 @@ un juez.
    queda retenida. Si la garantía se cancela antes del depósito, la tarifa vuelve.
 2. **Depositar** (`inquilino`): el depósito entra con `approve` + `transfer_from`. En el mismo
    paso la tarifa pasa a la tesorería y se acuñan recibos al inquilino por el monto.
-3. **Guardar**: la plata queda en el contrato (o en la bóveda, si hay rendimiento).
+3. **Guardar**: la plata queda en la bóveda, si hay (en Testnet, el vault propio), o en el contrato.
 4. **Salidas**, cada una con su regla:
    - `liberar` (administradora): todo al inquilino.
    - `devolver_sin_reclamo` (cualquiera, al vencer el plazo): todo al inquilino.

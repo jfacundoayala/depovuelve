@@ -40,8 +40,8 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
 
 | Pide la consigna | Dónde está | Cómo comprobarlo |
 | :-- | :-- | :-- |
-| **Mecánica 1:** cobrar con `approve` + `transfer_from` | La tarifa en [`crear`](../contracts/garantia/src/lib.rs#L530) y el depósito en [`depositar`](../contracts/garantia/src/lib.rs#L73) | Tests [`deposito_con_approve_y_transfer_from_y_recibos`](../contracts/garantia/src/test.rs#L228) y [`sin_approve_o_con_approve_menor_el_deposito_falla`](../contracts/garantia/src/test.rs#L241) |
-| **Mecánica 2:** guardar fondos y pagarlos según tus reglas | El depósito queda en el contrato y sale solo por [`pagar`](../contracts/garantia/src/lib.rs#L1247) al cerrar | Saldo y totales en la [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) |
+| **Mecánica 1:** cobrar con `approve` + `transfer_from` | La tarifa en [`crear`](../contracts/garantia/src/lib.rs#L530) y el depósito en [`depositar`](../contracts/garantia/src/lib.rs#L593) | Tests [`deposito_con_approve_y_transfer_from_y_recibos`](../contracts/garantia/src/test.rs#L228) y [`sin_approve_o_con_approve_menor_el_deposito_falla`](../contracts/garantia/src/test.rs#L241) |
+| **Mecánica 2:** guardar fondos y pagarlos según tus reglas | El depósito lo maneja solo el contrato, que lo invierte en el vault, y sale solo por [`pagar`](../contracts/garantia/src/lib.rs#L1247) al cerrar | Saldo y totales en la [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) |
 | **Mecánica 3:** repartir o devolver según una condición | [`reclamar`](../contracts/garantia/src/lib.rs#L708) devuelve lo no reclamado; [`devolver_sin_reclamo`](../contracts/garantia/src/lib.rs#L694), el acuerdo, el acta y [`laudar`](../contracts/garantia/src/lib.rs#L937) reparten | Tests [`sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento`](../contracts/garantia/src/test.rs#L342), [`lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta`](../contracts/garantia/src/test.rs#L383) y [`sin_acuerdo_decide_el_arbitro`](../contracts/garantia/src/test.rs#L480) |
 | **Mecánica 4:** token propio que solo tu contrato acuña | Recibo rDEPO: [`mint`](../contracts/recibo/src/lib.rs#L76) solo lo llama el contrato de garantías y [`transfer`](../contracts/recibo/src/lib.rs#L124) siempre falla | Tests [`el_recibo_lo_acuna_solo_este_contrato`](../contracts/garantia/src/test.rs#L180) y [`solo_el_admin_acuna_y_nadie_transfiere`](../contracts/recibo/src/lib.rs#L185) |
 | Un test en el que alguien sin permiso intenta mover fondos y falla | [`un_intruso_no_puede_mover_la_garantia`](../contracts/garantia/src/test.rs#L728), [`un_intruso_no_puede_sacar_usdc_del_contrato_por_el_token`](../contracts/garantia/src/test.rs#L759), [`un_intruso_no_puede_usar_el_approve_del_inquilino`](../contracts/garantia/src/test.rs#L770) y [`nadie_acuna_recibos_por_fuera_del_contrato`](../contracts/garantia/src/test.rs#L789) | `bash scripts/contratos.sh test`; además, tres intentos rechazados en Testnet en [`docs/testnet.md`](testnet.md) |
@@ -65,12 +65,12 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
 
 1. **Crear.** La inmobiliaria aprueba al contrato por la tarifa (`approve`) y llama a `crear` con propietario, inquilino, conciliador, árbitro, monto, fin, plazos y las huellas del contrato de alquiler y del acta de entrada. El contrato cobra la tarifa con `transfer_from` y la retiene. Antes del depósito, `cancelar` la devuelve.
 2. **Depositar.** El inquilino aprueba el monto exacto y llama a `depositar` con los mismos términos, acta de entrada incluida. El contrato cobra con `transfer_from`, le acuña recibos rDEPO que no se transfieren y pasa la tarifa a la tesorería.
-3. **Guardar.** La plata queda en el contrato, sin administrador ni `upgrade`. La inmobiliaria puede devolver todo cuando quiera con `liberar`.
+3. **Guardar.** El contrato invierte la plata en el vault y es el único que puede sacarla; no tiene administrador ni `upgrade`. La inmobiliaria puede devolver todo cuando quiera con `liberar`.
    Mientras dura el alquiler, las dos partes pueden cambiar la fecha de fin con sus dos firmas (`proponer_fin` y `aceptar_fin`): antes, como salida anticipada, o después, como prórroga.
 4. **Reclamar o devolver.** Después del fin, `reclamar` pide de 1 a 10 rubros (renta, servicios, daños o limpieza), cada uno con la huella SHA-256 de su prueba, y lo no reclamado vuelve en el acto. Si nadie reclama a tiempo, cualquiera ejecuta `devolver_sin_reclamo` y vuelve el 100 %.
 5. **Responder.** El inquilino llama a `aceptar_reclamo` o a `disputar`. Si calla, cualquiera ejecuta `ejecutar_reclamo_firme`. En cualquier momento de la disputa, `proponer_acuerdo` y `aceptar_acuerdo` cierran con un reparto firmado por las dos partes. Una propuesta vale solo en la etapa en que se hizo: al pasar a conciliación, al árbitro o al cerrar, se borra.
 6. **Conciliación y árbitro** (Ley 7727). El conciliador registra el acta con `registrar_acta` o certifica que no hubo acuerdo con `sin_acuerdo`; si vence la conciliación, `pasar_a_arbitraje`, y el plazo del árbitro corre desde ese vencimiento aunque nadie mueva la garantía a tiempo. El árbitro reparte entre 0 y lo reclamado con `laudar`. Si no decide a tiempo, `liquidar_sin_laudo` devuelve todo al inquilino. Todo cierra antes del año de prescripción (art. 120, Ley 7527). En el código, el conciliador se llama `mediador`.
-7. **Cobrar lo retenido.** Un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) queda a nombre de su dueño y sale con `retirar`. Una cuenta congelada por el emisor solo cobra en ella misma.
+7. **Cobrar lo retenido.** Un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) queda a nombre de su dueño y sale con `retirar`, cuando su cuenta vuelve a aceptar USDC. Una cuenta congelada por el emisor solo cobra en ella misma.
 
 ```mermaid
 flowchart LR
@@ -157,6 +157,8 @@ docs/                    diseño, negocio, Costa Rica, competencia, auditoría, 
 
 ## Límites
 
+- Una propuesta de cambio de fecha no se cancela: se reemplaza por otra. Los límites conocidos del cambio de fecha y del puente están en la [sección 9 de la auditoría](auditoria.md#9-el-puente-y-el-cambio-de-fecha-20122026).
+- Por el redondeo del vault, si no hubo rendimiento la devolución puede ser 0,0000001 USDC menor.
 - Solo Testnet. Sin auditoría de una firma externa: hay una revisión propia en [`docs/auditoria.md`](auditoria.md). En mainnet se usaría el USDC de Circle.
 - No ajusta el depósito ni cobra el alquiler.
 - No guarda datos personales ni documentos: en la cadena solo quedan montos, direcciones y huellas.

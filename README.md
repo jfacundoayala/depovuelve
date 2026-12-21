@@ -112,7 +112,7 @@ flowchart LR
 
 ### Los datos también pagan alquiler
 
-En Stellar, lo que guarda un contrato paga renta por el tiempo que vive (su TTL). Si nadie la renueva, el dato se archiva: no se pierde, pero hay que pagar para restaurarlo. El máximo ronda los 180 días y un alquiler dura más. Por eso cada operación renueva los datos que toca, y cualquiera puede llamar a `extender` para renovar una garantía sin mover plata.
+En Stellar, lo que guarda un contrato paga renta por el tiempo que vive (su TTL). Si nadie la renueva, el dato se archiva: no se pierde, pero hay que pagar para restaurarlo. El máximo ronda los 180 días y un alquiler dura más. Por eso cada operación revisa los datos que toca y, si les quedan menos de 30 días, los renueva al máximo. Entre medio, cualquiera puede llamar a `extender` para hacer lo mismo con una garantía, sin mover plata.
 
 ## Estructura
 
