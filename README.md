@@ -19,9 +19,9 @@ El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce comp
 
 ### Video
 
-<p align="center"><a href="docs/vault.mp4"><img src="docs/img/vault.gif" alt="Se invierten 100 USDC, el admin corre accrue(5), se enciende un piso y la posición pasa a 105" width="100%" /></a></p>
+<p align="center"><a href="docs/vault.mp4"><img src="docs/img/vault.gif" alt="Se invierten 100 USDC, el admin corre accrue(5) en su terminal, se enciende un piso y la posición pasa a 105" width="100%" /></a></p>
 
-**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Está grabado en la web publicada, con transacciones reales en Testnet: son las dos de la tabla.
+**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Las transacciones son reales, en Testnet: son las dos de la tabla. El `accrue` lo corre el admin desde su terminal. La voz es sintética, en español de Costa Rica.
 
 ### Contratos en Testnet
 
@@ -29,8 +29,8 @@ El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce comp
 | :-- | :-- |
 | Vault | [`CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV`](https://stellar.expert/explorer/testnet/contract/CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV) |
 | Inversor | [`CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X`](https://stellar.expert/explorer/testnet/contract/CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X) |
-| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/ae7c06039cad4f091524e60fc497bd84d5ac1385406825db1f93058ec4f9c8bf) |
-| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/9f938721f5cd8847d16af52f8c34da5c5284193bbd48aa162890ca3d7d2cb90c) |
+| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/58bd54d257c0d9e1869338156ce13d19df71f64af85938896e786c9d9141e54c) |
+| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/ec89a341218e3928739797e1a89f27db2aee6cb8d61fc434f7995d87fe4c1ed3) |
 
 ### Cómo se mueve el dinero
 

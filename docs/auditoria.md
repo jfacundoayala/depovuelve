@@ -176,3 +176,29 @@ cuenta interna y hay un mínimo de 1 share por cuenta.
 Al probar la web contra Testnet apareció **V-07** (Baja, **corregido**): 10 USDC recién invertidos
 se leían como 9,99 y "ganaste -0,00", por la última cifra que el vault redondea a su favor. Ahora se
 muestra al centavo más cercano.
+
+## 8. Revisión de la web y del vault publicados (17/12/2026)
+
+| Fuente | Resultado |
+| :-- | :-- |
+| Lighthouse 13 (Google), web publicada | Celular 97 · 100 · 100 · 100. Escritorio 100 · 100 · 100 · 100 |
+| Guía de performance de Cloudflare | La web pedía dos veces el historial al abrir, y el pie de página saltaba |
+| Stellar Raven | Comparamos con dos auditorías de vaults del corpus, las dos de abajo |
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Web | **W-01.** Al abrir hacía 33 pedidos al RPC, 14 repetidos | **Corregido:** espera la primera lectura del vault. Quedan 19 |
+| Web | **W-02.** El pie aparecía y bajaba al cargar (CLS 0,04 en escritorio y 0,08 en celular) | **Corregido:** CLS menor que 0,001 en los dos |
+| Web | **W-03.** El RPC guarda los eventos unos 7 días. Después, el gráfico perdía el arranque en 1,00 y la web decía que no había movimientos | **Corregido:** con un solo `accrue` el arranque se dibuja siempre, y el texto explica los 7 días y enlaza a Stellar Expert |
+| Vault | Inflar el precio de la share: OS-DIX-ADV-03 en DeFindex ([OtterSec](https://stellarsecurityportal.com/report/43)) | Ya cubierto: los activos van en una cuenta interna y cada cuenta tiene 0 shares o al menos 1 (V-01) |
+| Inversor | Creer el monto que informa otro contrato, en Templar ([Halborn](https://stellarsecurityportal.com/report/99)) | Ya cubierto: al retirar paga la diferencia de saldo, no lo que dice el vault |
+| Info | El vault y el inversor no tienen la verificación SEP-55 que sí tiene la garantía | Sin cambio: agregarla obliga a desplegar contratos nuevos |
+
+Además, un revisor de IA aparte, sin ver las conclusiones de arriba, leyó los dos contratos, sus tests y los
+cambios de la web. No encontró fallas altas ni críticas en los contratos. Lo que anotó:
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Web | **W-04.** Si fallaba la lectura de los movimientos, la web lo mostraba como si no hubiera | **Corregido:** avisa que no se pudieron leer |
+| Baja | **V-04.** `accrue` recibe un porcentaje, no un monto: si alguien deposita justo antes, el admin paga más interés y esa persona se lleva una parte | Sin cambio: es una simulación en Testnet. Con dinero real haría falta un tope en USDC |
+| Info | **V-05.** Con el precio sobre 1, quien ya tiene shares y deposita la unidad mínima (0,0000001) directo en el vault puede recibir 0 shares | Sin cambio: pierde solo esa unidad mínima. Por el inversor no pasa, porque rechaza 0 shares |

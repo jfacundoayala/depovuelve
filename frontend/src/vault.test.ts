@@ -55,6 +55,9 @@ describe("gráfico del precio", () => {
     expect(preciosPorMes([accrue(9, 11_025_000n)], 2, 11_025_000n)).toEqual([{ mes: 2, precio: 1.1025 }]);
     expect(preciosPorMes([], 3, 11_576_250n)).toEqual([{ mes: 3, precio: 1.157625 }]);
   });
+  it("con un solo accrue ya borrado por la red, igual se ve la subida desde 1", () => {
+    expect(preciosPorMes([], 1, 10_500_000n)).toEqual([{ mes: 0, precio: 1 }, { mes: 1, precio: 1.05 }]);
+  });
 });
 
 describe("errores del vault", () => {
