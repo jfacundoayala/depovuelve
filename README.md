@@ -109,8 +109,8 @@ Hay un segundo vault, [`vault-blend`](contracts/vault-blend/src/lib.rs), que pre
 
 | | |
 | :-- | :-- |
-| Vault con Blend | [`CAAJZOKG5AMJFIZZNRNYIHNWTXFCLUQOCGCX44LAKOLLVF5EORFCTGFA`](https://stellar.expert/explorer/testnet/contract/CAAJZOKG5AMJFIZZNRNYIHNWTXFCLUQOCGCX44LAKOLLVF5EORFCTGFA) |
-| Su inversor | [`CCUGFKAA7LOHUU6LX7WEPY5DAW2Q2VYL4CM7TK2UCMZBGX6DB4XCN65R`](https://stellar.expert/explorer/testnet/contract/CCUGFKAA7LOHUU6LX7WEPY5DAW2Q2VYL4CM7TK2UCMZBGX6DB4XCN65R) |
+| Vault con Blend | [`CD3EXH7OJRNV2HDYJNIFDQZH6LN4IC7XZLHR24QLYIYDIAU3JOM3TNAK`](https://stellar.expert/explorer/testnet/contract/CD3EXH7OJRNV2HDYJNIFDQZH6LN4IC7XZLHR24QLYIYDIAU3JOM3TNAK) |
+| Su inversor | [`CCKNBUISV3E63EKW3FJBV4M6BBHZAGS34EZ2K2EM4HGO6X6PO64NB4EW`](https://stellar.expert/explorer/testnet/contract/CCKNBUISV3E63EKW3FJBV4M6BBHZAGS34EZ2K2EM4HGO6X6PO64NB4EW) |
 | Pool de Blend | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
 
 El vault y su inversor figuran verificados en Stellar Expert: su `.wasm` lo compiló GitHub Actions desde este repo. Los 22 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet.
@@ -159,7 +159,7 @@ La consigna de esa semana, los contratos verificados y los casos en Testnet est�
 
 ### La garantía rinde en el vault
 
-El contrato [`puente`](contracts/puente/src/lib.rs) une las dos tareas: el depósito del alquiler se invierte en el vault y lo que rinde es del inquilino. El propietario cobra solo lo que se le reconozca. En Testnet están la [garantía](https://stellar.expert/explorer/testnet/contract/CC4KEOMDURI4PPZIQ7TZGL64KJM5H2L54QBQDNX2VRJ6GMM43DX3EX7G) y el [puente](https://stellar.expert/explorer/testnet/contract/CBPS2BJE2FLYJCUO3HWHN4DFGLJH2LH6XBTJZFLUNQCCVJFK3LJZ4BEV), sobre el mismo vault de arriba. Está probado con los tres contratos reales en [`el_deposito_del_alquiler_rinde_en_el_vault_y_vuelve_con_ganancia`](contracts/puente/src/test.rs).
+El contrato [`puente`](contracts/puente/src/lib.rs) une las dos tareas: el depósito del alquiler se invierte en el vault y lo que rinde es del inquilino. El propietario cobra solo lo que se le reconozca. En Testnet están la [garantía](https://stellar.expert/explorer/testnet/contract/CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH) y el [puente](https://stellar.expert/explorer/testnet/contract/CCMOEKM5RRBPPG745N7BIZCZ23D6KJXI4SZUHVRL37ZDOORLUYUEK7IN), sobre el mismo vault de arriba. Está probado con los tres contratos reales en [`el_deposito_del_alquiler_rinde_en_el_vault_y_vuelve_con_ganancia`](contracts/puente/src/test.rs).
 
 ```mermaid
 flowchart LR
