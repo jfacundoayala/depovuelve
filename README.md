@@ -13,9 +13,31 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 > **Un repo, dos tareas del bootcamp.** Semana 5 (Neko), «Su propio vault»: esta página. Semana 4 (KindFi), «Tu idea, con dinero adentro»: la garantía de un alquiler, punto por punto en **[docs/semana-4.md](docs/semana-4.md)**, con su [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia).
 
+## Para verlo en dos minutos
+
+1. Abrí la [web](https://jfacundoayala.github.io/depovuelve/) y mové los meses del simulador: es la cuenta del contrato, sin firmar nada.
+2. Tocá «Probar sin billetera», invertí 100 USDC y mirá tu posición. Son transacciones reales en Testnet.
+3. En [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) está cada movimiento de las garantías, con su link a Stellar Expert.
+4. La teoría, con las cuentas y los riesgos, está en **[docs/teoria.md](docs/teoria.md)**.
+
+## La consigna, punto por punto
+
+| Pide | Está en |
+| :-- | :-- |
+| Vault con depósito, retiro, shares, precio y `accrue` solo del admin | [`contracts/vault`](contracts/vault/src/lib.rs) |
+| Otro contrato que invierte, con `#[contractclient]` y `try_` | [`contracts/inversor`](contracts/inversor/src/lib.rs) |
+| Test: invertís, corre `accrue` y la posición sube | [`invierte_corre_accrue_y_la_posicion_sube`](contracts/inversor/src/test.rs) |
+| Test: algo falla | [`si_el_vault_falla_la_plata_no_se_mueve`](contracts/inversor/src/test.rs) |
+| Invertir y ver posición, precio y APY | [`Rendimiento.tsx`](frontend/src/pantallas/Rendimiento.tsx) |
+| Video de 60 segundos: invertir, `accrue` y la posición sube | [`docs/vault.mp4`](docs/vault.mp4) |
+
 ## El vault
 
 El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce completan el año.
+
+<p align="center"><img src="docs/img/simulador.png" alt="Simulador de la web: 100 shares por 1,3400 son 134,01 USDC después de seis meses al 5 %" width="100%" /></p>
+
+El ejemplo de la consigna, en tres pasos:
 
 <p align="center"><img src="docs/img/ejemplo.png" alt="Depositás 100 y la share vale 1,00. Después de accrue(5) vale 1,05 y tu posición, 105. Con doce meses se enciende todo el edificio." width="100%" /></p>
 
@@ -51,18 +73,19 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 
 Cinco contratos sin `upgrade`, una web estática y ningún servidor propio. En **[docs/arquitectura.md](docs/arquitectura.md)** están los diagramas, las reglas que se prueban, las decisiones con su costo y el camino a mainnet.
 
-### La consigna
-
-| Pide | Está en |
-| :-- | :-- |
-| Vault con depósito, retiro, shares, precio y `accrue` solo del admin | [`contracts/vault`](contracts/vault/src/lib.rs) |
-| Otro contrato que invierte, con `#[contractclient]` y `try_` | [`contracts/inversor`](contracts/inversor/src/lib.rs) |
-| Test: invertís, corre `accrue` y la posición sube | [`invierte_corre_accrue_y_la_posicion_sube`](contracts/inversor/src/test.rs) |
-| Test: algo falla | [`si_el_vault_falla_la_plata_no_se_mueve`](contracts/inversor/src/test.rs) |
-| Invertir y ver posición, precio y APY | [`Rendimiento.tsx`](frontend/src/pantallas/Rendimiento.tsx) |
-| Video de 60 segundos: invertir, `accrue` y la posición sube | [`docs/vault.mp4`](docs/vault.mp4) |
-
 <p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault: la posición, el precio por share, el APY estimado, la ganancia estimada en un año, el edificio con un piso encendido y el formulario para invertir" width="100%" /></p>
+
+### Qué puede salir mal
+
+| Riesgo | Qué lo frena |
+| :-- | :-- |
+| El vault falla al invertir o al retirar | El inversor lo llama con `try_` y la red deshace la operación entera |
+| Alguien infla el precio para sacarle plata al siguiente | Los activos van en una cuenta interna, y cada cuenta tiene 0 shares o al menos 1. [Encontramos el ataque](docs/teoria.md#3-el-ataque-de-inflación) en nuestra revisión, antes de desplegar |
+| El vault informa un monto falso | Al retirar, el inversor paga lo que recibió de verdad |
+| El admin desaparece | El vault deja de rendir. No puede pausar, cambiar el contrato ni tocar los depósitos |
+| Circle congela el USDC | Nada: es un riesgo del token |
+
+Qué cambiaría con un protocolo real detrás, en [docs/teoria.md](docs/teoria.md#6-qué-riesgos-hay-y-cuáles-se-sumarían).
 
 ### Qué es real y qué no
 
@@ -132,7 +155,7 @@ contracts/puente                            invierte en el vault el depósito de
 contracts/garantia, recibo, boveda-prueba   la garantía, su recibo y una bóveda para tests
 frontend/                                   la web: React, Vite, Tailwind y Radix
 scripts/                                    tests, despliegue y recorridos en Testnet
-docs/                                       arquitectura, amenazas, auditoría, diseño, semana 4 y negocio
+docs/                                       teoría, arquitectura, amenazas, auditoría, diseño, semana 4 y negocio
 ```
 
 Hecho por Juan Facundo Ayala ([@jfacundoayala](https://github.com/jfacundoayala)), diciembre de 2026.
