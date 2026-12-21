@@ -530,11 +530,11 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
         </section>
 
         <aside className="grid content-start gap-10">
-          {reparto && !!activos && (
+          {reparto && reparto.garantias + reparto.personas > 0n && (
             <div>
               <h3>Dos contratos, un mismo vault</h3>
               <div className="mt-4 flex h-4 gap-0.5" aria-hidden>
-                <span className="bg-petroleo" style={{ width: `${(Number(reparto.garantias) / Number(activos)) * 100}%` }} />
+                <span className="bg-petroleo" style={{ width: `${(Number(reparto.garantias) / Number(reparto.garantias + reparto.personas)) * 100}%` }} />
                 <span className="flex-1 bg-[#7fb0b8]" />
               </div>
               <dl className="mt-4 gap-y-2! text-base!">

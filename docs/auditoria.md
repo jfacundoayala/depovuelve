@@ -6,8 +6,8 @@ performance de Cloudflare. Lo que se corrigió está en el código, en los tests
 Testnet [`CCPK…Q4OV`](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV),
 desplegado el 7/12/2026 con los cuatro casos de nuevo (`docs/testnet-2026-12-09.md`).
 
-> El contrato actual es otro: [`CABJ…MPZK`](https://stellar.expert/explorer/testnet/contract/CABJM6IQVYFISBLXLNZKPFQOOOS2JZJ5ZSLQPAPGG7WUK7BB55UYMPZK),
-> del 20/12/2026, que invierte los depósitos en el vault. Su revisión está en la
+> El contrato actual es otro: [`CC4K…EX7G`](https://stellar.expert/explorer/testnet/contract/CC4KEOMDURI4PPZIQ7TZGL64KJM5H2L54QBQDNX2VRJ6GMM43DX3EX7G),
+> del 21/12/2026, compilado en el release v2.0.0. Invierte los depósitos en el vault y trae los arreglos de la
 > [sección 9](#9-el-puente-y-el-cambio-de-fecha-20122026). Las secciones 1 a 8 quedan como se escribieron en su fecha.
 
 ## 1. Stellar Raven: lo que encontraron en escrows parecidos
@@ -210,15 +210,15 @@ cambios de la web. No encontró fallas altas ni críticas en los contratos. Lo q
 
 Revisión propia, con asistencia de IA, de `contracts/puente` y de `proponer_fin` / `aceptar_fin`, ya
 desplegados en Testnet. No encontramos forma de robar, inflar shares ni trabar la plata de otro. Los
-límites P-01 a P-04 son bajos y ya están corregidos en el código, cada uno con su test. Un contrato
-desplegado no cambia: valen para los que se despliegan desde esa versión (sección 11).
+límites P-01 a P-04 son bajos y ya están corregidos, cada uno con su test, en los contratos
+de la v2.0.0 que están en Testnet desde el 21/12/2026.
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
-| Baja | **P-01.** `retirar` a otra cuenta falla si la cuenta original no tiene línea de confianza de USDC: el token corta con error en vez de responder que no está autorizada | **Corregido en el código:** si el token no puede confirmar el permiso, responde `CuentaCongelada`. Se cobra en la misma cuenta al recrear la línea |
-| Baja | **P-02.** `MAX_DURACION` cuenta 10 años desde cada cambio de fecha, no desde que se creó la garantía. Con prórrogas sucesivas se puede pasar | **Corregido en el código:** la garantía guarda cuándo se creó y el tope se cuenta desde ahí |
-| Baja | **P-03.** Una propuesta de fecha no se puede cancelar, y `fin_propuesto` la sigue mostrando después del cierre | **Corregido en parte, en el código:** al cerrar se borra. Mientras está abierta no se cancela: se reemplaza con otra |
-| Baja | **P-04.** `validar` rechaza al puente como parte de una garantía, pero no al vault que está detrás. Lo que se le pagara al vault quedaría ahí | **Corregido en el código:** `validar` rechaza también el vault que está detrás del puente |
+| Baja | **P-01.** `retirar` a otra cuenta falla si la cuenta original no tiene línea de confianza de USDC: el token corta con error en vez de responder que no está autorizada | **Corregido:** si el token no puede confirmar el permiso, responde `CuentaCongelada`. Se cobra en la misma cuenta al recrear la línea |
+| Baja | **P-02.** `MAX_DURACION` cuenta 10 años desde cada cambio de fecha, no desde que se creó la garantía. Con prórrogas sucesivas se puede pasar | **Corregido:** la garantía guarda cuándo se creó y el tope se cuenta desde ahí |
+| Baja | **P-03.** Una propuesta de fecha no se puede cancelar, y `fin_propuesto` la sigue mostrando después del cierre | **Corregido en parte:** al cerrar se borra. Mientras está abierta no se cancela: se reemplaza con otra |
+| Baja | **P-04.** `validar` rechaza al puente como parte de una garantía, pero no al vault que está detrás. Lo que se le pagara al vault quedaría ahí | **Corregido:** `validar` rechaza también el vault que está detrás del puente |
 | Info | **P-05.** `extender` no renueva el recibo, el puente ni el vault | Sin cambio: lo archivado se restaura pagando la renta |
 | Info | **P-06.** El redondeo del vault puede dejar la devolución 0,0000001 USDC abajo si no hubo rendimiento | Sin cambio: el vault redondea a su favor para que nadie cobre plata ajena |
 
