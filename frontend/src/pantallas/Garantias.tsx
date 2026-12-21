@@ -21,11 +21,11 @@ import {
   type FinPropuesto,
   type Garantia,
   type Rubro,
-} from "./stellar";
-import { centavos } from "./vault";
-import { HistorialDe } from "./Historial";
-import { documentoDeEjemplo } from "./demo";
-import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
+} from "../stellar";
+import { centavos } from "../dominio/vault";
+import { HistorialDe } from "../ui/Historial";
+import { documentoDeEjemplo } from "../dominio/demo";
+import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "../dominio/cambio";
 
 const ESTADOS: Record<Estado, string> = {
   Creada: "Esperando el depósito",

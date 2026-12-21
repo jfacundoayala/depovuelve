@@ -1,0 +1,57 @@
+// Los errores de los contratos y de la billetera, en palabras.
+
+const ERRORES: Record<number, string> = {
+  1: "El monto no es válido.",
+  2: "Inquilino, conciliador y árbitro tienen que ser cuentas distintas entre sí y de la inmobiliaria y el propietario.",
+  3: "Algún plazo es más corto que el mínimo de este contrato o pasa de un año.",
+  4: "La fecha de fin no es válida (ya pasó o está a más de 10 años).",
+  5: "Esa garantía no existe.",
+  6: "La garantía no está en el estado que necesita esta acción.",
+  7: "Los términos no coinciden con los que cargó la inmobiliaria.",
+  8: "Todavía no terminó el alquiler.",
+  9: "El plazo para esta acción ya venció.",
+  10: "Todavía corre el plazo: esta acción se habilita cuando venza.",
+  11: "El reclamo no puede superar lo que hay guardado.",
+  12: "El reparto no puede darle al propietario más de lo reclamado.",
+  13: "Falta la huella del documento.",
+  14: "No hay nada para retirar.",
+  15: "Esa cuenta no es parte de esta garantía.",
+  16: "No hay una propuesta de acuerdo abierta.",
+  17: "La propuesta cambió: revisá el monto y el documento.",
+  18: "La propuesta es de tu lado: la tiene que aceptar la otra parte.",
+  19: "La tarifa del contrato no es válida.",
+  20: "El reclamo tiene que tener entre 1 y 10 rubros, cada uno con su propia prueba.",
+  21: "Ninguna parte puede ser el propio contrato ni el recibo.",
+  22: "La bóveda no aceptó el depósito.",
+  23: "La cuenta está congelada por el emisor del USDC: solo puede cobrar en ella misma.",
+  24: "El contrato no tiene su configuración. Avisá al equipo de DepoVuelve.",
+  101: "El monto tiene que ser mayor que cero.",
+  102: "No tenés esa cantidad de shares invertidas.",
+  103: "El vault rechazó la operación. Tu plata no se movió.",
+  104: "El vault no responde. Tu plata no se movió.",
+  105: "Lo mínimo es 1 share. Poné un poco más, o retirá todo.",
+  201: "El monto tiene que ser mayor que cero.",
+  202: "Esa cuenta no tiene tantas shares en el vault.",
+  203: "El vault no tiene depósitos que puedan rendir: primero alguien tiene que invertir.",
+  204: "El porcentaje tiene que estar entre 1 y 100.",
+  205: "Lo mínimo es 1 share. Poné un poco más, o retirá todo.",
+};
+
+export function mensajeDeError(e: unknown): string {
+  const texto =
+    e instanceof Error
+      ? e.message
+      : typeof e === "object" && e !== null && "message" in e
+        ? String((e as { message: unknown }).message)
+        : String(e);
+  if (!texto || texto === "[object Object]") return "La wallet no respondió. Revisá que esté desbloqueada.";
+  const m = texto.match(/Error\(Contract, #(\d+)\)/);
+  if (m && ERRORES[Number(m[1])]) return ERRORES[Number(m[1])];
+  if (/reject|declin|cancel|denied/i.test(texto)) return "Cancelaste la firma en la wallet.";
+  if (/trustline|Error\(Contract, #13\)/i.test(texto)) return "Tu cuenta todavía no acepta USDC.";
+  if (/balance|underfunded|insufficient|resulting balance/i.test(texto)) return "No te alcanza el saldo.";
+  if (/allowance/i.test(texto)) return "Falta aprobar al contrato por el monto (paso 1).";
+  if (/not found|404/i.test(texto) && /account/i.test(texto))
+    return "Tu cuenta no existe en Testnet. Activala con Friendbot primero.";
+  return "Algo salió mal. " + texto.slice(0, 160);
+}

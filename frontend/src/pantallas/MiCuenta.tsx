@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { HistorialDe } from "./Historial";
-import { accion, cuenta, friendbot, lectura, mensajeDeError, usdc } from "./stellar";
+import { HistorialDe } from "../ui/Historial";
+import { accion, cuenta, friendbot, lectura, mensajeDeError, usdc } from "../stellar";
 
 type Datos = { existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint; recibos?: bigint };
 

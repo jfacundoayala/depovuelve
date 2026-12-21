@@ -1,5 +1,5 @@
 import { Check, Plus } from "lucide-react";
-import { Edificio } from "./Edificio";
+import { Edificio } from "../ui/Edificio";
 
 const PASOS = [
   {

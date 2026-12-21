@@ -12,8 +12,8 @@ import {
   type Config,
   type Movimiento,
   type Totales,
-} from "./stellar";
-import { centavos } from "./vault";
+} from "../stellar";
+import { centavos } from "../dominio/vault";
 
 const TIPOS: Record<string, string> = {
   creada: "Garantía creada",
