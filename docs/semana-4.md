@@ -40,13 +40,13 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
 
 | Pide la consigna | Dónde está | Cómo comprobarlo |
 | :-- | :-- | :-- |
-| **Mecánica 1:** cobrar con `approve` + `transfer_from` | La tarifa en [`crear`](../contracts/garantia/src/lib.rs#L494) y el depósito en [`depositar`](../contracts/garantia/src/lib.rs#L557) | Tests [`deposito_con_approve_y_transfer_from_y_recibos`](../contracts/garantia/src/test.rs#L228) y [`sin_approve_o_con_approve_menor_el_deposito_falla`](../contracts/garantia/src/test.rs#L241) |
-| **Mecánica 2:** guardar fondos y pagarlos según tus reglas | El depósito queda en el contrato y sale solo por [`pagar`](../contracts/garantia/src/lib.rs#L1155) al cerrar | Saldo y totales en la [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) |
-| **Mecánica 3:** repartir o devolver según una condición | [`reclamar`](../contracts/garantia/src/lib.rs#L627) devuelve lo no reclamado; [`devolver_sin_reclamo`](../contracts/garantia/src/lib.rs#L613), el acuerdo, el acta y [`laudar`](../contracts/garantia/src/lib.rs#L856) reparten | Tests [`sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento`](../contracts/garantia/src/test.rs#L342), [`lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta`](../contracts/garantia/src/test.rs#L383) y [`sin_acuerdo_decide_el_arbitro`](../contracts/garantia/src/test.rs#L480) |
+| **Mecánica 1:** cobrar con `approve` + `transfer_from` | La tarifa en [`crear`](../contracts/garantia/src/lib.rs#L530) y el depósito en [`depositar`](../contracts/garantia/src/lib.rs#L73) | Tests [`deposito_con_approve_y_transfer_from_y_recibos`](../contracts/garantia/src/test.rs#L228) y [`sin_approve_o_con_approve_menor_el_deposito_falla`](../contracts/garantia/src/test.rs#L241) |
+| **Mecánica 2:** guardar fondos y pagarlos según tus reglas | El depósito queda en el contrato y sale solo por [`pagar`](../contracts/garantia/src/lib.rs#L1247) al cerrar | Saldo y totales en la [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) |
+| **Mecánica 3:** repartir o devolver según una condición | [`reclamar`](../contracts/garantia/src/lib.rs#L708) devuelve lo no reclamado; [`devolver_sin_reclamo`](../contracts/garantia/src/lib.rs#L694), el acuerdo, el acta y [`laudar`](../contracts/garantia/src/lib.rs#L937) reparten | Tests [`sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento`](../contracts/garantia/src/test.rs#L342), [`lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta`](../contracts/garantia/src/test.rs#L383) y [`sin_acuerdo_decide_el_arbitro`](../contracts/garantia/src/test.rs#L480) |
 | **Mecánica 4:** token propio que solo tu contrato acuña | Recibo rDEPO: [`mint`](../contracts/recibo/src/lib.rs#L76) solo lo llama el contrato de garantías y [`transfer`](../contracts/recibo/src/lib.rs#L124) siempre falla | Tests [`el_recibo_lo_acuna_solo_este_contrato`](../contracts/garantia/src/test.rs#L180) y [`solo_el_admin_acuna_y_nadie_transfiere`](../contracts/recibo/src/lib.rs#L185) |
 | Un test en el que alguien sin permiso intenta mover fondos y falla | [`un_intruso_no_puede_mover_la_garantia`](../contracts/garantia/src/test.rs#L728), [`un_intruso_no_puede_sacar_usdc_del_contrato_por_el_token`](../contracts/garantia/src/test.rs#L759), [`un_intruso_no_puede_usar_el_approve_del_inquilino`](../contracts/garantia/src/test.rs#L770) y [`nadie_acuna_recibos_por_fuera_del_contrato`](../contracts/garantia/src/test.rs#L789) | `bash scripts/contratos.sh test`; además, tres intentos rechazados en Testnet en [`docs/testnet.md`](testnet.md) |
 | Página de transparencia con el saldo y los movimientos enlazados a Stellar Expert | [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) ([`Transparencia.tsx`](../frontend/src/Transparencia.tsx)): saldo, totales, recibos en circulación y cada movimiento con su link "Ver" | Abrirla sin conectar nada; cada fila abre la transacción en Stellar Expert |
-| El contrato en Testnet y el frontend en el repositorio | [Contrato en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV) y [`frontend/`](../frontend/) | La web publicada lee ese contrato; su código figura verificado en Stellar Expert |
+| El contrato en Testnet y el frontend en el repositorio | [Contrato en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CABJM6IQVYFISBLXLNZKPFQOOOS2JZJ5ZSLQPAPGG7WUK7BB55UYMPZK) y [`frontend/`](../frontend/) | La web publicada lee ese contrato |
 | README con el problema, para quién es y por qué el dinero se mueve así | Arriba: "El problema" y "Para quién es"; abajo: "Por qué blockchain" | — |
 
 <p align="center"><img src="img/transparencia.png" alt="Página de Transparencia con el saldo, los totales y los movimientos" width="720" /></p>
@@ -56,9 +56,9 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
 | | |
 | :-- | :-- |
 | **Demo en vivo** | **[jfacundoayala.github.io/depovuelve](https://jfacundoayala.github.io/depovuelve/)**. Con **Probar sin billetera** se recorre un caso entero sin instalar nada |
-| Contrato | [`CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV`](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV) · recibo rDEPO [`CBRHDEWGEEBHIJFZT5TEYHRLCGP7TBRVW256JVNWDILK5FV3UL5QUKBX`](https://stellar.expert/explorer/testnet/contract/CBRHDEWGEEBHIJFZT5TEYHRLCGP7TBRVW256JVNWDILK5FV3UL5QUKBX) |
-| Código verificado | Los dos contratos figuran como **verificados** en Stellar Expert (SEP-55): el wasm desplegado es el que compiló GitHub Actions desde este repo, con atestación. Ver [releases](https://github.com/jfacundoayala/depovuelve/releases) y [`release.yml`](../.github/workflows/release.yml) |
-| Demo en la red | Acta de conciliación: [`5b6edd2b…`](https://stellar.expert/explorer/testnet/tx/5b6edd2b671b73acb459ffbda48d47419c0817d903615ef73753b25e57a31fe7) · Laudo: [`12a4395f…`](https://stellar.expert/explorer/testnet/tx/12a4395f9e09164ce8da17cc26024100b613ab40f267048f15a910b2eb2766e7) · Acuerdo: [`bf9a1d9e…`](https://stellar.expert/explorer/testnet/tx/bf9a1d9e29fc0d14b8f1bc96cf81e7b12396ad9d3971bcb95d72f64a2d2d3747) · Devolución sin reclamo: [`3c52b9cb…`](https://stellar.expert/explorer/testnet/tx/3c52b9cb699e39eb0ffe71059f9bf05a40a5befe05a1ffc61b2652f6467fd6c6). Todo en [`docs/testnet.md`](testnet.md) |
+| Contrato | [`CABJM6IQVYFISBLXLNZKPFQOOOS2JZJ5ZSLQPAPGG7WUK7BB55UYMPZK`](https://stellar.expert/explorer/testnet/contract/CABJM6IQVYFISBLXLNZKPFQOOOS2JZJ5ZSLQPAPGG7WUK7BB55UYMPZK) · puente al vault [`CDJCETKSNWJSD2UJQEOZELIFVUK7VQG2SD5MVOIVNPH4J6Y3PPWYT3MD`](https://stellar.expert/explorer/testnet/contract/CDJCETKSNWJSD2UJQEOZELIFVUK7VQG2SD5MVOIVNPH4J6Y3PPWYT3MD) · recibo rDEPO [`CA7XB6QSOS2CF7ICETCBJ23NXN6YLDQVAW6ASVBX2TZ7E5FRGXHRVIDN`](https://stellar.expert/explorer/testnet/contract/CA7XB6QSOS2CF7ICETCBJ23NXN6YLDQVAW6ASVBX2TZ7E5FRGXHRVIDN) |
+| Código verificado | La versión anterior, [`CCPK…Q4OV`](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV), figura **verificada** en Stellar Expert (SEP-55): su wasm lo compiló GitHub Actions desde este repo, con atestación. Ver [releases](https://github.com/jfacundoayala/depovuelve/releases). La actual se desplegó con `scripts/testnet.sh` y todavía no pasó por ese release |
+| Demo en la red | Acta de conciliación: [`e58a8160…`](https://stellar.expert/explorer/testnet/tx/e58a8160e98b10805485280c9027e7911acb7dfc290d53bf8198872f412bbca9) · Laudo: [`5ab8f67f…`](https://stellar.expert/explorer/testnet/tx/5ab8f67fc5817b1c29270b75b44b5a9c4f5e99ef576fbb4042bef176e0c81957) · Acuerdo: [`b0607538…`](https://stellar.expert/explorer/testnet/tx/b06075385c0a336ec136a3d98edff5e9b622bd3f028954be53ebfbaaf7007535) · Devolución sin reclamo: [`5c819d45…`](https://stellar.expert/explorer/testnet/tx/5c819d4519517fe14409174a22a94b721846a43e1eb4c1187d2212fda11d96a2). Todo en [`docs/testnet.md`](testnet.md) |
 | Docs | [Diseño del contrato](diseno.md) · [Plan de negocio](negocio.md) · [Costa Rica](costa-rica.md) · [Competencia](competencia.md) · [Auditoría](auditoria.md) · [Preguntas difíciles](grilling.md) · [Casos en Testnet](testnet.md) |
 
 ## Qué hace
@@ -66,6 +66,7 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
 1. **Crear.** La inmobiliaria aprueba al contrato por la tarifa (`approve`) y llama a `crear` con propietario, inquilino, conciliador, árbitro, monto, fin, plazos y las huellas del contrato de alquiler y del acta de entrada. El contrato cobra la tarifa con `transfer_from` y la retiene. Antes del depósito, `cancelar` la devuelve.
 2. **Depositar.** El inquilino aprueba el monto exacto y llama a `depositar` con los mismos términos, acta de entrada incluida. El contrato cobra con `transfer_from`, le acuña recibos rDEPO que no se transfieren y pasa la tarifa a la tesorería.
 3. **Guardar.** La plata queda en el contrato, sin administrador ni `upgrade`. La inmobiliaria puede devolver todo cuando quiera con `liberar`.
+   Mientras dura el alquiler, las dos partes pueden cambiar la fecha de fin con sus dos firmas (`proponer_fin` y `aceptar_fin`): antes, como salida anticipada, o después, como prórroga.
 4. **Reclamar o devolver.** Después del fin, `reclamar` pide de 1 a 10 rubros (renta, servicios, daños o limpieza), cada uno con la huella SHA-256 de su prueba, y lo no reclamado vuelve en el acto. Si nadie reclama a tiempo, cualquiera ejecuta `devolver_sin_reclamo` y vuelve el 100 %.
 5. **Responder.** El inquilino llama a `aceptar_reclamo` o a `disputar`. Si calla, cualquiera ejecuta `ejecutar_reclamo_firme`. En cualquier momento de la disputa, `proponer_acuerdo` y `aceptar_acuerdo` cierran con un reparto firmado por las dos partes. Una propuesta vale solo en la etapa en que se hizo: al pasar a conciliación, al árbitro o al cerrar, se borra.
 6. **Conciliación y árbitro** (Ley 7727). El conciliador registra el acta con `registrar_acta` o certifica que no hubo acuerdo con `sin_acuerdo`; si vence la conciliación, `pasar_a_arbitraje`, y el plazo del árbitro corre desde ese vencimiento aunque nadie mueva la garantía a tiempo. El árbitro reparte entre 0 y lo reclamado con `laudar`. Si no decide a tiempo, `liquidar_sin_laudo` devuelve todo al inquilino. Todo cierra antes del año de prescripción (art. 120, Ley 7527). En el código, el conciliador se llama `mediador`.
@@ -87,7 +88,7 @@ flowchart LR
 
 Lecturas sin firmar: `config`, `obtener`, `acuerdo`, `valor_actual`, `cantidad`, `totales`, `retirable` e `historial`, que muestra las garantías cerradas de cada inquilino e inmobiliaria.
 
-**Resultados:** cuatro casos reales en Testnet, leídos de la red el 7/12/2026: 2.500 USDC depositados, 2.170 devueltos a inquilinos, 330 pagados a propietarios (150 por acta, 100 por laudo y 80 por acuerdo), 120 de tarifas (4 × 30), saldo final del contrato 0 y 0 recibos en circulación. Tres intentos sin permiso contra la red fueron rechazados. 46 tests de contrato en verde. La revisión de seguridad y de la web está en [`docs/auditoria.md`](auditoria.md).
+**Resultados:** cuatro casos reales en Testnet, el 20/12/2026: 2.500 USDC depositados, 330 pagados a propietarios (150 por acta, 100 por laudo y 80 por acuerdo) y el resto devuelto a inquilinos, con el 1 % que rindió el vault mientras estaban guardados. El caso 4 terminó antes de lo pactado, con las dos firmas. Los intentos sin permiso contra la red fueron rechazados. Queda abierta una garantía de 500 USDC, para ver plata guardada en Transparencia. 73 tests de contrato en verde. La revisión de seguridad y de la web está en [`docs/auditoria.md`](auditoria.md).
 
 ## Por qué blockchain
 
@@ -105,7 +106,7 @@ Sin la cadena, el depósito sigue en manos de una de las partes o de un tercero 
 Contratos, con Docker (en Windows, Control de aplicaciones puede bloquear `cargo test` nativo):
 
 ```bash
-bash scripts/contratos.sh test     # compila los wasm y corre los 63 tests
+bash scripts/contratos.sh test     # compila los wasm y corre los 73 tests
 bash scripts/contratos.sh build    # deja los wasm optimizados en wasm/
 ```
 
@@ -138,15 +139,16 @@ Friendbot, agrega la línea de confianza de USDC y enlaza el [faucet de Circle](
 | Contrato y recibo rDEPO desplegados en Stellar Testnet | El USDC es el de prueba de Circle en Testnet, sin valor |
 | Cuatro casos completos con transacciones públicas | Inmobiliaria, inquilino, conciliador y árbitro son cuentas de prueba |
 | Tests de intrusos (`mock_auths`) y tres intentos rechazados en la red | Las pruebas de cada rubro y las actas son huellas de archivos de ejemplo |
-| Lógica de rendimiento probada en los tests | La bóveda es [`contracts/boveda-prueba`](../contracts/boveda-prueba/src/lib.rs); en Testnet se despliega sin bóveda |
+| Lógica de rendimiento probada en los tests | La bóveda es [`contracts/boveda-prueba`](../contracts/boveda-prueba/src/lib.rs); en Testnet los depósitos van al vault, a través de [`contracts/puente`](../contracts/puente/src/lib.rs), y el rendimiento lo pone su admin |
 
 ## Estructura
 
 ```
-contracts/garantia       contrato de garantías y sus 43 tests
+contracts/garantia       contrato de garantías y sus 47 tests
 contracts/recibo         token recibo rDEPO (SEP-41, no transferible) y su test
 contracts/vault          vault con shares y accrue, y sus 10 tests
 contracts/inversor       invierte en el vault y lee la posición, y sus 7 tests
+contracts/puente         invierte los depósitos en el vault, y sus 6 tests
 contracts/boveda-prueba  bóveda de rendimiento simulada, solo para tests, y sus 2 tests
 frontend/                web (React, Vite, Stellar Wallets Kit) con la sección Transparencia
 scripts/                 Docker, despliegue y casos en Testnet
@@ -160,8 +162,8 @@ docs/                    diseño, negocio, Costa Rica, competencia, auditoría, 
 - No guarda datos personales ni documentos: en la cadena solo quedan montos, direcciones y huellas.
 - No elige al conciliador ni al árbitro: los acuerdan las partes al firmar el contrato.
 - No reemplaza al juez: el acta y el laudo quedan fuera de la cadena y el contrato solo ejecuta su reparto.
-- Las garantías no rinden en Testnet (el vault de la semana 5 es una simulación aparte): el USDC de Circle no tiene un mercado de préstamo en esa red.
-- La sección Transparencia lee los eventos del RPC de Soroban, que guarda unos 7 días. Lo anterior se ve en Stellar Expert.
+- El rendimiento de las garantías en Testnet es simulado, en el vault de la semana 5: el USDC de Circle no tiene un mercado de préstamo en esa red.
+- La sección Transparencia junta los eventos del RPC de Soroban, que guarda unos 7 días, con la historia de la API de Stellar Expert. Si esa API no responde, muestra solo los últimos días y lo avisa.
 - El encaje legal en Costa Rica (cláusula en el contrato de alquiler, conciliación y arbitraje) necesita el dictamen de un abogado antes de mainnet.
 
 Juan Facundo Ayala ([@jfacundoayala](https://github.com/jfacundoayala)) · Pura Vida Bootcamp, diciembre de 2026.

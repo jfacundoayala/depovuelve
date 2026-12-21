@@ -17,6 +17,9 @@ RED=testnet
 USDC_EMISOR=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
 WASM=wasm/garantia_usdc.wasm
 WASM_RECIBO=wasm/garantia_recibo.wasm
+WASM_PUENTE=wasm/depovuelve_puente.wasm
+# Semilla del puente: 2 USDC, que alcanzan para 1 share. Se quedan en el vault.
+SEMILLA=20000000
 # Plazo mínimo de este despliegue: 60 s, para poder mostrar los casos en minutos.
 MIN_PLAZO=60
 # Tarifa por garantía: 30 USDC (7 decimales).
@@ -30,6 +33,7 @@ EXPERT=https://stellar.expert/explorer/testnet
 dir() { stellar keys address "$1"; }
 usdc_id() { stellar contract id asset --asset "USDC:${USDC_EMISOR}" --network "$RED"; }
 contrato() { node -p "require('./frontend/src/contrato.json').contractId"; }
+vault() { node -p "require('./frontend/src/vault.json').vault"; }
 hash_de() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
 anotar() { echo "| $1 | \`$2\` | $3 |" >>"$EVIDENCIA"; }
 enlace() { echo "[${1:0:10}…](${EXPERT}/tx/$1)"; }
@@ -101,14 +105,19 @@ cuentas() {
 }
 
 desplegar() {
-  [ -f "$WASM" ] && [ -f "$WASM_RECIBO" ] || { echo "Faltan los wasm: corré bash scripts/contratos.sh build"; exit 1; }
-  local recibo id
+  [ -f "$WASM" ] && [ -f "$WASM_RECIBO" ] && [ -f "$WASM_PUENTE" ] || { echo "Faltan los wasm: corré bash scripts/contratos.sh build"; exit 1; }
+  local recibo id puente
   recibo=$(stellar contract upload --wasm "$WASM_RECIBO" --source gu-desplegador --network "$RED" | tail -1)
   echo "Wasm del recibo: $recibo"
-  # Sin bóveda: en Testnet el USDC de Circle no tiene un mercado de préstamo.
+  # El puente invierte los depósitos en el vault de frontend/src/vault.json.
+  # PUENTE=C… reusa uno ya desplegado.
+  puente="${PUENTE:-}"
+  [ -n "$puente" ] || puente=$(stellar contract deploy --wasm "$WASM_PUENTE" --source gu-desplegador --network "$RED" \
+    -- --vault "$(vault)" --padrino "$(dir gu-desplegador)" --semilla "$SEMILLA" | tail -1)
+  echo "Puente: $puente"
   id=$(stellar contract deploy --wasm "$WASM" --source gu-desplegador --network "$RED" \
     -- --token "$(usdc_id)" --tesoreria "$(dir gu-tesoreria)" --tarifa "$TARIFA" \
-    --min_plazo "$MIN_PLAZO" --recibo_wasm "$recibo" | tail -1)
+    --min_plazo "$MIN_PLAZO" --recibo_wasm "$recibo" --boveda "\"$puente\"" | tail -1)
   printf '{ "contractId": "%s", "lector": "%s" }\n' "$id" "$(dir gu-desplegador)" >frontend/src/contrato.json
   echo "Contrato: $id"
 }
@@ -120,14 +129,15 @@ desplegar_release() {
   dir=$(mktemp -d)
   # El workflow oficial nombra cada release <etiqueta>_<paquete>[_pkg<versión>]_cli<versión>.
   local p rel
-  for p in garantia-usdc garantia-recibo; do
+  for p in garantia-usdc garantia-recibo depovuelve-puente; do
     rel=$(gh release list --limit 100 --json tagName --jq ".[].tagName | select(startswith(\"${etiqueta}_${p}_\"))" | head -1)
     [ -n "$rel" ] || { echo "No hay release de $p para $etiqueta"; exit 1; }
     gh release download "$rel" --pattern "*.wasm" --dir "$dir"
   done
   WASM=$(ls "$dir"/garantia-usdc*.wasm)
   WASM_RECIBO=$(ls "$dir"/garantia-recibo*.wasm)
-  sha256sum "$WASM" "$WASM_RECIBO"
+  WASM_PUENTE=$(ls "$dir"/depovuelve-puente*.wasm)
+  sha256sum "$WASM" "$WASM_RECIBO" "$WASM_PUENTE"
   desplegar
 }
 
@@ -160,6 +170,12 @@ abrir() {
   echo "$id"
 }
 
+abierta() {
+  comprar_usdc gu-inmobiliaria "$TARIFA"
+  aprobar gu-inmobiliaria "$TARIFA" "La inmobiliaria aprueba al contrato por una tarifa más"
+  abrir "$(($(date +%s) + 31536000))" 5000000000 "Garantía abierta (500 USDC, un año)" >/dev/null
+}
+
 casos() {
   local fin c1 c2 c3 c4 recibo
   {
@@ -172,12 +188,20 @@ casos() {
   } >"$EVIDENCIA"
 
   # Todas terminan a la vez, con margen para crear y depositar las cuatro.
-  fin=$(($(date +%s) + 300))
+  fin=$(($(date +%s) + 420))
   aprobar gu-inmobiliaria $((4 * TARIFA)) "La inmobiliaria aprueba al contrato por cuatro tarifas"
   c1=$(abrir "$fin" 12000000000 "Caso 1 (1.200 USDC)")
   c2=$(abrir "$fin" 6000000000 "Caso 2 (600 USDC)")
   c3=$(abrir "$fin" 4000000000 "Caso 3 (400 USDC)")
-  c4=$(abrir "$fin" 3000000000 "Caso 4 (300 USDC)")
+  # El caso 4 estaba pactado para más tarde: las dos partes firman salir antes.
+  c4=$(abrir "$((fin + 86400))" 3000000000 "Caso 4 (300 USDC)")
+
+  invocar gu-inquilino "Caso 4: el inquilino propone la salida anticipada" \
+    proponer_fin --id "$c4" --por "$(dir gu-inquilino)" --fin "$fin" >/dev/null
+  invocar gu-inmobiliaria "Caso 4: la inmobiliaria firma la misma fecha" \
+    aceptar_fin --id "$c4" --por "$(dir gu-inmobiliaria)" --fin "$fin" >/dev/null
+  llamar "$(vault)" gu-desplegador "El vault rinde 1 %: los depósitos guardados valen más" \
+    accrue --porcentaje 1 >/dev/null
 
   recibo=$(stellar contract invoke --id "$(contrato)" --source gu-desplegador --network "$RED" --send no -- config |
     node -p "JSON.parse(require('fs').readFileSync(0)).recibo")
@@ -221,6 +245,9 @@ casos() {
   esperar_hasta $((fin + PLAZO + 5))
   invocar gu-mediador "Caso 4: un tercero que no es parte devuelve el 100 % porque nadie reclamó" \
     devolver_sin_reclamo --id "$c4" >/dev/null
+
+  # Una garantía de un año queda abierta: así la web muestra plata guardada.
+  abierta
 
   {
     echo

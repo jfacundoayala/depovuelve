@@ -240,7 +240,7 @@ export default function App() {
           <p>
             Hecho por{" "}
             <a href="https://github.com/jfacundoayala" target="_blank" rel="noreferrer">
-              Facundo Ayala
+              Juan Facundo Ayala
             </a>{" "}
             en el Pura Vida Bootcamp.
           </p>

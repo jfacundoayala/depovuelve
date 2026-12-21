@@ -11,6 +11,8 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 **[Abrir la web](https://jfacundoayala.github.io/depovuelve/)** y tocar «Probar sin billetera»: no hay que instalar nada. Todo corre en Testnet, con USDC sin valor.
 
+> **Un repo, dos tareas del bootcamp.** Semana 5 (Neko), «Su propio vault»: esta página. Semana 4 (KindFi), «Tu idea, con dinero adentro»: la garantía de un alquiler, punto por punto en **[docs/semana-4.md](docs/semana-4.md)**, con su [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia).
+
 ## El vault
 
 El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce completan el año.
@@ -19,9 +21,9 @@ El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce comp
 
 ### Video
 
-<p align="center"><a href="docs/vault.mp4"><img src="docs/img/vault.gif" alt="Se invierten 100 USDC, el admin corre accrue(5), se enciende un piso y la posición pasa a 105" width="100%" /></a></p>
+<p align="center"><a href="docs/vault.mp4"><img src="docs/img/vault.gif" alt="Se invierten 100 USDC, el admin corre accrue(5) en su terminal, se enciende un piso y la posición pasa a 105" width="100%" /></a></p>
 
-**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Está grabado en la web publicada, con transacciones reales en Testnet: son las dos de la tabla.
+**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Las transacciones son reales, en Testnet: son las dos de la tabla. El `accrue` lo corre el admin desde su terminal. La voz es sintética, en español de Costa Rica.
 
 ### Contratos en Testnet
 
@@ -29,8 +31,8 @@ El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce comp
 | :-- | :-- |
 | Vault | [`CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV`](https://stellar.expert/explorer/testnet/contract/CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV) |
 | Inversor | [`CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X`](https://stellar.expert/explorer/testnet/contract/CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X) |
-| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/ae7c06039cad4f091524e60fc497bd84d5ac1385406825db1f93058ec4f9c8bf) |
-| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/9f938721f5cd8847d16af52f8c34da5c5284193bbd48aa162890ca3d7d2cb90c) |
+| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/58bd54d257c0d9e1869338156ce13d19df71f64af85938896e786c9d9141e54c) |
+| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/ec89a341218e3928739797e1a89f27db2aee6cb8d61fc434f7995d87fe4c1ed3) |
 
 ### Cómo se mueve el dinero
 
@@ -63,7 +65,6 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 - **Real:** los contratos, las transacciones y el interés que paga el admin, en USDC de prueba.
 - **Simulado:** el ritmo. Lo decide el admin; no hay un mercado detrás.
 - **APY estimado:** toma cada `accrue` como un mes y repite ese ritmo un año, `precio^(12 / accrues) - 1`. Con `accrue(5)` da 79,59 %. Es un supuesto para la simulación, no un rendimiento observado.
-- **Aparte:** el depósito de una garantía no se invierte.
 - **Sin auditoría externa.** La revisión propia está en [`docs/auditoria.md`](docs/auditoria.md).
 
 ## Cómo correrlo
@@ -74,7 +75,7 @@ La web, con Node.js 22:
 cd frontend && npm install && npm run dev
 ```
 
-Los 63 tests de los contratos, con Docker:
+Los 73 tests de los contratos, con Docker:
 
 ```bash
 bash scripts/contratos.sh test
@@ -97,10 +98,27 @@ El proyecto del que sale el vault, hecho en la semana 4: el depósito de un alqu
 
 La consigna de esa semana, los contratos verificados y los casos en Testnet están en **[docs/semana-4.md](docs/semana-4.md)**. También hay documentos de [diseño](docs/diseno.md), [negocio](docs/negocio.md) y [marco legal en Costa Rica](docs/costa-rica.md).
 
+### La garantía rinde en el vault
+
+El contrato [`puente`](contracts/puente/src/lib.rs) une las dos tareas: el depósito del alquiler se invierte en el vault y lo que rinde es del inquilino. El propietario cobra solo lo que se le reconozca. En Testnet están la [garantía](https://stellar.expert/explorer/testnet/contract/CABJM6IQVYFISBLXLNZKPFQOOOS2JZJ5ZSLQPAPGG7WUK7BB55UYMPZK) y el [puente](https://stellar.expert/explorer/testnet/contract/CDJCETKSNWJSD2UJQEOZELIFVUK7VQG2SD5MVOIVNPH4J6Y3PPWYT3MD), sobre el mismo vault de arriba. Está probado con los tres contratos reales en [`el_deposito_del_alquiler_rinde_en_el_vault_y_vuelve_con_ganancia`](contracts/puente/src/test.rs).
+
+```mermaid
+flowchart LR
+    I([Inquilino]) -- "deposita 1.000" --> G[Garantía]
+    G --> P[Puente] --> V[Vault]
+    A([Admin]) -- "accrue(5)" --> V
+    V -- "1.050 al terminar" --> P --> G -- "sin reclamos: 1.050" --> I
+```
+
+### Los datos también pagan alquiler
+
+En Stellar, lo que guarda un contrato paga renta por el tiempo que vive (su TTL). Si nadie la renueva, el dato se archiva: no se pierde, pero hay que pagar para restaurarlo. El máximo ronda los 180 días y un alquiler dura más. Por eso cada operación renueva los datos que toca, y cualquiera puede llamar a `extender` para renovar una garantía sin mover plata.
+
 ## Estructura
 
 ```
 contracts/vault, inversor                   el vault y el contrato que invierte en él
+contracts/puente                            invierte en el vault el depósito de la garantía
 contracts/garantia, recibo, boveda-prueba   la garantía, su recibo y una bóveda para tests
 frontend/                                   la web: React, Vite, Tailwind, Radix y Recharts
 scripts/                                    tests, despliegue y recorridos en Testnet

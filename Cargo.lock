@@ -526,6 +526,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "depovuelve-puente"
+version = "0.1.0"
+dependencies = [
+ "depovuelve-vault",
+ "garantia-usdc",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "depovuelve-vault"
 version = "0.1.0"
 dependencies = [

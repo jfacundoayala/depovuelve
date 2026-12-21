@@ -58,6 +58,7 @@ function Vista({ filas }: { filas: [string, string][] }) {
 export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
   const [datos, setDatos] = useState<Datos>();
   const [movs, setMovs] = useState<MovimientoVault[]>();
+  const [movsFallo, setMovsFallo] = useState(false);
   const [monto, setMonto] = useState("100");
   const [porcentaje, setPorcentaje] = useState("5");
   const [ocupado, setOcupado] = useState<"invertir" | "retirar" | "accrue">();
@@ -93,16 +94,26 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
   }, [cargar, desplegado, version]);
 
   const accrues = datos?.estado.accrues ?? 0;
+  const leido = !!datos;
   useEffect(() => {
-    if (!desplegado) return;
+    // Espera la primera lectura: si no, pide el historial dos veces, con 0 accrues y con los reales.
+    if (!leido) return;
     let vivo = true;
     movimientosVault()
-      .then((m) => vivo && setMovs(m))
-      .catch(() => vivo && setMovs([]));
+      .then((m) => {
+        if (!vivo) return;
+        setMovs(m);
+        setMovsFallo(false);
+      })
+      .catch(() => {
+        if (!vivo) return;
+        setMovs((antes) => antes ?? []);
+        setMovsFallo(true);
+      });
     return () => {
       vivo = false;
     };
-  }, [desplegado, version, accrues]);
+  }, [leido, version, accrues]);
 
   const p = datos?.posicion;
   const valor = useContador(p?.valor);
@@ -327,7 +338,16 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
           )}
           <h2>Movimientos del vault</h2>
           {desplegado && !movs && <p className="espera mt-4">Leyendo los movimientos…</p>}
-          {(!desplegado || movs?.length === 0) && <p className="vacio mt-4">Todavía no hay movimientos en los últimos días.</p>}
+          {movs?.length === 0 && movsFallo && <p className="vacio mt-4">No se pudieron leer los movimientos. Recargá la página para probar de nuevo.</p>}
+          {movs?.length === 0 && !movsFallo && (
+            <p className="vacio mt-4">
+              Todavía no hay movimientos. La historia del contrato está en{" "}
+              <a href={`${EXPLORADOR}/contract/${VAULT_ID}`} target="_blank" rel="noreferrer">
+                Stellar Expert
+              </a>
+              .
+            </p>
+          )}
           {movs && movs.length > 0 && (
             <ul className="mt-5 grid gap-0">
               {movs.slice(0, 8).map((m) => (
@@ -363,7 +383,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             <h3>Qué es real y qué no</h3>
             <p className="mt-2 text-suave">
               Los contratos, las transacciones y el interés son reales en Testnet. El ritmo lo decide el admin: no hay un
-              mercado detrás, y el APY repite ese ritmo un año. Va aparte de las garantías, que no se invierten.
+              mercado detrás, y el APY repite ese ritmo un año. Los depósitos de las garantías nuevas también se invierten acá, y lo que rinden es del inquilino.
             </p>
           </div>
           {desplegado && (

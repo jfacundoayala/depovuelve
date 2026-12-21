@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/garantia", "contracts/recibo", "contracts/boveda-prueba", "contracts/vault", "contracts/inversor"]
+members = ["contracts/garantia", "contracts/recibo", "contracts/boveda-prueba", "contracts/vault", "contracts/inversor", "contracts/puente"]
 
 [workspace.package]
 edition = "2021"

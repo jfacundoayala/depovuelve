@@ -64,11 +64,12 @@ un juez.
 
 ## Rendimiento
 
-- En Testnet **no se puede** con el USDC de Circle: el USDC de los pools de prueba de Blend es otro
+- En Testnet **no se puede usar Blend** con el USDC de Circle: el USDC de los pools de prueba de Blend es otro
   token (`CAQC…RCJU`, de `blend-capital/blend-utils/testnet.contracts.json`). El de Circle es `CBIE…DAMA`.
 - El contrato trae la lógica de rendimiento detrás de una interfaz de bóveda
-  (depositar y retirar por cuotas). Los tests la prueban con una bóveda de prueba. En Testnet se
-  despliega **sin bóveda**, y la integración real con Blend en mainnet queda en la hoja de ruta.
+  (depositar y retirar por cuotas). Los tests la prueban con una bóveda de prueba. En Testnet, el
+  contrato `puente` la conecta con el vault propio (rendimiento simulado). La integración real con
+  Blend en mainnet queda en la hoja de ruta.
 - Reglas: el interés es **del inquilino**, porque es su plata. Si la bóveda pierde, la pérdida
   también es del inquilino, hasta su parte. El propietario cobra primero lo que se le reconoce.
   Esto se avisa al firmar.

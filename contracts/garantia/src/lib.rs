@@ -21,6 +21,8 @@
 //!      del acta o certifica que no hubo acuerdo;
 //!    - sin acuerdo, decide el árbitro entre 0 y lo reclamado;
 //!    - si el árbitro no decide a tiempo, todo vuelve al inquilino.
+//!    - mientras dura el alquiler, las dos partes pueden cambiar la fecha de fin
+//!      con sus dos firmas: antes (salida anticipada) o después (prórroga).
 //! 4. Cada salida quema los recibos del inquilino por el mismo capital. El
 //!    rendimiento (o la pérdida) de la bóveda es del inquilino.
 //!
@@ -83,6 +85,8 @@ enum DataKey {
     Garantia(u64),
     /// Propuesta de acuerdo abierta de una garantía.
     Acuerdo(u64),
+    /// Propuesta abierta de otra fecha de fin.
+    Fin(u64),
     /// Pagos que no se pudieron transferir y esperan `retirar`.
     Retirable(Address),
     /// Historial público de una cuenta.
@@ -232,6 +236,14 @@ pub struct Acuerdo {
     pub hash: BytesN<32>,
 }
 
+/// Otra fecha de fin del alquiler, que vale si la otra parte también la firma.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FinPropuesto {
+    pub por: Address,
+    pub fin: u64,
+}
+
 /// Sumas públicas de todo el contrato, para la página de transparencia.
 #[contracttype]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -339,6 +351,25 @@ pub struct AcuerdoPropuesto {
     pub por: Address,
     pub al_propietario: i128,
     pub hash: BytesN<32>,
+}
+
+/// Una parte propuso otra fecha de fin.
+#[contractevent]
+pub struct CambioDeFin {
+    #[topic]
+    pub id: u64,
+    #[topic]
+    pub por: Address,
+    pub fin: u64,
+}
+
+/// Las dos partes firmaron la fecha de fin nueva.
+#[contractevent]
+pub struct FinCambiado {
+    #[topic]
+    pub id: u64,
+    pub antes: u64,
+    pub fin: u64,
 }
 
 /// La plata salió del contrato hacia una cuenta.
@@ -477,6 +508,11 @@ impl GarantiaContract {
         env.storage().persistent().get(&DataKey::Acuerdo(id))
     }
 
+    /// La propuesta abierta de otra fecha de fin, si hay una.
+    pub fn fin_propuesto(env: Env, id: u64) -> Option<FinPropuesto> {
+        env.storage().persistent().get(&DataKey::Fin(id))
+    }
+
     /// Cuánto vale hoy lo guardado de una garantía, con su rendimiento.
     pub fn valor_actual(env: Env, id: u64) -> Result<i128, Error> {
         let g = cargar(&env, id)?;
@@ -606,6 +642,51 @@ impl GarantiaContract {
         g.administra.require_auth();
         exigir(&g, Estado::Activa)?;
         cerrar(&env, id, &mut g, 0, Motivo::Liberada, None);
+        Ok(())
+    }
+
+    /// Durante el alquiler, una de las partes propone otra fecha de fin: antes
+    /// (salida anticipada) o después (prórroga). Otra propuesta la reemplaza.
+    pub fn proponer_fin(env: Env, id: u64, por: Address, fin: u64) -> Result<(), Error> {
+        por.require_auth();
+        let g = cargar(&env, id)?;
+        lado(&g, &por)?;
+        fin_valido(&env, &g, fin)?;
+        let key = DataKey::Fin(id);
+        env.storage().persistent().set(
+            &key,
+            &FinPropuesto {
+                por: por.clone(),
+                fin,
+            },
+        );
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+        extender_instancia(&env);
+        CambioDeFin { id, por, fin }.publish(&env);
+        Ok(())
+    }
+
+    /// La otra parte firma la misma fecha y el alquiler pasa a terminar ese
+    /// día. Una propuesta vence cuando llega su fecha: aceptarla después le
+    /// comería a la administradora el plazo para reclamar.
+    pub fn aceptar_fin(env: Env, id: u64, por: Address, fin: u64) -> Result<(), Error> {
+        por.require_auth();
+        let mut g = cargar(&env, id)?;
+        let p = Self::fin_propuesto(env.clone(), id).ok_or(Error::SinAcuerdo)?;
+        if lado(&g, &por)? == lado(&g, &p.por)? {
+            return Err(Error::MismaParte);
+        }
+        if p.fin != fin {
+            return Err(Error::AcuerdoDistinto);
+        }
+        fin_valido(&env, &g, fin)?;
+        let antes = g.terminos.fin;
+        g.terminos.fin = fin;
+        guardar(&env, id, &g);
+        env.storage().persistent().remove(&DataKey::Fin(id));
+        FinCambiado { id, antes, fin }.publish(&env);
         Ok(())
     }
 
@@ -1044,6 +1125,17 @@ fn exigir(g: &Garantia, estado: Estado) -> Result<(), Error> {
     } else {
         Err(Error::EstadoInvalido)
     }
+}
+
+/// La fecha de fin se cambia solo con la plata guardada y antes de que termine
+/// el alquiler, y por una fecha futura distinta.
+fn fin_valido(env: &Env, g: &Garantia, fin: u64) -> Result<(), Error> {
+    exigir(g, Estado::Activa)?;
+    let t = ahora(env);
+    if t >= g.terminos.fin || fin <= t || fin > t + MAX_DURACION || fin == g.terminos.fin {
+        return Err(Error::FinInvalido);
+    }
+    Ok(())
 }
 
 /// Un acuerdo solo tiene sentido con un reclamo abierto.

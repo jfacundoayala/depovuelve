@@ -88,6 +88,7 @@ export const sharesPor = (monto: bigint, { activos, shares }: EstadoVault): bigi
 /**
  * El precio por share después de cada `accrue`, para el gráfico. La red guarda
  * los eventos unos días: si faltan los primeros, arranca en el más viejo que haya.
+ * El mes 0 siempre vale 1,00, pero se dibuja solo si también se conoce el mes 1.
  */
 export function preciosPorMes(movs: MovimientoVault[], accrues: number, actual: bigint): { mes: number; precio: number }[] {
   const n = (x: bigint) => Number(x) / 1e7;
@@ -96,6 +97,7 @@ export function preciosPorMes(movs: MovimientoVault[], accrues: number, actual: 
   const vistos = todos.slice(Math.max(0, todos.length - accrues));
   const primero = accrues - vistos.length;
   const puntos = vistos.map((m, i) => ({ mes: primero + i + 1, precio: n(m.precio!) }));
-  if (primero === 0) puntos.unshift({ mes: 0, precio: 1 });
-  return puntos.length > 0 ? puntos : [{ mes: accrues, precio: n(actual) }];
+  if (puntos.length === 0) puntos.push({ mes: accrues, precio: n(actual) });
+  if (puntos[0].mes === 1) puntos.unshift({ mes: 0, precio: 1 });
+  return puntos;
 }

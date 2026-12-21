@@ -18,9 +18,11 @@ import {
   type Acuerdo,
   type Concepto,
   type Estado,
+  type FinPropuesto,
   type Garantia,
   type Rubro,
 } from "./stellar";
+import { centavos } from "./vault";
 import { HistorialDe } from "./Historial";
 import { documentoDeEjemplo } from "./demo";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "./cambio";
@@ -108,6 +110,9 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
   const [ultima, setUltima] = useState<string>();
   const [permiso, setPermiso] = useState<bigint>();
   const [acuerdo, setAcuerdo] = useState<Acuerdo | null>();
+  // undefined: todavía no se leyó, o el contrato no permite cambiar la fecha.
+  const [otroFin, setOtroFin] = useState<FinPropuesto | null>();
+  const [valor, setValor] = useState<bigint>();
   const [tc, setTc] = useState<TipoDeCambio>();
 
   const ahora = Math.floor(Date.now() / 1000);
@@ -140,6 +145,14 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
   useEffect(() => {
     if (enDisputa) lectura.acuerdo(g.id).then(setAcuerdo).catch(() => setAcuerdo(null));
   }, [enDisputa, g.id, ultima]);
+
+  useEffect(() => {
+    if (g.estado === "Activa") lectura.finPropuesto(g.id).then((x) => setOtroFin(x ?? null)).catch(() => setOtroFin(undefined));
+  }, [g.estado, g.id, ultima]);
+
+  useEffect(() => {
+    if (g.cuotas > 0n) lectura.valorActual(g.id).then(setValor).catch(() => setValor(undefined));
+  }, [g.cuotas, g.id, ultima]);
 
   async function hacer(f: () => Promise<{ hash: string }>) {
     setOcupado(true);
@@ -214,6 +227,12 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             <dd>{usdc(g.saldo)} USDC</dd>
           </>
         )}
+        {g.cuotas > 0n && valor !== undefined && (
+          <>
+            <dt>Vale hoy en el vault</dt>
+            <dd>{usdc(centavos(valor))} USDC</dd>
+          </>
+        )}
         <dt>Acta de entrada</dt>
         <dd title={hex(t.acta_entrada)}>{hex(t.acta_entrada).slice(0, 12)}…</dd>
         {g.reclamado > 0n && (
@@ -234,13 +253,13 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         {g.estado === "Cerrada" && (
           <>
             <dt>Al inquilino</dt>
-            <dd>{usdc(g.al_inquilino)} USDC</dd>
+            <dd>{usdc(centavos(g.al_inquilino))} USDC</dd>
             <dt>Al propietario</dt>
             <dd>{usdc(g.al_propietario)} USDC</dd>
             {g.rendimiento !== 0n && (
               <>
                 <dt>Rendimiento</dt>
-                <dd>{usdc(g.rendimiento)} USDC (para el inquilino)</dd>
+                <dd>{usdc(centavos(g.rendimiento))} USDC (para el inquilino)</dd>
               </>
             )}
             {g.hash_cierre && (
@@ -297,6 +316,15 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
           <button className="secundario" disabled={ocupado} onClick={() => hacer(() => accion.liberar(yo!, g.id))}>
             Devolver todo al inquilino
           </button>
+        )}
+        {g.estado === "Activa" && otroFin !== undefined && (ladoDueno || soy.inquilino) && ahora < fin && (
+          <OtraFecha
+            propuesta={otroFin && Number(otroFin.fin) > ahora ? otroFin : null}
+            propuestaMia={!!otroFin && (otroFin.por === t.inquilino ? !!soy.inquilino : ladoDueno)}
+            ocupado={ocupado}
+            alProponer={(f) => hacer(() => accion.proponerFin(yo!, g.id, f))}
+            alAceptar={(f) => hacer(() => accion.aceptarFin(yo!, g.id, f))}
+          />
         )}
         {g.estado === "Activa" && soy.administra && ahora >= fin && ahora < vence.reclamo && (
           <Reclamo
@@ -470,6 +498,48 @@ function MontoYDocumento(p: {
         {p.boton}
       </button>
       {p.nota && <small>{p.nota}</small>}
+      {error && <span className="error">{error}</span>}
+    </div>
+  );
+}
+
+/** Salida anticipada o prórroga: una parte propone la fecha y la otra la firma. */
+function OtraFecha(p: {
+  propuesta: FinPropuesto | null;
+  propuestaMia: boolean;
+  ocupado: boolean;
+  alProponer: (fin: bigint) => void;
+  alAceptar: (fin: bigint) => void;
+}) {
+  const [cuando, setCuando] = useState("");
+  const [error, setError] = useState<string>();
+  function proponer() {
+    const seg = Math.floor(new Date(cuando).getTime() / 1000);
+    if (!Number.isFinite(seg) || seg <= Date.now() / 1000) return setError("Elegí una fecha que todavía no pasó.");
+    setError(undefined);
+    p.alProponer(BigInt(seg));
+  }
+  return (
+    <div className="subform">
+      {p.propuesta && (
+        <p className="nota">
+          {p.propuestaMia ? "Propusiste" : "La otra parte propone"} terminar el alquiler el{" "}
+          <strong>{fecha(p.propuesta.fin)}</strong>{p.propuestaMia && " (falta la firma de la otra parte)"}
+        </p>
+      )}
+      {p.propuesta && !p.propuestaMia && (
+        <button disabled={p.ocupado} onClick={() => p.alAceptar(p.propuesta!.fin)}>
+          Firmar la fecha nueva
+        </button>
+      )}
+      <label className="archivo">
+        <small>Cambiar la fecha de fin: antes (salida anticipada) o después (prórroga)</small>
+        <input type="datetime-local" value={cuando} onChange={(e) => setCuando(e.target.value)} />
+      </label>
+      <button className="secundario" disabled={p.ocupado || !cuando} onClick={proponer}>
+        Proponer esta fecha
+      </button>
+      <small>Vale solo si firman las dos partes.</small>
       {error && <span className="error">{error}</span>}
     </div>
   );
