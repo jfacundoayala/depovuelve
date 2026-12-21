@@ -220,3 +220,41 @@ límites que quedan son bajos y están sin corregir: cambiarlos obliga a despleg
 | Baja | **P-04.** `validar` rechaza al puente como parte de una garantía, pero no al vault que está detrás. Lo que se le pagara al vault quedaría ahí | Sin corregir. Hace falta que la administradora lo cargue por error y el inquilino lo firme |
 | Info | **P-05.** `extender` no renueva el recibo, el puente ni el vault | Sin cambio: lo archivado se restaura pagando la renta |
 | Info | **P-06.** El redondeo del vault puede dejar la devolución 0,0000001 USDC abajo si no hubo rendimiento | Sin cambio: el vault redondea a su favor para que nadie cobre plata ajena |
+
+## 10. Revisión general del repo (21/12/2026)
+
+Los contratos no cambiaron: los seis `.wasm` compilados dan el mismo SHA-256 que antes de este trabajo.
+Lo nuevo son pruebas, controles, documentos y la web separada en capas.
+
+| Fuente | Resultado |
+| :-- | :-- |
+| Pruebas al azar (`proptest`) | Cuatro propiedades nuevas en el vault y el puente. Pasan también con 3.000 y 1.000 secuencias por propiedad |
+| Fallas a propósito en el código | Rompimos el código de cuatro maneras. Las pruebas al azar detectan tres. La cuarta, el redondeo de cuotas al sacar (M-01), no: la cubren tests específicos de la garantía |
+| Scout | Versión 0.3.17 sobre los cuatro contratos: 112 avisos (puente 9, garantía 70, vault 22, inversor 11), ninguno es una falla real. Detalle abajo |
+| Lighthouse 13 (Google), web publicada | Celular 97 · 100 · 100 · 100. Escritorio 99 · 100 · 100 · 100 |
+| `gitleaks` | 85 commits, sin claves filtradas |
+| `npm audit --omit=dev` | 29 avisos (8 altos), todos por librerías del kit de billeteras. El único arreglo que ofrece es volver a la versión 1.9.2 |
+| `cargo audit` | 4 avisos de vulnerabilidad y 14 advertencias en las dependencias de Rust. **Pendiente:** ver cuáles son y si llegan al contrato compilado |
+| `npm run salud` | Las cuentas del vault, el puente, la garantía y los recibos cierran entre sí. Quedan entre 175 y 179 días de renta |
+| Stellar Raven | Los hallazgos típicos en vaults (inflar la share, creerle el monto a otro contrato) ya estaban cubiertos: ver la sección 8 |
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Web | **G-01.** Un solo archivo de 789 líneas juntaba billetera, lecturas, escrituras y formato | **Corregido:** está partido en módulos en `frontend/src/stellar/` |
+| Web | **G-02.** El gráfico del precio cargaba una librería de 418 KB | **Corregido:** es un SVG propio, sin librería |
+| Info | **G-03.** El vault no sigue la interfaz estándar de vaults, [SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md) | Sin cambio: obliga a desplegar un vault nuevo. Está en el [camino a mainnet](arquitectura.md#camino-a-mainnet) |
+| Info | **G-04.** `main` no tiene protección de rama en GitHub | Sin cambio: es una configuración de la cuenta |
+
+Los avisos de Scout y la respuesta:
+
+| Aviso | Cantidad | Respuesta |
+| :-- | :-- | :-- |
+| Posible desborde en cuentas | 63 | `overflow-checks = true` corta la transacción si un número se pasa |
+| Falta un evento al guardar | 26 | En el puente lo leímos: el evento sale al final de cada función. En los otros tres es la misma respuesta de las secciones 6 y 7 |
+| `unwrap` | 7 | Leen datos que el constructor siempre guarda |
+| `transfer_from` sin restricción | 1 | Lo paga la administradora, que firma, y el monto es la tarifa fija del contrato |
+| Lista recibida como parámetro | 1 | Los rubros tienen un máximo, `MAX_RUBROS` |
+| Consulta en una lista | 1 | La lista tiene como mucho tres cuentas internas |
+| Adelantarse a `accrue` | 1 | Es una simulación en Testnet: ver V-04 en la sección 8 |
+| Código de los tests (`assert`, importar contratos) | 8 | No llega al contrato |
+| Versión del SDK | 4 | Se mantiene la 28.0.0, la de los contratos desplegados |
