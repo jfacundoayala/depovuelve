@@ -132,6 +132,6 @@ frontend/src/
 
 1. Elegir un pool de Blend de la red pública, con un tope por persona y un aviso si queda poca plata libre. En Testnet ya funciona.
 2. Interfaz SEP-56 y shares SEP-41.
-3. Código verificado (SEP-55) en los seis contratos. Los workflows ya los compilan.
+3. Código verificado (SEP-55) también en el vault de la tarea y su inversor, que se desplegaron antes del release v2.0.0. La garantía, el recibo, el puente, el vault de Blend y su inversor ya lo tienen.
 4. Poder elegir, en cada garantía, si el depósito se invierte o no.
 5. Auditoría externa y dictamen legal en Costa Rica.
