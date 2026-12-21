@@ -45,7 +45,7 @@ El ejemplo de la consigna, en tres pasos:
 
 <p align="center"><a href="docs/vault.mp4"><img src="docs/img/vault.gif" alt="Se invierten 100 USDC, el admin corre accrue(5) en su terminal, se enciende un piso y la posición pasa a 105" width="100%" /></a></p>
 
-**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Las transacciones son reales, en Testnet: son las dos de la tabla. El `accrue` lo corre el admin desde su terminal. La voz es sintética, en español de Costa Rica.
+**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Las transacciones son reales, en Testnet: son las dos de la tabla. El `accrue` lo corre el admin desde su terminal. Las esperas de la red están aceleradas. La voz es sintética, en español de Costa Rica.
 
 ### Contratos en Testnet
 
@@ -53,8 +53,8 @@ El ejemplo de la consigna, en tres pasos:
 | :-- | :-- |
 | Vault | [`CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV`](https://stellar.expert/explorer/testnet/contract/CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV) |
 | Inversor | [`CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X`](https://stellar.expert/explorer/testnet/contract/CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X) |
-| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/58bd54d257c0d9e1869338156ce13d19df71f64af85938896e786c9d9141e54c) |
-| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/ec89a341218e3928739797e1a89f27db2aee6cb8d61fc434f7995d87fe4c1ed3) |
+| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/5dc2c9b457977d7a22843c3f4f7f224fb2a91dfe29f452c6da900771461f3ff7) |
+| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/536fc07b241ef69c440cf69a8f9885dd8689899f8bb8e323991ab5d9076b0b97) |
 
 ### Cómo se mueve el dinero
 
