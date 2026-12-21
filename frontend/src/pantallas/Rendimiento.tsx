@@ -3,6 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, TrendingUp } from "luci
 import { Edificio, MESES, encendidos } from "../ui/Edificio";
 import { ListaPestanas, Panel, Pestana, Pestanas } from "../ui/pestanas";
 import { Ciudad } from "../ui/Ciudad";
+import { PrecioVivo, usePool } from "../ui/PrecioVivo";
 import { Simulador, serieDe } from "../ui/Simulador";
 import { EXPLORADOR, aUnidad, corta, fecha, lectura, mensajeDeError, usdc } from "../stellar";
 import {
@@ -60,6 +61,31 @@ function Vista({ filas }: { filas: [string, string][] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Lleva al vault que presta en Blend, con su precio corriendo. */
+function BandaBlend() {
+  const pool = usePool();
+  return (
+    <section className="bg-noche text-white">
+      <div className="mx-auto grid max-w-[74rem] items-center gap-x-14 gap-y-9 px-6 py-14 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div>
+          <h2>Y ahora, con interés de verdad</h2>
+          <p className="mt-3 max-w-[52ch] text-lg text-niebla">
+            Un segundo vault presta los USDC en Blend. Ahí no hay admin: el interés lo pagan los que piden prestado, y la share sube
+            cada segundo.
+          </p>
+          <a className="boton boton-luz mt-7 inline-block" href="#/blend">
+            Ver el vault con Blend
+          </a>
+        </div>
+        <p>
+          <span className="block text-niebla">Una share vale ahora</span>
+          <PrecioVivo pool={pool} className="cifra-grande mt-2 block text-[clamp(2.6rem,6vw,4.4rem)] text-luz" />
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -432,7 +458,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
       </section>
       )}
 
-      <section className="franja pb-0!">
+      <section className="franja">
         <h2>Tenés las mismas shares, pero cada una vale más</h2>
         <p className="mt-3 mb-8 max-w-[62ch] text-lg text-suave">
           Depositás 100 USDC y recibís 100 shares a 1,00. Con un mes al 5 %, cada share vale 1,05 y tu posición, 105. Mové los
@@ -440,6 +466,8 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
         </p>
         <Simulador serie={serie} mes={mes} alMes={elegirMes} porcentaje={ritmo} alPorcentaje={setRitmo} />
       </section>
+
+      <BandaBlend />
 
       <div className="franja grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="min-w-0">

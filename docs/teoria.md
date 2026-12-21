@@ -78,7 +78,7 @@ En el código: [`invertir` y `retirar`](../contracts/inversor/src/lib.rs).
 
 ## 6. Qué riesgos hay, y cuáles se sumarían
 
-Acá el rendimiento es simulado. Con un protocolo real detrás aparecen riesgos que hoy no existen:
+En el vault de la tarea el rendimiento es simulado. Con un protocolo real detrás aparecen riesgos que ahí no existen:
 
 | Riesgo | Hoy, en Testnet | Con un protocolo real |
 | :-- | :-- | :-- |
@@ -88,5 +88,7 @@ Acá el rendimiento es simulado. Con un protocolo real detrás aparecen riesgos 
 | **Oráculo** | No se usa | Un precio externo manipulado puede vaciar un mercado de préstamos |
 | **Administración** | El admin solo puede sumar interés | Habría que limitar quién elige la estrategia, y con qué demora |
 | **Token** | Circle puede congelar el USDC | Igual, y el USDC puede perder su paridad con el dólar |
+
+No es solo teoría: [`vault-blend`](../contracts/vault-blend/src/lib.rs) presta en Blend, en Testnet, y tiene esos riesgos. Ahí el precio es la tasa del pool, así que una pérdida se refleja sola, y si no hay plata libre el retiro se rechaza sin tocar las shares.
 
 Para el depósito de un alquiler esto importa más que el rendimiento: es plata que tiene que volver. Por eso, antes de usar un protocolo real, haría falta poder elegir que el depósito no se invierta. La garantía ya lo admite: la bóveda es opcional al desplegarla.

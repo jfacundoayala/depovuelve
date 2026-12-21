@@ -49,6 +49,7 @@ Lo que importa es el USDC guardado y que las reglas de salida se cumplan. La web
 | **I** | Robo de la clave de «Probar sin billetera» | Es una clave de Testnet, sin valor, que no sale del navegador | No se debe usar ese modo con plata real |
 | **D** Trabar | Una parte que no contesta | Cada etapa tiene un plazo y una salida que ejecuta cualquiera | |
 | **D** | Un pago que no puede entrar y frena el cierre | `try_transfer`: el pago queda retenido y el cierre sigue | Ver P-01 en la auditoría |
+| **D** | El pool de Blend queda sin plata libre | El retiro se rechaza entero y las shares quedan como estaban. Se puede retirar una parte | Hay que esperar a que devuelvan. Los alquileres no se invierten ahí |
 | **D** | Los datos se archivan por falta de renta | Las operaciones renuevan el plazo, y `extender` lo renueva cualquiera. `npm run salud` avisa cuántos días quedan | Lo archivado se restaura pagando |
 | **D** | Circle congela el contrato | Nada: es una propiedad del USDC | Riesgo aceptado del token |
 | **E** Escalar | Cambiar las reglas después del depósito | No hay `upgrade`, ni pausa, ni admin en la garantía | Un error no se puede parchar en el mismo contrato |

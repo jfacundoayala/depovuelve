@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 const json = (f) => JSON.parse(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"));
 const { contractId: garantia, lector, puente } = json("contrato.json");
 const { vault, inversor } = json("vault.json");
+const blend = json("blend.json");
 const usdc = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5").contractId(Networks.TESTNET);
 const red = new rpc.Server("https://soroban-testnet.stellar.org");
 
@@ -48,9 +49,14 @@ control("El puente respalda las cuotas de la garantía", sharesPuente >= cuotas,
 control("Lo invertido cubre los depósitos abiertos", valor + 100n >= totales.en_guarda, `${plata(valor)} contra ${plata(totales.en_guarda)}`);
 control("Hay un recibo por cada USDC guardado", recibos === totales.en_guarda, `${plata(recibos)} contra ${plata(totales.en_guarda)}`);
 
+// El vault de Blend: los bTokens que tiene en el pool alcanzan para todas sus shares.
+const [enBlend, sharesBlend] = await Promise.all([leer(blend.vault, "estado"), leer(blend.vault, "shares_de", dir(blend.inversor))]);
+control("Blend respalda todas las shares del vault", enBlend.respaldo >= enBlend.shares, `${enBlend.respaldo} contra ${enBlend.shares}`);
+control("El inversor de Blend no tiene shares de más", sharesBlend <= enBlend.shares, `${sharesBlend} de ${enBlend.shares}`);
+
 // La renta: cuándo se archivaría cada contrato si nadie lo usa.
 const { sequence } = await red.getLatestLedger();
-const nombres = { garantia, puente, vault, inversor, recibo: config.recibo };
+const nombres = { garantia, puente, vault, inversor, recibo: config.recibo, "vault de Blend": blend.vault, "inversor de Blend": blend.inversor };
 for (const [nombre, id] of Object.entries(nombres)) {
   const { entries: [e] } = await red.getLedgerEntries(new Contract(id).getFootprint());
   const dias = e ? Math.floor(((e.liveUntilLedgerSeq ?? 0) - sequence) / 17_280) : 0;

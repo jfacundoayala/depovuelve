@@ -1,7 +1,8 @@
 # Release verificable de un solo contrato, a mano (SEP-55).
 #
 # Igual que "Release verificable", pero compila un paquete por run. Sirve cuando
-# stellar.expert necesita un run con un único trabajo de build para validar.
+# stellar.expert necesita un run con un único trabajo de build para validar. Al
+# terminar avisa a Testnet.
 name: Release de un contrato
 
 on:
@@ -15,7 +16,7 @@ on:
         description: "Paquete a compilar"
         required: true
         type: choice
-        options: [garantia-usdc, garantia-recibo]
+        options: [garantia-usdc, garantia-recibo, depovuelve-puente, depovuelve-vault, depovuelve-inversor, depovuelve-vault-blend]
 
 permissions:
   id-token: write
@@ -31,3 +32,33 @@ jobs:
       package: ${{ inputs.paquete }}
     secrets:
       release_token: ${{ secrets.GITHUB_TOKEN }}
+
+  avisar-testnet:
+    needs: contrato
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Hash del wasm publicado y aviso a stellar.expert en Testnet
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ETIQUETA: ${{ inputs.release_name }}
+          PAQUETE: ${{ inputs.paquete }}
+        run: |
+          # El workflow oficial nombra el release <etiqueta>_<paquete>[_pkg<versión>]_cli<versión>.
+          RELEASE=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+            --jq ".[].tagName | select(startswith(\"${ETIQUETA}_${PAQUETE}_\"))" | head -1)
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern "*.wasm" --dir wasm
+          HASH=$(sha256sum wasm/*.wasm | cut -d' ' -f1)
+          echo "SHA-256 del wasm: $HASH"
+          JSON=$(jq -n \
+            --arg repository "${{ github.server_url }}/${{ github.repository }}" \
+            --arg commitHash "${{ github.sha }}" \
+            --arg jobId "build" \
+            --arg runId "${{ github.run_id }}" \
+            --arg contractHash "$HASH" \
+            --arg packageName "$PAQUETE" \
+            '{repository:$repository, commitHash:$commitHash, jobId:$jobId, runId:$runId, contractHash:$contractHash, packageName:$packageName}')
+          echo "$JSON"
+          curl -sS -X POST "https://api.stellar.expert/explorer/testnet/contract-validation/match" \
+            -H "Content-Type: application/json" -d "$JSON" --max-time 30 || true

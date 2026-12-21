@@ -1,7 +1,7 @@
 // Quién firma: una billetera (Stellar Wallets Kit, cargado aparte) o, para
 // probar sin instalar nada, una clave de Testnet guardada en el navegador.
 import { Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
-import { EMISOR_USDC, PASSPHRASE, UNIDAD, USDC, enviarClasica, horizonGet, server, type CaminoHorizon } from "./config";
+import { PASSPHRASE, UNIDAD, USDC, enviarClasica, horizonGet, server, type CaminoHorizon } from "./config";
 import { cuenta, friendbot, lectura } from "./lecturas";
 
 let kitPromesa: Promise<{
@@ -95,6 +95,51 @@ export const direccionDe = (secreto: string) => Keypair.fromSecret(secreto).publ
 
 export const nuevoSecreto = () => Keypair.random().secret();
 
+/** El camino más barato del DEX para recibir `monto` de un activo pagando con XLM. */
+async function caminoDex(activo: Asset, monto: string): Promise<CaminoHorizon> {
+  const q = new URLSearchParams({
+    source_assets: "native",
+    destination_asset_type: "credit_alphanum4",
+    destination_asset_code: activo.code,
+    destination_asset_issuer: activo.issuer!,
+    destination_amount: monto,
+  });
+  const caminos = await horizonGet<{ _embedded: { records: CaminoHorizon[] } }>(`/paths/strict-receive?${q}`);
+  const camino = caminos?._embedded.records[0];
+  if (!camino) throw new Error("El DEX de Testnet no tiene USDC para vender ahora. Probá en un rato.");
+  return camino;
+}
+
+async function pagoPorDex(quien: string, activo: Asset, monto: string): Promise<xdr.Operation> {
+  const camino = await caminoDex(activo, monto);
+  return Operation.pathPaymentStrictReceive({
+    sendAsset: Asset.native(),
+    sendMax: (Number(camino.source_amount) * 1.1).toFixed(7),
+    destination: quien,
+    destAsset: activo,
+    destAmount: monto,
+    path: camino.path.map((a) => (a.asset_type === "native" ? Asset.native() : new Asset(a.asset_code!, a.asset_issuer!))),
+  });
+}
+
+/** Cuántos XLM cuesta hoy en el DEX. */
+export const precioEnXlm = async (activo: Asset, monto: string) => Number((await caminoDex(activo, monto)).source_amount);
+
+/**
+ * Compra un activo con XLM y, en la misma transacción, acepta tenerlo. Si la
+ * cuenta no existe, antes la crea Friendbot.
+ */
+export async function comprarActivo(quien: string, activo: Asset, monto: string): Promise<{ hash: string }> {
+  if (!(await cuenta(quien)).existe) await friendbot(quien);
+  const pago = await pagoPorDex(quien, activo, monto);
+  const tx = new TransactionBuilder(await server.getAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(Operation.changeTrust({ asset: activo }))
+    .addOperation(pago)
+    .setTimeout(60)
+    .build();
+  return enviarClasica(await firmar(tx.toXDR(), quien));
+}
+
 /**
  * Deja lista una cuenta de prueba: XLM de Friendbot y, si se pide, la línea de
  * confianza de USDC y USDC comprado con XLM en el DEX de Testnet. Si la cuenta
@@ -113,28 +158,7 @@ export async function prepararCuentaDemo(secreto: string, usdcQueNecesita?: stri
   if (!c.aceptaUsdc) ops.push(Operation.changeTrust({ asset: USDC }));
   const tiene = c.aceptaUsdc ? await lectura.saldoUsdc(quien) : 0n;
   if (tiene < BigInt(usdcQueNecesita) * UNIDAD) {
-    const q = new URLSearchParams({
-      source_assets: "native",
-      destination_asset_type: "credit_alphanum4",
-      destination_asset_code: USDC.code,
-      destination_asset_issuer: EMISOR_USDC,
-      destination_amount: usdcQueNecesita,
-    });
-    const caminos = await horizonGet<{ _embedded: { records: CaminoHorizon[] } }>(`/paths/strict-receive?${q}`);
-    const camino = caminos?._embedded.records[0];
-    if (!camino) throw new Error("El DEX de Testnet no tiene USDC para vender ahora. Probá en un rato.");
-    ops.push(
-      Operation.pathPaymentStrictReceive({
-        sendAsset: Asset.native(),
-        sendMax: (Number(camino.source_amount) * 1.1).toFixed(7),
-        destination: quien,
-        destAsset: USDC,
-        destAmount: usdcQueNecesita,
-        path: camino.path.map((a) =>
-          a.asset_type === "native" ? Asset.native() : new Asset(a.asset_code!, a.asset_issuer!),
-        ),
-      }),
-    );
+    ops.push(await pagoPorDex(quien, USDC, usdcQueNecesita));
   }
   if (ops.length === 0) return;
   const tx = new TransactionBuilder(await server.getAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE });

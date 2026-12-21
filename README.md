@@ -74,7 +74,7 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 
 ### Arquitectura
 
-Cinco contratos sin `upgrade`, una web estática y ningún servidor propio. En **[docs/arquitectura.md](docs/arquitectura.md)** están los diagramas, las reglas que se prueban, las decisiones con su costo y el camino a mainnet.
+Seis contratos sin `upgrade`, una web estática y ningún servidor propio. En **[docs/arquitectura.md](docs/arquitectura.md)** están los diagramas, las reglas que se prueban, las decisiones con su costo y el camino a mainnet.
 
 <p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault con 100 USDC invertidos: la posición, el edificio con dos pisos encendidos, el formulario para invertir y, abajo, el precio por share y el APY estimado" width="100%" /></p>
 
@@ -97,6 +97,22 @@ Qué cambiaría con un protocolo real detrás, en [docs/teoria.md](docs/teoria.m
 - **APY estimado:** toma cada `accrue` como un mes y repite ese ritmo un año, `precio^(12 / accrues) - 1`. Con `accrue(5)` da 79,59 %. Es un supuesto para la simulación, no un rendimiento observado.
 - **Sin auditoría externa.** Hay una [revisión propia](docs/auditoria.md) y un [modelo de amenazas](docs/amenazas.md).
 
+## El mismo vault, con interés de verdad
+
+Hay un segundo vault, [`vault-blend`](contracts/vault-blend/src/lib.rs), que presta los USDC en [Blend](https://www.blend.capital/), un mercado de préstamos de Stellar. No tiene admin ni `accrue`: el interés lo pagan los que piden prestado, y la share sube sola. El contrato inversor es el mismo, sin cambiarle una línea.
+
+<p align="center"><img src="docs/img/blend.png" alt="Pantalla de Blend: el precio de una share con diez decimales, el interés anual de hoy y cuánto hay depositado en el pool" width="100%" /></p>
+
+**[Verlo en vivo](https://jfacundoayala.github.io/depovuelve/#/blend).** El interés cambia con los préstamos: el 21/12/2026 lo medimos en 10,62 % anual, comparando dos lecturas de la red.
+
+| | |
+| :-- | :-- |
+| Vault con Blend | [`CCXR2UG5FHCKIGSUFNACY34BBACBLL2UH3555UAASO6CWGCBRLN6VANA`](https://stellar.expert/explorer/testnet/contract/CCXR2UG5FHCKIGSUFNACY34BBACBLL2UH3555UAASO6CWGCBRLN6VANA) |
+| Su inversor | [`CCRPSS4OMZWUWM2BDLXNUDJAGK5HRQXJAKZUFMGAFEVCOIG5V7UG52HC`](https://stellar.expert/explorer/testnet/contract/CCRPSS4OMZWUWM2BDLXNUDJAGK5HRQXJAKZUFMGAFEVCOIG5V7UG52HC) |
+| Pool de Blend | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
+
+Los 13 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet. Lo que se suma son riesgos: si casi todo está prestado hay que esperar para retirar, y si Blend sufre una pérdida la share baja. Por eso los depósitos de alquiler siguen en el otro vault.
+
 ## Cómo correrlo
 
 La web, con Node.js 22:
@@ -105,7 +121,7 @@ La web, con Node.js 22:
 cd frontend && npm install && npm run dev
 ```
 
-Los 77 tests de los contratos, con Docker. Cuatro arman cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
+Los 94 tests de los contratos, con Docker. Cinco arman cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
 
 ```bash
 bash scripts/contratos.sh test
@@ -124,6 +140,7 @@ bash scripts/contratos.sh build    # compila los wasm
 bash scripts/vault.sh cuentas      # cuentas de prueba con USDC
 bash scripts/vault.sh desplegar    # vault e inversor
 bash scripts/vault.sh recorrido    # invierte 100, corre accrue(5) y muestra la posición
+bash scripts/blend.sh desplegar    # el vault que presta en Blend y su inversor
 ```
 
 ## La garantía del alquiler
@@ -154,11 +171,14 @@ En Stellar, lo que guarda un contrato paga renta por el tiempo que vive (su TTL)
 
 ```
 contracts/vault, inversor                   el vault y el contrato que invierte en él
+contracts/vault-blend                       el vault que presta en Blend
 contracts/puente                            invierte en el vault el depósito de la garantía
 contracts/garantia, recibo, boveda-prueba   la garantía, su recibo y una bóveda para tests
 frontend/                                   la web: React, Vite, Tailwind y Radix
 scripts/                                    tests, despliegue y recorridos en Testnet
 docs/                                       teoría, arquitectura, amenazas, auditoría, diseño, semana 4 y negocio
 ```
+
+Código abierto, con licencia [MIT](LICENSE).
 
 Hecho por Juan Facundo Ayala ([@jfacundoayala](https://github.com/jfacundoayala)), diciembre de 2026.

@@ -1184,3 +1184,56 @@ fn nadie_cambia_la_fecha_en_nombre_de_otro() {
         .is_err());
     assert_eq!(t.c.obtener(&id).terminos.fin, FIN);
 }
+
+/// P-01: sin línea de confianza, el error es claro y la plata sigue guardada.
+#[test]
+fn sin_linea_de_confianza_no_se_cobra_en_otra_cuenta() {
+    let t = setup();
+    let sin_linea = Address::from_str(
+        &t.env,
+        "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    );
+    t.usdc
+        .approve(&t.administra, &t.c.address, &TARIFA, &vence(&t));
+    let mut x = terminos(&t);
+    x.propietario = sin_linea.clone();
+    let id = t.c.crear(&t.administra, &x);
+    aprobar(&t, MONTO);
+    t.c.depositar(&id, &x);
+    ir_a(&t, FIN);
+    t.c.reclamar(&id, &danos(&t, 100 * USDC, 9));
+    t.c.aceptar_reclamo(&id);
+    for _ in 0..2 {
+        assert_eq!(
+            t.c.try_retirar(&sin_linea, &t.banco),
+            Err(Ok(Error::CuentaCongelada))
+        );
+    }
+}
+
+/// P-02: con prórrogas sucesivas tampoco se pasan los 10 años desde la creación.
+#[test]
+fn las_prorrogas_no_pasan_de_diez_anios_desde_la_creacion() {
+    let t = setup();
+    let id = activa(&t);
+    let tope = INICIO + MAX_DURACION;
+    ir_a(&t, FIN - DIA);
+    assert_eq!(
+        t.c.try_proponer_fin(&id, &t.inquilino, &(tope + 1)),
+        Err(Ok(Error::FinInvalido))
+    );
+    t.c.proponer_fin(&id, &t.inquilino, &tope);
+    t.c.aceptar_fin(&id, &t.administra, &tope);
+    assert_eq!(t.c.obtener(&id).terminos.fin, tope);
+}
+
+/// P-03: al cerrar no queda una propuesta de fecha colgada.
+#[test]
+fn al_cerrar_se_borra_la_propuesta_de_fecha() {
+    let t = setup();
+    let id = activa(&t);
+    t.c.proponer_fin(&id, &t.inquilino, &(FIN + 30 * DIA));
+    assert!(t.c.fin_propuesto(&id).is_some());
+    t.c.liberar(&id);
+    assert!(t.c.fin_propuesto(&id).is_none());
+}
