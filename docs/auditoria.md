@@ -6,6 +6,10 @@ performance de Cloudflare. Lo que se corrigió está en el código, en los tests
 Testnet [`CCPK…Q4OV`](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV),
 desplegado el 7/12/2026 con los cuatro casos de nuevo (`docs/testnet-2026-12-09.md`).
 
+> El contrato actual es otro: [`CABJ…MPZK`](https://stellar.expert/explorer/testnet/contract/CABJM6IQVYFISBLXLNZKPFQOOOS2JZJ5ZSLQPAPGG7WUK7BB55UYMPZK),
+> del 20/12/2026, que invierte los depósitos en el vault. Su revisión está en la
+> [sección 9](#9-el-puente-y-el-cambio-de-fecha-20122026). Las secciones 1 a 8 quedan como se escribieron en su fecha.
+
 ## 1. Stellar Raven: lo que encontraron en escrows parecidos
 
 Buscamos en el corpus de auditorías e incidentes de Stellar Raven (Stellar Security Portal). El
@@ -28,7 +32,7 @@ devuelve un contrato externo (Templar, Halborn). Este último aplicaba a la bóv
 ## 2. Revisión de seguridad del contrato
 
 Checklist: `security.md` de las skills oficiales de Stellar y la guía de OpenZeppelin para Stellar.
-Sin bóveda, que es como está desplegado, no encontramos forma de robar ni de trabar fondos.
+Sin bóveda, que es como estaba desplegado ese día, no encontramos forma de robar ni de trabar fondos.
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
@@ -114,9 +118,8 @@ sección 2 de docs/auditoria.md].
 ## 6. Segunda revisión (9/12/2026) y arreglos (10/12/2026)
 
 Una segunda revisión del contrato, sobre el commit `4913ac4`, con Scout (CoinFabrik) además de la
-lectura manual. Encontró 1 hallazgo medio, 3 bajos y 8 informativos. El contrato desplegado en
-Testnet es la versión anterior; estos arreglos llegan con el próximo despliegue. Ese despliegue va
-sin bóveda, y M-01 solo aparece con bóveda.
+lectura manual. Encontró 1 hallazgo medio, 3 bajos y 8 informativos. Los arreglos están en el
+contrato desplegado el 20/12/2026, que usa bóveda: M-01, que solo aparece con bóveda, ya está corregido ahí.
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
@@ -202,3 +205,18 @@ cambios de la web. No encontró fallas altas ni críticas en los contratos. Lo q
 | Web | **W-04.** Si fallaba la lectura de los movimientos, la web lo mostraba como si no hubiera | **Corregido:** avisa que no se pudieron leer |
 | Baja | **V-04.** `accrue` recibe un porcentaje, no un monto: si alguien deposita justo antes, el admin paga más interés y esa persona se lleva una parte | Sin cambio: es una simulación en Testnet. Con dinero real haría falta un tope en USDC |
 | Info | **V-05.** Con el precio sobre 1, quien ya tiene shares y deposita la unidad mínima (0,0000001) directo en el vault puede recibir 0 shares | Sin cambio: pierde solo esa unidad mínima. Por el inversor no pasa, porque rechaza 0 shares |
+
+## 9. El puente y el cambio de fecha (20/12/2026)
+
+Revisión propia, con asistencia de IA, de `contracts/puente` y de `proponer_fin` / `aceptar_fin`, ya
+desplegados en Testnet. No encontramos forma de robar, inflar shares ni trabar la plata de otro. Los
+límites que quedan son bajos y están sin corregir: cambiarlos obliga a desplegar un contrato nuevo.
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Baja | **P-01.** `retirar` a otra cuenta falla si la cuenta original no tiene línea de confianza de USDC: el token corta con error en vez de responder que no está autorizada | Sin corregir. No se pierde plata: al recrear la línea se cobra en la misma cuenta, que es lo que hace la web |
+| Baja | **P-02.** `MAX_DURACION` cuenta 10 años desde cada cambio de fecha, no desde que se creó la garantía. Con prórrogas sucesivas se puede pasar | Sin corregir. Cada prórroga necesita la firma de las dos partes |
+| Baja | **P-03.** Una propuesta de fecha no se puede cancelar, y `fin_propuesto` la sigue mostrando después del cierre | Sin corregir. Se reemplaza con otra propuesta, y después del cierre no se puede aceptar |
+| Baja | **P-04.** `validar` rechaza al puente como parte de una garantía, pero no al vault que está detrás. Lo que se le pagara al vault quedaría ahí | Sin corregir. Hace falta que la administradora lo cargue por error y el inquilino lo firme |
+| Info | **P-05.** `extender` no renueva el recibo, el puente ni el vault | Sin cambio: lo archivado se restaura pagando la renta |
+| Info | **P-06.** El redondeo del vault puede dejar la devolución 0,0000001 USDC abajo si no hubo rendimiento | Sin cambio: el vault redondea a su favor para que nadie cobre plata ajena |

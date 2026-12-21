@@ -118,7 +118,7 @@ desplegar() {
   id=$(stellar contract deploy --wasm "$WASM" --source gu-desplegador --network "$RED" \
     -- --token "$(usdc_id)" --tesoreria "$(dir gu-tesoreria)" --tarifa "$TARIFA" \
     --min_plazo "$MIN_PLAZO" --recibo_wasm "$recibo" --boveda "\"$puente\"" | tail -1)
-  printf '{ "contractId": "%s", "lector": "%s" }\n' "$id" "$(dir gu-desplegador)" >frontend/src/contrato.json
+  printf '{ "contractId": "%s", "lector": "%s", "puente": "%s" }\n' "$id" "$(dir gu-desplegador)" "$puente" >frontend/src/contrato.json
   echo "Contrato: $id"
 }
 

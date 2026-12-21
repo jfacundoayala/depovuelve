@@ -1,11 +1,14 @@
 // Rendimiento del depósito: la web invierte a través del contrato inversor y
 // lee los números generales del vault.
 import { Contract, scValToNative } from "@stellar/stellar-sdk/base";
+import garantia from "./contrato.json";
 import ids from "./vault.json";
 import { arg, enviarSoroban, eventosDe, leer } from "./stellar";
 
 export const VAULT_ID: string = ids.vault;
 export const INVERSOR_ID: string = ids.inversor;
+/** Invierte en el vault los depósitos de las garantías. */
+export const PUENTE_ID: string = garantia.puente;
 
 export type Posicion = { shares: bigint; precio: bigint; invertido: bigint; valor: bigint; ganancia: bigint };
 export type EstadoVault = { activos: bigint; shares: bigint; accrues: number };
@@ -60,17 +63,27 @@ export type MovimientoVault = {
   enlace: string;
 };
 
-/** Quién invirtió y retiró (eventos del inversor) y cuándo rindió (eventos del vault). */
+/**
+ * Un evento del inversor o del vault, como movimiento. El vault repite lo que
+ * entra por el inversor, con el inversor como cuenta: eso ya lo cuenta el
+ * inversor con la persona. Lo que entra por otro lado (las garantías, a través
+ * del puente) solo está en el vault.
+ */
+export function aMovimientoVault(tipo: string, cuenta: string | undefined, d: Record<string, bigint | number>): Pick<MovimientoVault, "tipo" | "monto" | "precio" | "porcentaje" | "cuenta"> {
+  if (tipo === "vault_accrue") return { tipo, monto: d.interes as bigint, precio: d.precio as bigint, porcentaje: Number(d.porcentaje) };
+  if (tipo === "invirtio" || tipo === "retiro") return { tipo, monto: d.monto as bigint, cuenta };
+  if ((tipo === "vault_deposito" || tipo === "vault_retiro") && cuenta !== INVERSOR_ID)
+    return { tipo: tipo === "vault_deposito" ? "invirtio" : "retiro", monto: d.monto as bigint, cuenta };
+  return { tipo: "otro", monto: 0n };
+}
+
+/** Quién invirtió, quién retiró y cuándo rindió el vault. */
 export async function movimientosVault(): Promise<MovimientoVault[]> {
   const { lista } = await eventosDe<MovimientoVault>([INVERSOR_ID, VAULT_ID], (id, ts, topicos, cuerpo, enlace) => {
     const tipo = String(scValToNative(topicos[0]));
     const d = (scValToNative(cuerpo) ?? {}) as Record<string, bigint | number>;
-    if (tipo === "vault_accrue")
-      return { id, ts, enlace, tipo, monto: d.interes as bigint, precio: d.precio as bigint, porcentaje: Number(d.porcentaje) };
-    if (tipo === "invirtio" || tipo === "retiro")
-      return { id, ts, enlace, tipo, monto: d.monto as bigint, cuenta: String(scValToNative(topicos[1])) };
-    // El vault repite cada depósito y retiro con el inversor como cuenta: no se muestran dos veces.
-    return { id, ts, enlace, tipo: "otro", monto: 0n };
+    const cuenta = topicos[1] && String(scValToNative(topicos[1]));
+    return { id, ts, enlace, ...aMovimientoVault(tipo, cuenta, d) };
   });
   return lista.filter((m) => m.tipo !== "otro");
 }

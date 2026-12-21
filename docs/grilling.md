@@ -205,7 +205,7 @@ Respuesta: `pagar` usa `try_transfer`; si falla, el monto queda a nombre de la c
 Respuesta: Los fija la administradora en `crear` y el inquilino los acepta al depositar, porque `depositar` exige los mismos términos (`TerminosDistintos`). El mínimo lo fija el despliegue: 60 segundos en Testnet. Existe `MIN_PLAZO_PRODUCCION` de 3 días, pero el contrato no lo exige: hay que desplegar mainnet con ese valor.
 
 **57. ¿La bóveda de rendimiento es segura?** ⚠️
-Respuesta: Se fija al desplegar y no se cambia, así que una bóveda con fallas pierde plata de todos. La pérdida la absorbe el inquilino; el propietario cobra primero (`cerrar` usa `al_propietario.min(real)`). En Testnet no hay bóveda y el adaptador a Blend para mainnet no está escrito.
+Respuesta: Se fija al desplegar y no se cambia, así que una bóveda con fallas pierde plata de todos. La pérdida la absorbe el inquilino; el propietario cobra primero (`cerrar` usa `al_propietario.min(real)`). En Testnet la bóveda es el vault propio de la semana 5, a través del contrato `puente`, que no tiene admin ni pausa: el admin del vault solo puede sumar interés. El adaptador a Blend para mainnet no está escrito.
 
 **58. ¿Qué impide que el conciliador o el árbitro se queden del lado de uno?**
 Respuesta: Nada en la cadena más allá del tope: reparten entre 0 y lo reclamado, sin la firma de las partes en `registrar_acta` ni en `laudar`. La defensa es que los eligen las partes al firmar y que su decisión queda pública con la huella del acta o del laudo.
@@ -214,7 +214,7 @@ Respuesta: Nada en la cadena más allá del tope: reparten entre 0 y lo reclamad
 Respuesta: Sí. El historial va por dirección: un inquilino con mal historial abre otra cuenta, y alguien con varias cuentas puede crear garantías entre ellas, pagando la tarifa, para fabricarse un historial limpio. El contrato ya no deja ensuciar el historial de un tercero (solo anota a quien firmó), pero fabricarse uno propio sigue siendo posible.
 
 **60. ¿Qué pasa con el almacenamiento en un alquiler de tres años?** ⚠️
-Respuesta: Cada `guardar` extiende el TTL al máximo, y `extender` y `extender_historial` los puede llamar cualquiera. Pero nadie los llama solo, y no está comprobado que el TTL máximo de la red alcance para un alquiler largo sin que alguien lo renueve.
+Respuesta: Cada `guardar` revisa el TTL y, si quedan menos de 30 días, lo lleva al máximo. Además, `extender` y `extender_historial` los puede llamar cualquiera. Pero nadie los llama solo, y no está comprobado que el TTL máximo de la red alcance para un alquiler largo sin que alguien lo renueve.
 
 ## 7. Inversor o SCF
 
@@ -246,7 +246,7 @@ Respuesta: Facundo Ayala, en el Pura Vida Bootcamp (firma del README). Los archi
 Respuesta: Porque la ley no fija plazo ni descuentos, hay un proyecto de ley que pide 15 días y el bootcamp apunta a Costa Rica. El contrato vino del pivote desde Argentina sin cambios de fondo: cambian los valores por defecto y el usuario (`docs/costa-rica.md`, punto 7).
 
 **70. ¿El rendimiento es el gancho?**
-Respuesta: No. La bóveda es opcional y en Testnet rinde cero. Blendlord y Pledge ya prueban el depósito que rinde; no es la diferencia de DepoVuelve.
+Respuesta: No. La bóveda es opcional, y en Testnet el rendimiento es simulado: lo pone el admin del vault. Blendlord y Pledge ya prueban el depósito que rinde; no es la diferencia de DepoVuelve.
 
 ## 8. Producto y UX
 
