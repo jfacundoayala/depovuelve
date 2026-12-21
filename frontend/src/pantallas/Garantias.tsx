@@ -82,6 +82,7 @@ export function Garantias({ yo, version, alCambiar }: Props) {
           <Plus size={19} aria-hidden /> Crear garantía
         </a>
       </div>
+      <p className="bajada">Cada tarjeta es el depósito de un alquiler, guardado en el contrato. Son casos de prueba en Testnet, leídos de la red.</p>
       {yo && (
         <label className="en-linea mt-3">
           <input type="checkbox" checked={soloMias} onChange={(e) => setSoloMias(e.target.checked)} />
@@ -193,84 +194,84 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         ))}
       </header>
       <p className="monto">{usdc(t.monto)} USDC</p>
-      {tc && (
-        <small>
-          {enColones(t.monto, tc)}, {notaCambio(tc)}
-        </small>
+      {/* El renglón se reserva para que la tarjeta no salte cuando llega el tipo de cambio. */}
+      <small className="min-h-[1.55em]">{tc && `${enColones(t.monto, tc)}, ${notaCambio(tc)}`}</small>
+      {g.estado === "Cerrada" && <Resultado g={g} />}
+      {g.estado !== "Cerrada" && (
+        <dl>
+          <dt>Fin del alquiler</dt>
+          <dd>{fecha(fin)}</dd>
+          {g.estado !== "Creada" && g.estado !== "Cancelada" && (
+            <>
+              <dt>Guardado ahora</dt>
+              <dd>{usdc(g.saldo)} USDC</dd>
+            </>
+          )}
+          {g.cuotas > 0n && valor !== undefined && (
+            <>
+              <dt>Vale hoy en el vault</dt>
+              <dd>{usdc(centavos(valor))} USDC</dd>
+            </>
+          )}
+        </dl>
       )}
-      <dl>
-        {g.administra !== t.propietario && (
-          <>
-            <dt>Inmobiliaria</dt>
-            <dd>{corta(g.administra)}</dd>
-          </>
-        )}
-        <dt>Propietario</dt>
-        <dd>{corta(t.propietario)}</dd>
-        <dt>Inquilino</dt>
-        <dd>{corta(t.inquilino)}</dd>
-        <dt>Conciliador</dt>
-        <dd>{corta(t.mediador)}</dd>
-        <dt>Árbitro</dt>
-        <dd>{corta(t.arbitro)}</dd>
-        <dt>Fin del alquiler</dt>
-        <dd>{fecha(fin)}</dd>
-        {g.tarifa > 0n && (
-          <>
-            <dt>Tarifa</dt>
-            <dd>{usdc(g.tarifa)} USDC</dd>
-          </>
-        )}
-        {g.estado !== "Creada" && g.estado !== "Cancelada" && (
-          <>
-            <dt>Guardado ahora</dt>
-            <dd>{usdc(g.saldo)} USDC</dd>
-          </>
-        )}
-        {g.cuotas > 0n && valor !== undefined && (
-          <>
-            <dt>Vale hoy en el vault</dt>
-            <dd>{usdc(centavos(valor))} USDC</dd>
-          </>
-        )}
-        <dt>Acta de entrada</dt>
-        <dd title={hex(t.acta_entrada)}>{hex(t.acta_entrada).slice(0, 12)}…</dd>
-        {g.reclamado > 0n && (
-          <>
-            <dt>Reclamado</dt>
-            <dd>
-              {usdc(g.reclamado)} USDC
-              <ul className="rubros">
-                {g.rubros.map((r, i) => (
-                  <li key={i} title={`Prueba ${hex(r.prueba)}`}>
-                    {RUBRO_CORTO[r.concepto] ?? r.concepto}: {usdc(r.monto)}
-                  </li>
-                ))}
-              </ul>
-            </dd>
-          </>
-        )}
-        {g.estado === "Cerrada" && (
-          <>
-            <dt>Al inquilino</dt>
-            <dd>{usdc(centavos(g.al_inquilino))} USDC</dd>
-            <dt>Al propietario</dt>
-            <dd>{usdc(g.al_propietario)} USDC</dd>
-            {g.rendimiento !== 0n && (
-              <>
-                <dt>Rendimiento</dt>
-                <dd>{usdc(centavos(g.rendimiento))} USDC (para el inquilino)</dd>
-              </>
-            )}
-            {g.hash_cierre && (
-              <>
-                <dt>Documento de cierre</dt>
-                <dd title={hex(g.hash_cierre)}>{hex(g.hash_cierre).slice(0, 12)}…</dd>
-              </>
-            )}
-          </>
-        )}
-      </dl>
+      {g.reclamado > 0n && (
+        <dl>
+          <dt>Reclamado</dt>
+          <dd>
+            {usdc(g.reclamado)} USDC
+            <ul className="rubros">
+              {g.rubros.map((r, i) => (
+                <li key={i} title={`Prueba ${hex(r.prueba)}`}>
+                  {RUBRO_CORTO[r.concepto] ?? r.concepto}: {usdc(r.monto)}
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </dl>
+      )}
+
+      <details className="detalle">
+        <summary>
+          Partes y documentos <Plus size={18} aria-hidden />
+        </summary>
+        <dl>
+          {g.administra !== t.propietario && (
+            <>
+              <dt>Inmobiliaria</dt>
+              <dd>{corta(g.administra)}</dd>
+            </>
+          )}
+          <dt>Propietario</dt>
+          <dd>{corta(t.propietario)}</dd>
+          <dt>Inquilino</dt>
+          <dd>{corta(t.inquilino)}</dd>
+          <dt>Conciliador</dt>
+          <dd>{corta(t.mediador)}</dd>
+          <dt>Árbitro</dt>
+          <dd>{corta(t.arbitro)}</dd>
+          {g.estado === "Cerrada" && (
+            <>
+              <dt>Fin del alquiler</dt>
+              <dd>{fecha(fin)}</dd>
+            </>
+          )}
+          {g.tarifa > 0n && (
+            <>
+              <dt>Tarifa</dt>
+              <dd>{usdc(g.tarifa)} USDC</dd>
+            </>
+          )}
+          <dt>Acta de entrada</dt>
+          <dd title={hex(t.acta_entrada)}>{hex(t.acta_entrada).slice(0, 12)}…</dd>
+          {g.hash_cierre && (
+            <>
+              <dt>Cierre</dt>
+              <dd title={hex(g.hash_cierre)}>{hex(g.hash_cierre).slice(0, 12)}…</dd>
+            </>
+          )}
+        </dl>
+      </details>
 
       <Plazo g={g} ahora={ahora} vence={vence} />
       {g.estado === "Creada" && <HistorialDe cuenta={t.inquilino} titulo="Historial del inquilino" />}
@@ -432,6 +433,28 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
         </p>
       )}
     </article>
+  );
+}
+
+/** Cómo terminó: cuánto se llevó cada uno. */
+function Resultado({ g }: { g: Garantia }) {
+  const total = Number(g.al_inquilino + g.al_propietario) || 1;
+  return (
+    <div>
+      <div className="flex h-3 gap-0.5" aria-hidden>
+        <span className="bg-petroleo" style={{ width: `${(Number(g.al_inquilino) / total) * 100}%` }} />
+        {g.al_propietario > 0n && <span className="flex-1 bg-luz" />}
+      </div>
+      <dl className="mt-3">
+        <dt className="flex items-center gap-2"><i className="size-2.5 bg-petroleo" aria-hidden /> Volvió al inquilino</dt>
+        <dd className="font-semibold">{usdc(centavos(g.al_inquilino))} USDC</dd>
+        <dt className="flex items-center gap-2"><i className="size-2.5 bg-luz" aria-hidden /> Cobró el propietario</dt>
+        <dd className="font-semibold">{usdc(g.al_propietario)} USDC</dd>
+      </dl>
+      {g.rendimiento > 0n && (
+        <p className="mt-2 text-[0.93rem] text-suave">De lo que volvió, {usdc(centavos(g.rendimiento))} USDC son lo que rindió el depósito en el vault.</p>
+      )}
+    </div>
   );
 }
 

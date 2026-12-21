@@ -34,6 +34,8 @@ let adminPromesa: Promise<string> | null = null;
 export const vault = {
   estado: () => leer<EstadoVault>(VAULT_ID, "estado"),
   precio: () => leer<bigint>(VAULT_ID, "precio_por_share"),
+  /** Las shares que tiene una cuenta directo en el vault: acá, los contratos que invierten en él. */
+  sharesDe: (cuenta: string) => leer<bigint>(VAULT_ID, "shares_de", arg.direccion(cuenta)),
   /** No cambia nunca. */
   admin: () =>
     (adminPromesa ??= leer<string>(VAULT_ID, "admin").catch((e) => {

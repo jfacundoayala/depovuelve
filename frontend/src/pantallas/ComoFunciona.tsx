@@ -110,10 +110,10 @@ export function ComoFunciona({ alProbar }: { alProbar?: () => void }) {
       <section className="escena-noche">
         <div className="mx-auto grid max-w-[74rem] items-end gap-x-10 px-6 md:grid-cols-[minmax(0,1fr)_23rem]">
           <div className="self-center py-14 md:py-20">
-            <h2 className="cifra-grande text-[clamp(2.5rem,5.4vw,4.2rem)]! tracking-[-0.045em]!">¿Y si además rindiera?</h2>
+            <h2 className="cifra-grande text-[clamp(2.5rem,5.4vw,4.2rem)]! tracking-[-0.045em]!">Y mientras tanto, rinde</h2>
             <p className="mt-5 max-w-[46ch] text-lg text-niebla">
-              Un depósito puede quedar quieto años. Armamos un vault aparte para ver cómo sería ponerlo a trabajar: cada
-              mes que rinde, se enciende un piso.
+              Un depósito puede quedar quieto años. Este contrato lo invierte en el vault mientras dura el alquiler, y lo que
+              rinde es del inquilino: cada mes se enciende un piso. En Testnet, el rendimiento es simulado.
             </p>
             <a className="boton boton-claro mt-8" href="#/rendimiento">
               Ver el vault
