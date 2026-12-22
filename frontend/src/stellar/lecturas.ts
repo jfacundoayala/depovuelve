@@ -5,6 +5,7 @@ import contrato from "../contrato.json";
 import { arg } from "./argumentos";
 import { CONTRACT_ID, PASSPHRASE, USDC, USDC_ID, horizonGet, server, type CuentaHorizon } from "./config";
 import { ErrorDeContrato, origenDelError } from "./envio";
+import { xlmLibre } from "./saldos";
 import type { Acuerdo, Concepto, Config, Estado, FinPropuesto, Garantia, Historial, Rubro, Totales } from "./tipos";
 
 /** Cuenta que existe en Testnet, solo para simular lecturas. No firma nada. */
@@ -18,6 +19,15 @@ export async function leer<T>(contractId: string, metodo: string, ...args: xdr.S
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new ErrorDeContrato(sim.error, origenDelError(sim));
   return scValToNative(sim.result!.retval) as T;
+}
+
+/**
+ * Para leer un saldo: sin línea de confianza (error 13 del token) vale 0.
+ * Cualquier otra falla, como un corte de red, sigue siendo un error.
+ */
+export function sinLineaEsCero(e: unknown): bigint {
+  if (e instanceof ErrorDeContrato && e.message.includes("Error(Contract, #13)")) return 0n;
+  throw e;
 }
 
 /** scValToNative devuelve los enums sin datos como ["Activa"]. */
@@ -80,15 +90,15 @@ export const lectura = {
 };
 
 /** Estado de la cuenta en la red clásica: si existe y si acepta USDC. Si Horizon no responde, falla: no es lo mismo que no existir. */
-export async function cuenta(direccion: string): Promise<{ existe: boolean; aceptaUsdc: boolean; xlm: string }> {
+export async function cuenta(direccion: string): Promise<{ existe: boolean; aceptaUsdc: boolean; xlm: string; xlmLibre: number }> {
   const c = await horizonGet<CuentaHorizon>(`/accounts/${encodeURIComponent(direccion)}`);
-  if (!c) return { existe: false, aceptaUsdc: false, xlm: "0" };
+  if (!c) return { existe: false, aceptaUsdc: false, xlm: "0", xlmLibre: 0 };
   const aceptaUsdc = c.balances.some((b) => b.asset_code === USDC.code && b.asset_issuer === USDC.issuer);
   const xlm = c.balances.find((b) => b.asset_type === "native")?.balance ?? "0";
-  return { existe: true, aceptaUsdc, xlm };
+  return { existe: true, aceptaUsdc, xlm, xlmLibre: xlmLibre(c) };
 }
 
 export async function friendbot(direccion: string) {
-  const r = await fetch(`https://friendbot.stellar.org/?addr=${encodeURIComponent(direccion)}`);
+  const r = await fetch(`https://friendbot.stellar.org/?addr=${encodeURIComponent(direccion)}`, { signal: AbortSignal.timeout(30_000) });
   if (!r.ok) throw new Error("Friendbot no respondió. Probá de nuevo en un rato.");
 }
