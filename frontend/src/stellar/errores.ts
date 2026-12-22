@@ -40,7 +40,7 @@ const ERRORES: Record<number, string> = {
   205: "Lo mínimo es 1 share. Poné un poco más, o retirá todo.",
   206: "Blend no aceptó la operación: puede que no tenga plata libre ahora. Tu plata no se movió.",
   207: "Falta el permiso del dueño de esas shares, o no alcanza.",
-  208: "Ese permiso vence en una fecha que ya pasó.",
+  208: "Ese permiso vence en una fecha que ya pasó o que está demasiado lejos (el máximo es de unos 6 meses).",
 };
 
 /**
