@@ -123,7 +123,11 @@ Lo que se suma son riesgos: si casi todo está prestado hay que esperar para ret
 
 El proyecto del que sale el vault, hecho en la semana 4: el depósito de un alquiler en Costa Rica, guardado en un contrato. El inquilino deposita en el contrato y el dinero solo sale por las reglas que firmaron la inmobiliaria y el inquilino: si nadie reclama en el plazo firmado, 15 días por defecto, vuelve entero. Para descontar algo hay que reclamarlo por rubro, con prueba.
 
-<p align="center"><img src="docs/img/transparencia.png" alt="Página Transparencia: saldo del contrato, totales y control de que las cuentas cierran" width="100%" /></p>
+<p align="center"><img src="docs/img/garantias.png" alt="Pantalla Garantías: una ciudad de noche con una casa por cada garantía. La casa con luz tiene la plata guardada; debajo, la tarjeta de cada garantía con su monto y cómo se repartió" width="100%" /></p>
+
+| Crear una garantía | Transparencia |
+| :-: | :-: |
+| <img src="docs/img/crear.png" alt="Formulario para crear una garantía, con un resumen al costado: la casa, el monto y la línea de tiempo de los plazos" /> | <img src="docs/img/transparencia.png" alt="Página Transparencia: lo guardado, el control de que las cuentas cierran y una barra con a dónde fue cada USDC" /> |
 
 La consigna de esa semana, los contratos verificados y los casos en Testnet están en **[docs/semana-4.md](docs/semana-4.md)**. También hay documentos de [diseño](docs/diseno.md), [negocio](docs/negocio.md) y [marco legal en Costa Rica](docs/costa-rica.md).
 
