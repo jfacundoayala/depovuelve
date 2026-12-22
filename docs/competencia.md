@@ -42,7 +42,7 @@ Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile)
    términos, y la web deja que el inquilino compruebe que es la que firmó.
 3. **Historial.** BeTrusty vende "sin garante" gracias a la reputación; un historial de
    devoluciones limpias sirve para el próximo alquiler y para el extranjero sin fiador.
-4. **Build verificado (SEP-55).** Hecho en la v3.0.0: los contratos figuran verificados en Stellar Expert.
+4. **Build verificado (SEP-55).** Hecho desde la v3.0.0: los contratos figuran verificados en Stellar Expert.
 
 ## 3. El problema en Costa Rica: lo nuevo
 
