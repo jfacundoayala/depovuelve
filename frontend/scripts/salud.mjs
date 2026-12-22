@@ -39,14 +39,17 @@ const [estado, enVault, sharesInversor, sharesPuente, config, totales, cuotas] =
   leer(garantia, "totales"),
   leer(puente, "cuotas_de", dir(garantia)),
 ]);
-const [recibos, valor] = await Promise.all([leer(config.recibo, "total"), leer(puente, "valor", i128(cuotas))]);
+const [recibos, valor, enGarantia] = await Promise.all([leer(config.recibo, "total"), leer(puente, "valor", i128(cuotas)), leer(usdc, "balance", dir(garantia))]);
 
 control("El vault tiene la plata que dicen sus cuentas", enVault >= estado.activos, `${plata(enVault)} contra ${plata(estado.activos)}`);
 control("Nadie tiene más shares que las que circulan", sharesInversor + sharesPuente <= estado.shares, `${sharesInversor + sharesPuente} de ${estado.shares}`);
 control("La garantía invierte a través del puente publicado", config.boveda === puente, puente);
 control("El puente respalda las cuotas de la garantía", sharesPuente >= cuotas, `${sharesPuente} contra ${cuotas}`);
 // El vault redondea a su favor: hasta una unidad mínima por garantía abierta.
-control("Lo invertido cubre los depósitos abiertos", valor + 100n >= totales.en_guarda, `${plata(valor)} contra ${plata(totales.en_guarda)}`);
+const invertido = totales.invertido ?? totales.en_guarda;
+const quieto = totales.en_guarda - invertido;
+control("Lo invertido cubre los depósitos que rinden", valor + 100n >= invertido, `${plata(valor)} contra ${plata(invertido)}`);
+control("El contrato tiene los depósitos que no se invirtieron", enGarantia >= quieto, `${plata(enGarantia)} contra ${plata(quieto)}`);
 control("Hay un recibo por cada USDC guardado", recibos === totales.en_guarda, `${plata(recibos)} contra ${plata(totales.en_guarda)}`);
 
 // El vault de Blend: los bTokens que tiene en el pool alcanzan para todas sus shares.
