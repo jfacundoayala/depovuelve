@@ -137,7 +137,8 @@ pub enum Error {
     BlendRechazo = 206,
     /// Mover shares de otra cuenta necesita su `approve`, y no alcanza.
     SinPermiso = 207,
-    /// El permiso vence en un ledger que ya pasó.
+    /// El permiso vence en un ledger que ya pasó, o más lejos de lo que la red
+    /// guarda un permiso.
     VencimientoInvalido = 208,
 }
 
