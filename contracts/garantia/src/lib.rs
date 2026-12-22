@@ -52,6 +52,9 @@ pub const MAX_TARIFA: i128 = 1_000 * 10_000_000;
 /// Tope de rubros por reclamo.
 pub const MAX_RUBROS: u32 = 10;
 
+/// Lo mínimo que tiene el árbitro para decidir desde que le llega el caso,
+/// aunque la garantía haya pasado tarde al arbitraje.
+pub const VENTANA_ARBITRO: u64 = 7 * 24 * 60 * 60;
 const DIA_EN_LEDGERS: u32 = 17_280;
 const TTL_UMBRAL: u32 = 30 * DIA_EN_LEDGERS;
 
@@ -198,7 +201,8 @@ pub struct Historial {
     pub como_inquilino: u32,
     /// De esas, cuántas volvieron completas, sin ningún descuento.
     pub devueltas_completas: u32,
-    /// Garantías cerradas como inmobiliaria o propietario.
+    /// Garantías cerradas como administradora: la inmobiliaria, o el propietario
+    /// si alquila directo. A un propietario que no firmó no se le anota nada.
     pub como_dueno: u32,
     /// De esas, en cuántas hubo un reclamo.
     pub con_reclamo: u32,
@@ -419,8 +423,11 @@ pub struct Cerrada {
 #[contractevent]
 pub struct PagoRetenido {
     #[topic]
+    pub id: u64,
+    #[topic]
     pub cuenta: Address,
     pub monto: i128,
+    pub motivo: Motivo,
 }
 
 #[contractevent]
@@ -1056,7 +1063,7 @@ impl GarantiaContract {
     }
 
     /// Historial público de una cuenta: garantías cerradas como inquilino y
-    /// como inmobiliaria o propietario. Sin datos personales.
+    /// como administradora. Sin datos personales.
     pub fn historial(env: Env, cuenta: Address) -> Historial {
         env.storage()
             .persistent()
@@ -1212,11 +1219,21 @@ fn lado(g: &Garantia, quien: &Address) -> Result<bool, Error> {
 }
 
 /// Empieza el arbitraje. Su plazo corre desde que vence la mediación, aunque
-/// nadie haya movido el estado a tiempo: así toda la disputa entra en la suma
-/// de los plazos, que `validar` limita a un año.
+/// nadie haya movido el estado a tiempo: así la disputa entra en la suma de los
+/// plazos, que `validar` limita a un año.
+///
+/// Si la garantía pasa tarde, el árbitro igual tiene `VENTANA_ARBITRO` (o su
+/// plazo entero, si es más corto) desde este momento: demorar el pase no deja
+/// al propietario sin laudo. Solo en ese caso el total puede pasarse del año,
+/// y como mucho por esa ventana.
 fn a_arbitraje(env: &Env, id: u64, g: &mut Garantia, hash: Option<BytesN<32>>) {
+    let p = &g.terminos.plazos;
+    let t = ahora(env);
+    let ya_corrido_como_mucho = p.arbitraje - p.arbitraje.min(VENTANA_ARBITRO);
     g.estado = Estado::EnArbitraje;
-    g.arbitraje_en = ahora(env).min(g.mediacion_en + g.terminos.plazos.mediacion);
+    g.arbitraje_en = t
+        .min(g.mediacion_en + p.mediacion)
+        .max(t.saturating_sub(ya_corrido_como_mucho));
     guardar(env, id, g);
     borrar_acuerdo(env, id);
     Arbitraje { id, hash }.publish(env);
@@ -1264,6 +1281,10 @@ fn extender_instancia(env: &Env) {
 /// guardado conserva siempre al menos su parte de cuotas, y nunca se paga
 /// capital sin cuotas que lo respalden. Si la parte da 0 cuotas, no se toca la
 /// bóveda y esa plata llega al cierre, que reparte todo lo que queda.
+///
+/// Si la bóveda perdió, lo que sigue guardado (lo reclamado) se cubre primero:
+/// solo sale lo que sobra después de dejar cuotas que valgan ese capital. Así
+/// la pérdida es del inquilino también cuando el reclamo es parcial.
 fn sacar(env: &Env, g: &mut Garantia, capital: i128) -> i128 {
     let cfg = config(env);
     // Si las partes eligieron no invertir, la plata está en este contrato aunque
@@ -1273,7 +1294,17 @@ fn sacar(env: &Env, g: &mut Garantia, capital: i128) -> i128 {
             let cuotas = if capital == g.saldo {
                 g.cuotas
             } else {
-                g.cuotas * capital / g.saldo
+                let parte = g.cuotas * capital / g.saldo;
+                let vale = BovedaClient::new(env, b).valor(&g.cuotas);
+                let queda = g.saldo - capital;
+                if vale >= g.saldo {
+                    parte
+                } else if vale > queda {
+                    // Con pérdida, primero se cubre lo que queda guardado.
+                    parte.min(g.cuotas * (vale - queda) / vale)
+                } else {
+                    0
+                }
             };
             if cuotas > 0 {
                 g.cuotas -= cuotas;
@@ -1327,8 +1358,10 @@ fn pagar(env: &Env, id: u64, a: &Address, monto: i128, motivo: Motivo) {
             .persistent()
             .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
         PagoRetenido {
+            id,
             cuenta: a.clone(),
             monto,
+            motivo,
         }
         .publish(env);
     }
