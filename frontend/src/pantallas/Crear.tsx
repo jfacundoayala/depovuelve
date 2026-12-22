@@ -1,5 +1,5 @@
-import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, Check, FileText, Handshake, House, KeyRound, Scale, ScrollText, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StrKey } from "@stellar/stellar-sdk/base";
 import {
   accion,
@@ -19,6 +19,7 @@ import {
 } from "../stellar";
 import { HistorialDe } from "../ui/Historial";
 import { MensajeError } from "../ui/MensajeError";
+import { ResumenGarantia } from "../ui/ResumenGarantia";
 import { documentoDeEjemplo, type RolDemo } from "../dominio/demo";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "../dominio/cambio";
 
@@ -207,11 +208,25 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
     });
   }
 
-  const campo = (texto: string, valor: string, cambiar: (v: string) => void, ayuda?: string) => (
+  const enSegundos = (x: string) => Math.round(aNumero(x) * SEG[unidad]);
+  /** Lo mismo que se va a firmar: sin poder elegir, el contrato invierte siempre que tenga vault. */
+  const rinde = !config || seElige === undefined ? undefined : !!config.boveda && (seElige ? invertir : true);
+
+  const campo = (Icono: LucideIcon, texto: string, valor: string, cambiar: (v: string) => void, ayuda?: string) => (
     <label>
-      {texto}
+      <span className="flex items-center gap-2">
+        <Icono size={19} className="text-petroleo" aria-hidden /> {texto}
+      </span>
       <input value={valor} onChange={(e) => cambiar(e.target.value)} placeholder="G…" spellCheck={false} />
-      {ayuda && <small>{ayuda}</small>}
+      {ayuda && <small className="letra-chica">{ayuda}</small>}
+    </label>
+  );
+
+  const plazo = (texto: string, valor: string, cambiar: (v: string) => void) => (
+    <label className="renglon-plazo">
+      <span>{texto}</span>
+      <input value={valor} onChange={(e) => cambiar(e.target.value)} inputMode="decimal" />
+      <span className="font-normal text-suave">{unidad === "dias" ? "días" : "minutos"}</span>
     </label>
   );
 
@@ -225,183 +240,216 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
         Firmás como inmobiliaria. El contrato guarda los términos y espera que el inquilino deposite. Hasta que
         deposite, podés cancelarla y la tarifa vuelve.
       </p>
-      <form className="formulario" onSubmit={enviar}>
-        {cuentasDemo && (
-          <button type="button" className="secundario" onClick={() => completarEjemplo(cuentasDemo)}>
-            Completar con las cuentas y documentos de la prueba
-          </button>
-        )}
-        <label className="en-linea">
-          <input type="checkbox" checked={soyPropietario} onChange={(e) => setSoyPropietario(e.target.checked)} />
-          Soy el propietario y alquilo directo, sin inmobiliaria
-        </label>
-        {!soyPropietario && campo("Propietario", propietario, setPropietario, "Recibe lo que se reconozca por daños o deudas.")}
-        {campo("Inquilino", inquilino, setInquilino)}
-        {esCuenta(inquilino) && <HistorialDe cuenta={inquilino.trim()} titulo="Historial del inquilino" />}
-        {campo(
-          "Conciliador",
-          mediador,
-          setMediador,
-          "Por ejemplo, de una Casa de Justicia (gratuita) o de un centro de conciliación. No decide: registra el acta si las partes se ponen de acuerdo ante él (Ley 7727, art. 9).",
-        )}
-        {campo(
-          "Árbitro",
-          arbitro,
-          setArbitro,
-          "Decide solo si la conciliación termina sin acuerdo. Lo pactan las partes en el contrato; contra su laudo solo caben los recursos de nulidad y de revisión (Ley 7727, arts. 58 y 64).",
-        )}
-        <div className="grilla">
-          <label>
-            Alquiler mensual (USDC)
-            <input value={alquiler} onChange={(e) => setAlquiler(e.target.value)} inputMode="decimal" />
-            {tc && alquilerLeido && (
-              <small>
-                {usdcExacto(alquilerLeido)} USDC, {enColones(alquilerLeido, tc)}, {notaCambio(tc)}
-              </small>
+      <form className="crear" onSubmit={enviar}>
+        <div className="crear-tramos">
+          <Tramo id="quienes" titulo="Quiénes participan">
+            {cuentasDemo && (
+              <button type="button" className="secundario justify-self-start" onClick={() => completarEjemplo(cuentasDemo)}>
+                Completar con las cuentas y documentos de la prueba
+              </button>
             )}
-          </label>
-          <label>
-            Depósito de garantía (USDC)
-            <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
-            {tc && montoLeido && (
-              <small>
-                {usdcExacto(montoLeido)} USDC, {enColones(montoLeido, tc)}, {notaCambio(tc)}
-              </small>
+            <label className="en-linea">
+              <input type="checkbox" className="flex-none" checked={soyPropietario} onChange={(e) => setSoyPropietario(e.target.checked)} />
+              Soy el propietario y alquilo directo, sin inmobiliaria
+            </label>
+            {!soyPropietario && campo(House, "Propietario", propietario, setPropietario, "Recibe lo que se reconozca por daños o deudas.")}
+            {campo(KeyRound, "Inquilino", inquilino, setInquilino)}
+            {esCuenta(inquilino) && <HistorialDe cuenta={inquilino.trim()} titulo="Historial del inquilino" />}
+            {campo(
+              Handshake,
+              "Conciliador",
+              mediador,
+              setMediador,
+              "Por ejemplo, de una Casa de Justicia (gratuita) o de un centro de conciliación. No decide: registra el acta si las partes se ponen de acuerdo ante él (Ley 7727, art. 9).",
             )}
-          </label>
-        </div>
-        <small>
-          Sugerimos un mes de alquiler: es lo habitual y lo que propone el expediente 25.288. Un alquiler pactado en
-          dólares no se reajusta durante el contrato y se puede pagar en colones (Ley 7527, arts. 57 y 67).
-        </small>
-        <small>
-          El depósito queda en dólares. Para quien gana en colones, eso tiene un riesgo: si el colón se aprecia
-          mientras dura el alquiler, al volver el depósito alcanza para menos colones de los que puso, y si se deprecia,
-          para más.
-        </small>
-        {seElige && config?.boveda && (
-          <fieldset>
-            <legend>Mientras dura el alquiler, el depósito</legend>
-            <label className="opcion">
-              <input type="radio" name="invertir" checked={invertir} onChange={() => setInvertir(true)} />
-              <span>
-                Rinde en el vault
-                <small>El interés es del inquilino. Si el vault pierde, la pérdida también es suya.</small>
-              </span>
-            </label>
-            <label className="opcion">
-              <input type="radio" name="invertir" checked={!invertir} onChange={() => setInvertir(false)} />
-              <span>
-                Queda quieto en el contrato
-                <small>No gana ni pierde: al final está el mismo monto que entró.</small>
-              </span>
-            </label>
-            <small>El inquilino lo ve antes de depositar y firma lo mismo. Después nadie lo puede cambiar.</small>
-          </fieldset>
-        )}
-        {masDeUnMes && <p className="nota">El depósito supera un mes de alquiler.</p>}
+            {campo(
+              Scale,
+              "Árbitro",
+              arbitro,
+              setArbitro,
+              "Decide solo si la conciliación termina sin acuerdo. Lo pactan las partes en el contrato; contra su laudo solo caben los recursos de nulidad y de revisión (Ley 7727, arts. 58 y 64).",
+            )}
+          </Tramo>
 
-        <fieldset>
-          <legend>Plazos</legend>
-          <label className="en-linea">
-            Unidad
-            <select value={unidad} onChange={(e) => cambiarUnidad(e.target.value as Unidad)}>
-              <option value="minutos">minutos, para probar</option>
-              <option value="dias">días, los de Costa Rica</option>
-            </select>
-          </label>
-          <div className="grilla">
-            <label>
-              El alquiler termina en
-              <input value={fin} onChange={(e) => setFin(e.target.value)} inputMode="decimal" />
+          <Tramo id="cuanto" titulo="Cuánto se deposita">
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+              <label>
+                Alquiler mensual (USDC)
+                <input className="monto-grande" value={alquiler} onChange={(e) => setAlquiler(e.target.value)} inputMode="decimal" />
+                {tc && alquilerLeido && (
+                  <small className="letra-chica">
+                    {usdcExacto(alquilerLeido)} USDC, {enColones(alquilerLeido, tc)}, {notaCambio(tc)}
+                  </small>
+                )}
+              </label>
+              <label>
+                Depósito de garantía (USDC)
+                <input className="monto-grande" value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
+                {tc && montoLeido && (
+                  <small className="letra-chica">
+                    {usdcExacto(montoLeido)} USDC, {enColones(montoLeido, tc)}, {notaCambio(tc)}
+                  </small>
+                )}
+              </label>
+            </div>
+            <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+              <small className="letra-chica">
+                Sugerimos un mes de alquiler: es lo habitual y lo que propone el expediente 25.288. Un alquiler pactado en
+                dólares no se reajusta durante el contrato y se puede pagar en colones (Ley 7527, arts. 57 y 67).
+              </small>
+              <small className="letra-chica">
+                El depósito queda en dólares. Para quien gana en colones, eso tiene un riesgo: si el colón se aprecia
+                mientras dura el alquiler, al volver el depósito alcanza para menos colones de los que puso, y si se deprecia,
+                para más.
+              </small>
+            </div>
+            {seElige && config?.boveda && (
+              <fieldset className="mt-2 rounded-none border-0 p-0">
+                <legend className="mb-3 p-0 font-semibold">Mientras dura el alquiler, el depósito</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="opcion">
+                    <input type="radio" name="invertir" checked={invertir} onChange={() => setInvertir(true)} />
+                    <span>
+                      Rinde en el vault
+                      <small>El interés es del inquilino. Si el vault pierde, la pérdida también es suya.</small>
+                    </span>
+                  </label>
+                  <label className="opcion">
+                    <input type="radio" name="invertir" checked={!invertir} onChange={() => setInvertir(false)} />
+                    <span>
+                      Queda quieto en el contrato
+                      <small>No gana ni pierde: al final está el mismo monto que entró.</small>
+                    </span>
+                  </label>
+                </div>
+                <small className="letra-chica">El inquilino lo ve antes de depositar y firma lo mismo. Después nadie lo puede cambiar.</small>
+              </fieldset>
+            )}
+            {masDeUnMes && <p className="nota">El depósito supera un mes de alquiler.</p>}
+          </Tramo>
+
+          <Tramo id="plazos" titulo="Plazos">
+            <label className="en-linea">
+              Unidad
+              <select className="sm:max-w-72" value={unidad} onChange={(e) => cambiarUnidad(e.target.value as Unidad)}>
+                <option value="minutos">minutos, para probar</option>
+                <option value="dias">días, los de Costa Rica</option>
+              </select>
             </label>
-            <label>
-              Para reclamar después del fin
-              <input value={reclamo} onChange={(e) => setReclamo(e.target.value)} inputMode="decimal" />
+            <div>
+              {plazo("El alquiler termina en", fin, setFin)}
+              {plazo("Para reclamar después del fin", reclamo, setReclamo)}
+              {plazo("Para que el inquilino responda", respuesta, setRespuesta)}
+              {plazo("Para la conciliación", mediacion, setMediacion)}
+              {plazo("Para que el árbitro decida", arbitraje, setArbitraje)}
+            </div>
+            {respuestaCorta && (
+              <p className="nota">
+                Le das {plazoEnPalabras(respuestaCorta)} al inquilino para responder un reclamo. En un alquiler real, dale al menos 3 días.
+              </p>
+            )}
+            <small className="letra-chica">
+              En días: vuelve todo si en 15 días nadie reclama. Los plazos de la disputa no pueden sumar más de un año, que es
+              lo que tardan en prescribir las acciones del alquiler (art. 120, Ley 7527).
+              {minPlazo !== undefined && ` Este despliegue exige al menos ${duracion(minPlazo)} por plazo.`}
+            </small>
+          </Tramo>
+
+          <Tramo id="documentos" titulo="Documentos">
+            <label className={hash ? "documento cargado" : "documento"}>
+              <span className="flex items-center gap-2">
+                {hash ? <Check size={19} className="text-petroleo" aria-hidden /> : <ScrollText size={19} className="text-petroleo" aria-hidden />}
+                Contrato de alquiler firmado
+              </span>
+              <input type="file" onChange={(e) => setArchivo(e.target.files?.[0])} />
+              <small className="letra-chica">
+                Se calcula su huella SHA-256 en tu navegador. El archivo no se sube a ningún lado.
+                {hash && <code className="huella">{hex(hash)}</code>}
+              </small>
             </label>
-            <label>
-              Para que el inquilino responda
-              <input value={respuesta} onChange={(e) => setRespuesta(e.target.value)} inputMode="decimal" />
+            <label className={acta ? "documento cargado" : "documento"}>
+              <span className="flex items-center gap-2">
+                {acta ? <Check size={19} className="text-petroleo" aria-hidden /> : <FileText size={19} className="text-petroleo" aria-hidden />}
+                Acta de entrada
+              </span>
+              <input type="file" onChange={(e) => setActaArchivo(e.target.files?.[0])} />
+              <small className="letra-chica">
+                El estado de la vivienda al entregarla, con fotos por ambiente, firmada por las dos partes. Los daños y la
+                limpieza se miden contra esta acta, así el desgaste normal nunca se cobra. También queda solo su huella.
+                {acta && <code className="huella">{hex(acta)}</code>}
+              </small>
             </label>
-            <label>
-              Para la conciliación
-              <input value={mediacion} onChange={(e) => setMediacion(e.target.value)} inputMode="decimal" />
-            </label>
-            <label>
-              Para que el árbitro decida
-              <input value={arbitraje} onChange={(e) => setArbitraje(e.target.value)} inputMode="decimal" />
-            </label>
-          </div>
-          {respuestaCorta && (
-            <p className="nota">
-              Le das {plazoEnPalabras(respuestaCorta)} al inquilino para responder un reclamo. En un alquiler real, dale al menos 3 días.
+          </Tramo>
+        </div>
+
+        {/* Va antes de la tarifa: en celular es el repaso justo antes de firmar. */}
+        <div className="crear-resumen">
+          <ResumenGarantia
+            monto={montoLeido}
+            tc={tc}
+            rinde={rinde}
+            plazos={{
+              fin: enSegundos(fin),
+              reclamo: enSegundos(reclamo),
+              respuesta: enSegundos(respuesta),
+              mediacion: enSegundos(mediacion),
+              arbitraje: enSegundos(arbitraje),
+            }}
+          />
+        </div>
+
+        <div className="crear-firma" role="group" aria-labelledby="tramo-firma">
+          <h2 id="tramo-firma" className="m-0! text-[1.45rem]!">{config && tarifa === 0n ? "Firma" : "Tarifa y firma"}</h2>
+          {tarifa > 0n && (
+            <p>
+              La tarifa es de <strong>{usdc(tarifa)} USDC</strong> por garantía. Queda retenida en el contrato hasta
+              que el inquilino deposita; si cancelás antes, vuelve entera.
             </p>
           )}
-          <small>
-            En días: vuelve todo si en 15 días nadie reclama. Los plazos de la disputa no pueden sumar más de un año, que es
-            lo que tardan en prescribir las acciones del alquiler (art. 120, Ley 7527).
-            {minPlazo !== undefined && ` Este despliegue exige al menos ${duracion(minPlazo)} por plazo.`}
-          </small>
-        </fieldset>
-
-        <label>
-          Contrato de alquiler firmado
-          <input type="file" onChange={(e) => setArchivo(e.target.files?.[0])} />
-          <small>
-            Se calcula su huella SHA-256 en tu navegador. El archivo no se sube a ningún lado.
-            {hash && <code className="huella">{hex(hash)}</code>}
-          </small>
-        </label>
-
-        <label>
-          Acta de entrada
-          <input type="file" onChange={(e) => setActaArchivo(e.target.files?.[0])} />
-          <small>
-            El estado de la vivienda al entregarla, con fotos por ambiente, firmada por las dos partes. Los daños y la
-            limpieza se miden contra esta acta, así el desgaste normal nunca se cobra. También queda solo su huella.
-            {acta && <code className="huella">{hex(acta)}</code>}
-          </small>
-        </label>
-
-        {tarifa > 0n && (
-          <p className="nota">
-            La tarifa es de <strong>{usdc(tarifa)} USDC</strong> por garantía. Queda retenida en el contrato hasta
-            que el inquilino deposita; si cancelás antes, vuelve entera.
-          </p>
-        )}
-        <MensajeError
-          texto={errorLectura}
-          alReintentar={() => {
-            setErrorLectura(undefined);
-            setIntento((x) => x + 1);
-          }}
-        />
-        <div className="acciones">
-          {tarifa > 0n && (
-            <button
-              type="button"
-              disabled={ocupado || !yo || !falta}
-              onClick={() => hacer(async () => void (await accion.aprobar(yo!, tarifa)))}
-            >
-              1. Aprobar la tarifa
+          <MensajeError
+            texto={errorLectura}
+            alReintentar={() => {
+              setErrorLectura(undefined);
+              setIntento((x) => x + 1);
+            }}
+          />
+          <div className="acciones">
+            {tarifa > 0n && (
+              <button
+                type="button"
+                disabled={ocupado || !yo || !falta}
+                onClick={() => hacer(async () => void (await accion.aprobar(yo!, tarifa)))}
+              >
+                1. Aprobar la tarifa
+              </button>
+            )}
+            <button disabled={ocupado || falta || !listo}>
+              {ocupado ? "Firmando…" : !listo && !errorLectura ? "Leyendo el contrato…" : tarifa > 0n ? "2. Crear garantía" : "Crear garantía"}
             </button>
+          </div>
+          <MensajeError texto={error} />
+          {hecho && (
+            <p className="ok" role="status">
+              Garantía N.º {hecho.id} creada.{" "}
+              <a href={`${EXPLORADOR}/tx/${hecho.hash}`} target="_blank" rel="noreferrer">
+                Ver la transacción
+              </a>
+              . Pasale al inquilino el número y tu dirección, que va a comparar antes de depositar desde{" "}
+              <a href="#/garantias">Garantías</a>.
+            </p>
           )}
-          <button disabled={ocupado || falta || !listo}>
-            {ocupado ? "Firmando…" : !listo && !errorLectura ? "Leyendo el contrato…" : tarifa > 0n ? "2. Crear garantía" : "Crear garantía"}
-          </button>
         </div>
-        <MensajeError texto={error} />
-        {hecho && (
-          <p className="ok" role="status">
-            Garantía N.º {hecho.id} creada.{" "}
-            <a href={`${EXPLORADOR}/tx/${hecho.hash}`} target="_blank" rel="noreferrer">
-              Ver la transacción
-            </a>
-            . Pasale al inquilino el número y tu dirección, que va a comparar antes de depositar desde{" "}
-            <a href="#/garantias">Garantías</a>.
-          </p>
-        )}
       </form>
     </section>
+  );
+}
+
+/** Una parte del formulario, con su título. */
+function Tramo({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
+  return (
+    <div className="tramo" role="group" aria-labelledby={`tramo-${id}`}>
+      <h2 id={`tramo-${id}`} className="m-0! text-[1.45rem]!">{titulo}</h2>
+      {children}
+    </div>
   );
 }
