@@ -1,25 +1,27 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, TrendingUp } from "lucide-react";
-import { Edificio, MESES, encendidos } from "../ui/Edificio";
+import { Edificio, PISOS, encendidos } from "../ui/Edificio";
+import { Filas } from "../ui/Filas";
+import { LimiteDeError } from "../ui/LimiteDeError";
 import { MensajeError } from "../ui/MensajeError";
 import { ListaPestanas, Panel, Pestana, Pestanas } from "../ui/pestanas";
 import { Ciudad } from "../ui/Ciudad";
 import { PrecioVivo, usePool } from "../ui/PrecioVivo";
 import { Simulador, serieDe } from "../ui/Simulador";
-import { EXPLORADOR, aUnidad, corta, fecha, lectura, mensajeDeError, usdc } from "../stellar";
+import { EXPLORADOR, aUnidad, corta, fecha, lectura, mensajeDeError, porciento, sinLineaEsCero, usdc } from "../stellar";
 import {
-  INVERSOR_ID, PUENTE_ID, VAULT_ID, apyEstimado, centavos, gananciaAnual, movimientosVault, preciosPorMes, sharesPor, vault, type EstadoVault, type MovimientoVault, type Posicion,
+  INVERSOR_ID, PUENTE_ID, VAULT_ID, apyEstimado, centavos, gananciaAnual, movimientosVault, preciosPorAccrue, sharesPor, vault, type EstadoVault, type MovimientoVault, type Posicion,
 } from "../dominio/vault";
+import { enMeses } from "../dominio/simulador";
 
 const GraficoPrecio = lazy(() => import("../ui/grafico"));
 
-type Datos = { estado: EstadoVault; precio: bigint; admin: string; posicion?: Posicion; saldo?: bigint };
+/** `de`: la cuenta de la que son la posición y el saldo. */
+type Datos = { de?: string; estado: EstadoVault; precio: bigint; admin: string; posicion?: Posicion; saldo?: bigint };
 type Props = { yo?: string; version: number; alCambiar: () => void; alProbar?: () => void };
 
 /** Cada cuánto se vuelve a leer, para ver subir la posición sin recargar. */
 const CADA_MS = 6_000;
-
-const porciento = (n: number) => `${(n * 100).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
 
 const RIESGOS = [
   ["El vault falla", "El inversor lo llama con try_ y avisa el motivo. La red deshace la operación entera, también tu transferencia: la plata queda donde estaba."],
@@ -51,20 +53,6 @@ function useContador(destino: bigint | undefined): bigint | undefined {
   return visto;
 }
 
-/** Lo que va a pasar, antes de firmar. */
-function Vista({ filas }: { filas: [string, string][] }) {
-  return (
-    <dl className="mt-4 block! text-base!">
-      {filas.map(([que, cuanto]) => (
-        <div key={que} className="flex justify-between gap-3 border-t border-linea py-2.5">
-          <dt>{que}</dt>
-          <dd className="font-semibold">{cuanto}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 /** Lleva al vault que presta en Blend, con su precio corriendo. */
 function BandaBlend() {
   const pool = usePool();
@@ -92,7 +80,10 @@ function BandaBlend() {
 
 /** Invertir en el vault y ver cuánto rinde. */
 export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
-  const [datos, setDatos] = useState<Datos>();
+  const [leidos, setLeidos] = useState<Datos>();
+  // Al cambiar de cuenta, lo de la anterior no se muestra ni se usa: queda solo lo del vault.
+  const esMio = leidos?.de === yo;
+  const datos: Datos | undefined = leidos && !esMio ? { ...leidos, posicion: undefined, saldo: undefined } : leidos;
   const [movs, setMovs] = useState<MovimientoVault[]>();
   const [movsFallo, setMovsFallo] = useState(false);
   // La simulación de la portada: arranca apagada y se enciende una sola vez, al abrir.
@@ -122,6 +113,8 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
   const [porcentaje, setPorcentaje] = useState("5");
   const [ocupado, setOcupado] = useState<"invertir" | "retirar" | "accrue">();
   const [error, setError] = useState<string>();
+  /** Aparte de `error`: se borra sola cuando la lectura se recupera. */
+  const [errorLectura, setErrorLectura] = useState<string>();
   const [hecho, setHecho] = useState<{ texto: string; hash: string }>();
   const desplegado = !!VAULT_ID && !!INVERSOR_ID;
 
@@ -132,9 +125,15 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
       vault.admin(),
       yo ? vault.posicion(yo) : undefined,
       // Una cuenta que no acepta USDC no tiene saldo para leer.
-      yo ? lectura.saldoUsdc(yo).catch(() => 0n) : undefined,
+      yo ? lectura.saldoUsdc(yo).catch(sinLineaEsCero) : undefined,
     ]);
-    return { estado, precio, admin, posicion, saldo };
+    return { de: yo, estado, precio, admin, posicion, saldo };
+  }, [yo]);
+
+  useEffect(() => {
+    setError(undefined);
+    setErrorLectura(undefined);
+    setHecho(undefined);
   }, [yo]);
 
   useEffect(() => {
@@ -142,8 +141,12 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
     let vivo = true;
     const leer = (avisar: boolean) =>
       cargar()
-        .then((d) => vivo && setDatos(d))
-        .catch((e) => vivo && avisar && setError(mensajeDeError(e)));
+        .then((d) => {
+          if (!vivo) return;
+          setLeidos(d);
+          setErrorLectura(undefined);
+        })
+        .catch((e) => vivo && avisar && setErrorLectura(mensajeDeError(e)));
     void leer(true);
     const reloj = setInterval(() => void leer(false), CADA_MS);
     return () => {
@@ -227,7 +230,8 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
   }
 
   const n = encendidos(accrues);
-  const puntos = useMemo(() => (datos && movs ? preciosPorMes(movs, accrues, datos.precio) : undefined), [datos, movs, accrues]);
+  const precioReal = datos?.precio;
+  const puntos = useMemo(() => (precioReal !== undefined && movs ? preciosPorAccrue(movs, accrues, precioReal) : undefined), [precioReal, movs, accrues]);
   const aInvertir = aUnidad(monto);
   const esAdmin = !!datos && yo === datos.admin;
   const pct = BigInt(Math.max(0, Math.trunc(Number(porcentaje)) || 0));
@@ -235,12 +239,12 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
   const precioDespues = datos && datos.estado.shares > 0n ? ((datos.estado.activos + costo) * 10_000_000n) / datos.estado.shares : 10_000_000n;
   const invirtio = !!p && p.shares > 0n;
 
-  /** El piso que se toca: la planta baja es el mes 0. */
+  /** El piso que se toca: en el ejemplo cada uno es un mes y la planta baja, el mes 0. */
   function tocarPiso(e: PointerEvent<HTMLDivElement>) {
     if (e.type === "pointermove" && (e.pointerType !== "mouse" || e.buttons !== 1)) return;
     const caja = e.currentTarget.getBoundingClientRect();
     const y = ((e.clientY - caja.top) / caja.height) * 616;
-    elegirMes(Math.min(MESES, Math.max(0, Math.ceil((560 - y) / 40))));
+    elegirMes(Math.min(PISOS, Math.max(0, Math.ceil((560 - y) / 40))));
   }
   const cifras: [string, string][] = [
     ["Precio por share", datos ? usdc(precio ?? datos.precio, 4) : "…"],
@@ -291,15 +295,16 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                   Ver las garantías
                 </a>
               </div>
-              <MensajeError texto={error} clase="mt-4 text-[#ffd0c8]" />
+              <MensajeError texto={errorLectura} clase="mt-4 text-[#ffd0c8]" />
             </div>
 
             <figure className="mx-auto w-full max-w-[19rem] pt-6 lg:mr-0 lg:max-w-[28rem] lg:pt-10">
+              <figcaption className="cartelito">En este ejemplo, cada piso es un mes</figcaption>
               <div className="edificio-vivo" onPointerDown={tocarPiso} onPointerMove={tocarPiso}>
-                <Edificio noche meses={mes} className="w-full" />
+                <Edificio noche veces={mes} className="w-full" />
                 <p className="cartel" style={{ top: `${((mes === 0 ? 590 : 580 - mes * 40) / 616) * 100}%` }}>
                   <strong>{usdc(centavos(serie[mes].valor))}</strong>
-                  <span>{mes === 0 ? "al depositar" : mes === 1 ? "en 1 mes" : `en ${mes} meses`}</span>
+                  <span>{mes === 0 ? "al depositar" : `en ${enMeses(mes)}`}</span>
                 </p>
               </div>
             </figure>
@@ -311,7 +316,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                 <span className="font-normal">
                   Tocá un piso o mové los meses. Ejemplo, no una promesa: 100 USDC al {ritmo}&nbsp;% por año son <output className="font-semibold text-luz">{usdc(centavos(serie[mes].valor))}</output>
                 </span>
-                <input type="range" min={0} max={MESES} value={mes} onChange={(e) => elegirMes(Number(e.target.value))} />
+                <input type="range" min={0} max={PISOS} value={mes} aria-valuetext={enMeses(mes)} onChange={(e) => elegirMes(Number(e.target.value))} />
               </label>
             </div>
           </div>
@@ -341,30 +346,23 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
           </div>
 
           <figure className="order-last mx-auto w-full max-w-[17rem] md:order-none md:max-w-none md:pt-10">
-            <figcaption className="mb-3 text-center text-niebla">
-              {accrues === 0 ? "Se enciende un piso cada vez que rinde" : `Rindió ${accrues} ${accrues === 1 ? "vez" : "veces"}`}
+            <figcaption className="cartelito">
+              {accrues > 0 && `Rindió ${accrues} ${accrues === 1 ? "vez" : "veces"}. `}
+              Cada piso es un accrue, y el APY cuenta cada uno como un año
             </figcaption>
             <Edificio
               noche
-              meses={accrues}
+              veces={accrues}
               className="w-full"
-              titulo={`Edificio de ${MESES} pisos con ${n} ${n === 1 ? "encendido" : "encendidos"}, uno por cada vez que rindió el vault`}
+              titulo={`Edificio de ${PISOS} pisos con ${n} ${n === 1 ? "encendido" : "encendidos"}, uno por cada vez que rindió el vault`}
             />
           </figure>
 
           <div className="mb-10 self-center rounded-[18px] bg-white p-6 text-tinta md:col-span-2 lg:col-span-1 lg:my-9">
             {!desplegado ? (
               <p>El vault todavía no está desplegado en Testnet.</p>
-            ) : !yo ? (
-              <>
-                <h2 className="text-2xl!">Probalo con 100 USDC</h2>
-                <p className="mt-2 text-suave">Te armamos una cuenta de prueba con USDC sin valor. No instalás nada.</p>
-                <button className="mt-5 w-full" disabled={!alProbar} onClick={alProbar}>
-                  Probar sin billetera
-                </button>
-              </>
-            ) : !datos ? (
-              <p className="min-h-[22rem]">{error ?? "Leyendo el vault…"}</p>
+            ) : !datos || !esMio ? (
+              <p className="min-h-[22rem]">{errorLectura ?? "Leyendo el vault…"}</p>
             ) : (
               <Pestanas defaultValue="invertir">
                 <ListaPestanas aria-label="Qué querés hacer">
@@ -395,7 +393,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                         </a>
                       </p>
                     )}
-                    <Vista
+                    <Filas
                       filas={[
                         ["Recibís", aInvertir ? `${usdc(sharesPor(aInvertir, datos.estado))} shares` : "…"],
                         ["Tu posición pasa a", aInvertir ? `${usdc(centavos((p?.valor ?? 0n) + aInvertir))} USDC` : "…"],
@@ -410,7 +408,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                 <Panel value="retirar">
                   {invirtio ? (
                     <>
-                      <Vista filas={[["Devolvés", `${usdc(p.shares)} shares`], ["Cobrás", `${usdc(centavos(p.valor))} USDC`], ["De ganancia", `${usdc(centavos(p.ganancia))} USDC`]]} />
+                      <Filas filas={[["Devolvés", `${usdc(p.shares)} shares`], ["Cobrás", `${usdc(centavos(p.valor))} USDC`], ["De ganancia", `${usdc(centavos(p.ganancia))} USDC`]]} />
                       <button className="mt-4 w-full" disabled={!!ocupado} onClick={retirar}>
                         {ocupado === "retirar" ? "Retirando…" : "Retirar todo"}
                       </button>
@@ -426,7 +424,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                         Cuánto rinde, en %
                         <input className="text-2xl! font-semibold tabular-nums" value={porcentaje} onChange={(e) => setPorcentaje(e.target.value)} inputMode="numeric" />
                       </label>
-                      <Vista
+                      <Filas
                         filas={[
                           ["Ponés de interés", `${usdc(costo)} USDC`],
                           ["El precio pasa a", usdc(precioDespues, 4)],
@@ -450,7 +448,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                   </a>
                 </p>
               )}
-              {(datos || !yo) && <MensajeError texto={error} clase="error mt-4" />}
+              {esMio && <MensajeError texto={error ?? errorLectura} clase="error mt-4" />}
             </div>
           </div>
         </div>
@@ -477,7 +475,9 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
               <h2>El precio real, en Testnet</h2>
               <p className="mt-2 mb-5 text-suave">Arranca en 1 y solo sube cuando el vault rinde. Cada escalón es un accrue.</p>
               <div className="h-[300px]">
-                <Suspense fallback={null}>{puntos && <GraficoPrecio puntos={puntos} />}</Suspense>
+                <LimiteDeError texto="No se pudo cargar el gráfico.">
+                  <Suspense fallback={null}>{puntos && <GraficoPrecio puntos={puntos} />}</Suspense>
+                </LimiteDeError>
               </div>
             </div>
           )}
