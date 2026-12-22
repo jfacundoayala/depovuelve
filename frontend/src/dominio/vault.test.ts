@@ -7,21 +7,21 @@ describe("APY estimado", () => {
   it("no inventa un número si el vault todavía no rindió", () => {
     expect(apyEstimado(10_000_000n, 0)).toBeUndefined();
   });
-  it("con un accrue(5) da 1,05^12 - 1", () => {
-    expect(apyEstimado(10_500_000n, 1)).toBeCloseTo(0.7959, 4);
+  it("un accrue(5) es un 5 % por año", () => {
+    expect(apyEstimado(10_500_000n, 1)).toBeCloseTo(0.05, 6);
   });
   it("con varios accrues usa el promedio y no el total", () => {
     // Dos accrue(5) seguidos: precio 1,1025, pero el mismo ritmo.
-    expect(apyEstimado(11_025_000n, 2)).toBeCloseTo(0.7959, 4);
+    expect(apyEstimado(11_025_000n, 2)).toBeCloseTo(0.05, 6);
   });
 });
 
 describe("ganancia estimada en un año", () => {
-  it("100 USDC al ritmo de un accrue(5) por mes ganan 79,59", () => {
-    expect(usdc(gananciaAnual(1_000_000_000n, apyEstimado(10_500_000n, 1)!))).toBe("79,59");
+  it("100 USDC al ritmo de un accrue(5) por año ganan 5", () => {
+    expect(usdc(gananciaAnual(1_000_000_000n, apyEstimado(10_500_000n, 1)!))).toBe("5,00");
   });
   it("sin monto no hay ganancia", () => {
-    expect(gananciaAnual(0n, 0.7959)).toBe(0n);
+    expect(gananciaAnual(0n, 0.05)).toBe(0n);
   });
 });
 
