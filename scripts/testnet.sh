@@ -58,12 +58,19 @@ invocar() {
   llamar "$(contrato)" "$fuente" "$@"
 }
 
-# Un intento sin permiso: tiene que fallar. Si no falla, el script se corta.
+# Un intento sin permiso: tiene que fallar, y porque lo rechazó el contrato o
+# faltó una firma (el CLI ni la manda). Si no falla, o falla por otra cosa (la red, un argumento mal
+# escrito), el script se corta: eso no es un rechazo.
 intruso() {
-  local id="$1" fuente="$2" texto="$3"
+  local id="$1" fuente="$2" texto="$3" salida
   shift 3
-  if stellar contract invoke --id "$id" --source "$fuente" --network "$RED" -- "$@" >/dev/null 2>&1; then
+  if salida=$(stellar contract invoke --id "$id" --source "$fuente" --network "$RED" -- "$@" 2>&1); then
     echo "ERROR: el intento sin permiso no falló: $texto" >&2
+    exit 1
+  fi
+  if ! grep -qE 'Error\((Contract|Auth)|Missing signing key' <<<"$salida"; then
+    echo "ERROR: falló por otro motivo: $texto" >&2
+    tail -5 <<<"$salida" >&2
     exit 1
   fi
   anotar "**Intruso:** $texto" "$1" "Rechazado"
