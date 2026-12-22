@@ -15,6 +15,11 @@ describe("probar sin billetera", () => {
     const e: EstadoDemo = { claves: claves(), activo: "inquilino" };
     expect(parsearDemo(serializarDemo(e))).toEqual(e);
   });
+  it("recuerda si la persona salió, para no retomarla sola", () => {
+    const e: EstadoDemo = { claves: claves(), activo: "inquilino", pausada: true };
+    expect(parsearDemo(serializarDemo(e))?.pausada).toBe(true);
+    expect(parsearDemo(serializarDemo({ ...e, pausada: false }))?.pausada).toBeUndefined();
+  });
   it("descarta lo que no sirve", () => {
     expect(parsearDemo(null)).toBeUndefined();
     expect(parsearDemo("{")).toBeUndefined();
