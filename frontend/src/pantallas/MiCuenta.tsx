@@ -3,7 +3,8 @@ import { HistorialDe } from "../ui/Historial";
 import { MensajeError } from "../ui/MensajeError";
 import { accion, cuenta, friendbot, lectura, mensajeDeError, usdc } from "../stellar";
 
-type Datos = { existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint; recibos?: bigint };
+/** `de`: la cuenta de la que son esos números. */
+type Datos = { de: string; existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint; recibos?: bigint };
 
 type Props = { yo: string; version: number; alCambiar: () => void; soloPendientes?: boolean };
 
@@ -12,10 +13,14 @@ type Props = { yo: string; version: number; alCambiar: () => void; soloPendiente
  * Con `soloPendientes` (en el vault) aparece solo si falta alguno de esos pasos.
  */
 export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
-  const [datos, setDatos] = useState<Datos>();
+  const [leidos, setLeidos] = useState<Datos>();
+  // Al cambiar de cuenta, lo de la anterior no se muestra.
+  const datos = leidos?.de === yo ? leidos : undefined;
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
   const [intento, setIntento] = useState(0);
+
+  useEffect(() => setError(undefined), [yo]);
 
   useEffect(() => {
     let vivo = true;
@@ -29,7 +34,7 @@ export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
           ])
         : [undefined, undefined, undefined];
       if (!vivo) return;
-      setDatos({ ...c, usdc: extra[0], retirable: extra[1], recibos: extra[2] });
+      setLeidos({ ...c, de: yo, usdc: extra[0], retirable: extra[1], recibos: extra[2] });
       setError(undefined);
     })().catch((e) => vivo && setError(mensajeDeError(e)));
     return () => {
