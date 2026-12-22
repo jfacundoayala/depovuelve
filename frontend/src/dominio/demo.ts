@@ -13,8 +13,11 @@ export const NOMBRE_ROL: Record<RolDemo, string> = {
   arbitro: "Árbitro",
 };
 
-/** Claves secretas de Testnet por rol y el rol que se está usando. */
-export type EstadoDemo = { claves: Record<RolDemo, string>; activo: RolDemo };
+/**
+ * Claves secretas de Testnet por rol y el rol que se está usando. `pausada`: la
+ * persona salió pero guardó las cuentas, así que no se retoma sola al recargar.
+ */
+export type EstadoDemo = { claves: Record<RolDemo, string>; activo: RolDemo; pausada?: boolean };
 
 export const CLAVE_DEMO = "depovuelve-demo";
 
@@ -30,7 +33,7 @@ export function parsearDemo(json: string | null | undefined): EstadoDemo | undef
     if (!claves || !ROLES_DEMO.every((r) => esSecreto(claves[r]))) return undefined;
     if (new Set(ROLES_DEMO.map((r) => claves[r])).size !== ROLES_DEMO.length) return undefined;
     const activo = ROLES_DEMO.includes(o!.activo as RolDemo) ? (o!.activo as RolDemo) : "inmobiliaria";
-    return { claves: claves as Record<RolDemo, string>, activo };
+    return { claves: claves as Record<RolDemo, string>, activo, ...(o!.pausada === true && { pausada: true }) };
   } catch {
     return undefined;
   }
