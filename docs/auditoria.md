@@ -8,7 +8,9 @@ desplegado el 7/12/2026 con los cuatro casos de nuevo (`docs/testnet-2026-12-09.
 
 > El contrato actual es otro: [`CCOR…AZCH`](https://stellar.expert/explorer/testnet/contract/CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH),
 > del 21/12/2026, compilado en el release v3.0.0. Invierte los depósitos de quienes lo eligen y trae los arreglos de la
-> [sección 9](#9-el-puente-y-el-cambio-de-fecha-20122026). Las secciones 1 a 8 quedan como se escribieron en su fecha.
+> [sección 9](#9-el-puente-y-el-cambio-de-fecha-20122026). Las secciones 1 a 8 quedan como se escribieron en su fecha, con dos
+> cambios: se quitó la 5, que no tenía resultados, y los códigos repetidos ahora son únicos (V-08 y V-09 en la sección 8,
+> BL-01 a BL-05 en la 11).
 
 ## 1. Stellar Raven: lo que encontraron en escrows parecidos
 
@@ -95,25 +97,6 @@ Qué se arregló:
 - **CSS.** Es uno solo y chico (6 KB), así que lo que bloquea el render es poco.
 - **Caché.** GitHub Pages sirve los assets con hash y caché corta. Con Cloudflare Pages se podría
   usar caché larga e inmutable.
-
-## 5. Segunda opinión: Gemini y ChatGPT
-
-Los modelos gratis no recibieron el código: el filtro del servidor lo frenó porque encontró algo
-parecido a una clave, y no lo forzamos. Para pedir una segunda opinión, pegá esto en
-gemini.google.com o chatgpt.com junto con `contracts/garantia/src/lib.rs`:
-
-```text
-Sos auditor de contratos Soroban (Stellar, Rust, soroban-sdk 28). Te paso un contrato que guarda
-garantías de alquiler en USDC: crear (tarifa por approve + transfer_from), depositar, reclamar
-por rubros con huella de prueba, disputar, conciliación (acta), arbitraje (laudo), acuerdo entre
-partes, devolución sin reclamo pasado el plazo, retirar pagos retenidos, historial público y una
-bóveda opcional. Buscá vulnerabilidades reales: autorización, transiciones de estado, bordes de
-plazos con timestamps, fondos trabados, aritmética y signos, confianza en la bóveda externa, TTL
-del almacenamiento y DoS. Para cada hallazgo: severidad, función, escenario paso a paso y
-arreglo. Citá el nombre exacto de la función. No inventes: si no encontrás nada grave, decilo.
-Ya revisamos estos temas, no los repitas salvo que veas algo nuevo: [pegar la tabla de la
-sección 2 de docs/auditoria.md].
-```
 
 ## 6. Segunda revisión (9/12/2026) y arreglos (10/12/2026)
 
@@ -203,8 +186,8 @@ cambios de la web. No encontró fallas altas ni críticas en los contratos. Lo q
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
 | Web | **W-04.** Si fallaba la lectura de los movimientos, la web lo mostraba como si no hubiera | **Corregido:** avisa que no se pudieron leer |
-| Baja | **V-04.** `accrue` recibe un porcentaje, no un monto: si alguien deposita justo antes, el admin paga más interés y esa persona se lleva una parte | Sin cambio: es una simulación en Testnet. Con dinero real haría falta un tope en USDC |
-| Info | **V-05.** Con el precio sobre 1, quien ya tiene shares y deposita la unidad mínima (0,0000001) directo en el vault puede recibir 0 shares | Sin cambio: pierde solo esa unidad mínima. Por el inversor no pasa, porque rechaza 0 shares |
+| Baja | **V-08.** `accrue` recibe un porcentaje, no un monto: si alguien deposita justo antes, el admin paga más interés y esa persona se lleva una parte | Sin cambio: es una simulación en Testnet. Con dinero real haría falta un tope en USDC |
+| Info | **V-09.** Con el precio sobre 1, quien ya tiene shares y deposita la unidad mínima (0,0000001) directo en el vault puede recibir 0 shares | Sin cambio: pierde solo esa unidad mínima. Por el inversor no pasa, porque rechaza 0 shares |
 
 ## 9. El puente y el cambio de fecha (20/12/2026)
 
@@ -256,7 +239,7 @@ Los avisos de Scout y la respuesta:
 | `transfer_from` sin restricción | 1 | Lo paga la administradora, que firma, y el monto es la tarifa fija del contrato |
 | Lista recibida como parámetro | 1 | Los rubros tienen un máximo, `MAX_RUBROS` |
 | Consulta en una lista | 1 | La lista tiene como mucho tres cuentas internas |
-| Adelantarse a `accrue` | 1 | Es una simulación en Testnet: ver V-04 en la sección 8 |
+| Adelantarse a `accrue` | 1 | Es una simulación en Testnet: ver V-08 en la sección 8 |
 | Código de los tests (`assert`, importar contratos) | 8 | No llega al contrato |
 | Versión del SDK | 4 | Se mantiene la 28.0.0, la de los contratos desplegados |
 
@@ -267,11 +250,11 @@ Revisión propia, con asistencia de IA, de `contracts/vault-blend`. Eran 13 test
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
-| Alta | **B-01.** El permiso para que Blend cobre se daba antes de una lectura. En Soroban ese permiso vale solo para la llamada siguiente, así que ningún depósito entraba | **Corregido** antes de desplegar: lo encontraron los tests |
-| Info | **B-02.** Si casi todo el pool está prestado, el retiro falla con `BlendRechazo` hasta que haya plata libre | Es propio de prestar. Hay un test y la web lo avisa. Se puede retirar una parte |
-| Info | **B-03.** Una pérdida grande en Blend baja el precio de la share | Es propio de prestar. La web lo avisa |
-| Info | **B-04.** Los BLND que el pool pudiera repartir no se cobran | Sin cambio: no hay función para reclamarlos |
-| Info | **B-05.** El pool de Blend tiene su propio administrador y su oráculo | Fuera de este repo: hay que elegir bien el pool, que queda fijo al desplegar |
+| Alta | **BL-01.** El permiso para que Blend cobre se daba antes de una lectura. En Soroban ese permiso vale solo para la llamada siguiente, así que ningún depósito entraba | **Corregido** antes de desplegar: lo encontraron los tests |
+| Info | **BL-02.** Si casi todo el pool está prestado, el retiro falla con `BlendRechazo` hasta que haya plata libre | Es propio de prestar. Hay un test y la web lo avisa. Se puede retirar una parte |
+| Info | **BL-03.** Una pérdida grande en Blend baja el precio de la share | Es propio de prestar. La web lo avisa |
+| Info | **BL-04.** Los BLND que el pool pudiera repartir no se cobran | Sin cambio: no hay función para reclamarlos |
+| Info | **BL-05.** El pool de Blend tiene su propio administrador y su oráculo | Fuera de este repo: hay que elegir bien el pool, que queda fijo al desplegar |
 
 La cuenta del interés que muestra la web se comparó con la red el 21/12/2026: 10,62 % anual calculado y
 10,62 % medido entre dos lecturas separadas por 45 segundos. Es interés simple, en la red de prueba.
@@ -363,3 +346,61 @@ Arreglarlos obliga a desplegar de nuevo, así que por ahora se avisan.
 Los 15 días no están en el articulado del 25.288; el laudo admite nulidad y revisión; faltaban la prórroga automática de la
 Ley 7527 y el costo del arbitraje; y no está resuelto si DepoVuelve debe inscribirse ante la SUGEF. Todo está en
 [costa-rica.md](costa-rica.md) y en el [plan de negocio](negocio.md), que ahora tiene costos.
+
+## 14. Tercera auditoría (22/12/2026)
+
+Cuatro revisores de IA que no habían escrito el código miraron por separado los contratos, la web, los documentos y
+el repositorio. No apareció ninguna forma de robar ni de trabar plata. Sí dos fallas medias en la garantía, que
+quedaron corregidas en el código.
+
+**El código del repo va una versión adelante de lo desplegado.** Los contratos en Testnet siguen siendo los de la
+v3.0.0, con las dos fallas de abajo. Los arreglos se despliegan con la próxima versión.
+
+### Contratos
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Media | **C-01.** Con un reclamo parcial y el vault en pérdida, el propietario no cobraba primero. Depósito de 2.500, el vault pierde 1.250, reclamo de 1.000: cobraba 500 y el inquilino 750. Los documentos y la web decían lo contrario. El test solo probaba el reclamo del 100 % | **Corregido en el código:** al reclamar solo se devuelve lo que sobra después de cubrir lo reclamado. Ahora cobran 1.000 y 250. Dos tests nuevos. Falta desplegar |
+| Media | **C-02.** El plazo del árbitro corre desde que vence la conciliación. Si el caso pasaba tarde, el arbitraje nacía vencido y el propietario perdía todo sin laudo | **Corregido en el código:** el árbitro tiene siempre 7 días desde que le llega el caso, o su plazo entero si es más corto. Solo en ese caso el total puede pasar el año, y como mucho por esos días. Falta desplegar |
+| Baja | **C-03.** El evento de un pago retenido no decía de qué garantía era ni por qué | **Corregido en el código:** lleva el número y el motivo. Falta desplegar |
+| Baja | **C-04.** En el vault de Blend, un permiso con un vencimiento más largo que el que guarda la red fallaba con un error interno | **Corregido en el código:** lo rechaza con `VencimientoInvalido`. Falta desplegar |
+| Baja | **C-05.** El vault de Blend responde `BlendRechazo` también cuando a quien cobra le falta la línea de confianza, y el comentario no lo decía | **Corregido** el comentario |
+| Baja | **C-06.** El historial decía contar al propietario, y solo cuenta a quien administra | **Corregido** el comentario |
+| Baja | **C-07.** `scripts/testnet.sh` anotaba «Rechazado» ante cualquier falla, también un corte de red | **Corregido:** exige que lo haya rechazado el contrato o que falte una firma |
+| Info | **C-08.** Faltan tests: una pérdida real de Blend (que baje `b_rate`) y la vida en la red (TTL) de vault, inversor, puente y recibo | Pendiente. Se sumaron los de `extender` y el tope de rubros |
+
+Siguen anotados para la próxima versión N-01 y N-02, y R-01 antes de usar Blend con las garantías.
+
+Verificación (22/12): 113 tests (60 de la garantía, 22 del vault de Blend, 13 del vault, 8 del puente, 7 del
+inversor, 2 de la bóveda de prueba y 1 del recibo) y `clippy` sin avisos.
+
+### Web
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Media | **W-16.** Si se publicaba una versión nueva con la web abierta, al cambiar de sección quedaba la pantalla en blanco | **Corregido:** un aviso con «Recargar», y recarga sola una vez si falta un archivo |
+| Media | **W-17.** La prueba sin billetera se podía trabar: compraba 1.500 USDC enteros en cada ingreso, sin XLM no dejaba entrar y se perdía al recargar | **Corregido:** compra solo lo que falta, entra igual y avisa, se retoma al recargar y hay «Empezar de cero» y «Salir y borrar las cuentas» |
+| Media | **W-18.** En Blend, la segunda compra de USDC de prueba fallaba sin explicar que faltaban XLM | **Corregido:** compara el costo con los XLM libres, apaga el botón y lo explica |
+| Media | **W-19.** Al quitar una prueba de un reclamo, la fila que quedaba mostraba el nombre del archivo quitado | **Corregido:** cada fila tiene su identidad |
+| Media | **W-20.** Si fallaba una lectura al crear una garantía, desaparecía el paso de aprobar la tarifa y «Crear» seguía prendido | **Corregido:** muestra el error con reintento y espera a tener los datos |
+| Media | **W-21.** Cerrar el selector de billeteras mostraba un error en inglés | **Corregido:** no es un error y no se muestra |
+| Media | **W-22.** El foco del teclado casi no se veía sobre el fondo oscuro | **Corregido:** contorno claro |
+| Media | **W-23.** Un piso del edificio era un mes en la portada y un `accrue` con cuenta, sin aclararlo | **Corregido:** lo dice al lado del edificio en cada caso |
+| Baja | **W-24.** Diez detalles: error que quedaba en pantalla, datos de la cuenta anterior al cambiar, corte de red leído como saldo 0, doble clic al reclamar, lecturas sin tiempo límite, pantalla de Blend que se redibujaba entera, contraste en celular y controles sin texto para lectores de pantalla | **Corregidos** |
+
+Verificación (22/12): 77 tests de la web. Lo que firma (comprar USDC, empezar de cero, reclamar) no se volvió a probar con cuentas reales.
+
+### Repositorio
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Media | **P-01.** El aviso a Stellar Expert podía fallar sin que el proceso lo notara, y sin release bajaba el último que hubiera | **Corregido:** `curl` falla si el servidor responde mal, y sin release el paso se corta |
+| Media | **P-02.** Dependabot no miraba las librerías de Rust, y proponía un salto mayor de TypeScript que rompe la compilación | **Corregido:** suma `cargo` y deja ese salto para hacerlo a mano |
+| Baja | **P-03.** Una publicación de la web podía cortarse por la mitad si llegaba otro cambio | **Corregido:** en `main` no se cancela |
+| Info | **P-04.** `npm audit` avisa de 29 problemas en librerías que trae el kit de billeteras (WalletConnect, que la web no activa). No comprobamos si ese código llega a lo publicado | Pendiente: esperar la versión nueva del kit. Bajarlo de versión rompe la web |
+
+### Documentos
+
+Se bajó el tono de las frases que decían más que el código: quién firma las reglas (la inmobiliaria y el inquilino, no
+el propietario), que el simulador es una cuenta del navegador, que invertir es opcional, y que en Costa Rica hay dos
+proyectos cercanos. Las preguntas difíciles dejaron de citar partes del README que ya no existen.
