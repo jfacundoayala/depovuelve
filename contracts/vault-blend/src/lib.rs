@@ -132,7 +132,8 @@ pub enum Error {
     MontoInvalido = 201,
     /// La cuenta no tiene esas shares.
     SharesInsuficientes = 202,
-    /// Blend no aceptó: el pool está congelado, lleno o sin plata libre.
+    /// Blend no aceptó: el pool está congelado, lleno o sin plata libre, o la
+    /// cuenta que cobra no puede recibir el token (le falta la línea de confianza).
     BlendRechazo = 206,
     /// Mover shares de otra cuenta necesita su `approve`, y no alcanza.
     SinPermiso = 207,
