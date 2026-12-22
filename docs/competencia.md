@@ -14,7 +14,7 @@ Lo que no se pudo confirmar dice **sin verificar**.
 | **Blendlord** | — | Depósito en USDC que rinde en Blend, con cascada de descuentos al cierre. El inquilino elige cuánto invertir, hasta el 80 % | Prototipo, HackMeridian 2026, sin premio | [GitHub](https://github.com/ddortabencomo/yield-bearing-rental-deposit) |
 | **Pledge** | — | Depósito que rinde (Blend/DeFindex), sobre Trustless Work, con passkeys y una regla para Portugal | Prototipo, HackMeridian 2026, sin premio | [GitHub](https://github.com/jzelada97/Pledge) |
 | **Mica** | México | Protección de arrendamiento y cobranza; tiene una API de escrow en Stellar | Negocio en vivo; SCF #16, USD 138.700 | [mica.rent](https://mica.rent), Lumen Loop |
-| **Caushun**, Deposhield, RentVault | Nigeria / genéricos | Depósito en escrow con fotos y arbitraje | Prototipos | `docs/costa-rica.md` |
+| **Caushun**, Deposhield, RentVault | Nigeria / genéricos | Depósito en escrow con fotos y arbitraje | Prototipos | Sin enlace verificado. Resumen en [costa-rica.md](costa-rica.md#5-soluciones-que-ya-existen) |
 
 Otros que aparecen pero no son competencia directa: Pacta (escrow de turismo médico, ganó en
 Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile).
@@ -23,14 +23,15 @@ Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile)
 
 1. El escrow de depósitos **ya no es una idea nueva** en Stellar. Lo que casi no hay es uno pensado
    para la ley de un país.
-2. Los dos proyectos de Costa Rica (Trustless Work y SafeTrust) apuntan a **reservas y alquiler
-   vacacional**, no al alquiler de vivienda de la Ley 7527.
+2. Los dos proyectos de Costa Rica están cerca. Trustless Work publica un caso de depósitos de garantía;
+   SafeTrust apunta sobre todo a **reservas y alquiler vacacional**, aunque también nombra alquileres entre
+   personas. En ninguno encontramos reglas pensadas para la vivienda de la Ley 7527.
 3. En el caso publicado por Trustless Work **la plataforma resuelve la disputa** (no verificamos si se puede
    asignar a un tercero). Es rápido, pero es juez y
    parte si la plataforma es la inmobiliaria. En DepoVuelve decide un tercero que pactan las
    partes, con la conciliación y el arbitraje de la Ley 7727.
-4. El rendimiento sobre el depósito ya lo prueban Blendlord y Pledge. DepoVuelve tiene la bóveda,
-   pero no es su diferencia.
+4. El rendimiento sobre el depósito ya lo prueban Blendlord y Pledge. DepoVuelve también lo tiene, con su
+   vault, pero no es su diferencia.
 
 ## 2. Lo que agregamos después de comparar (7/12/2026)
 
@@ -45,13 +46,14 @@ Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile)
 
 ## 3. El problema en Costa Rica: lo nuevo
 
-- **Hogares que alquilan:** 361.847 según el INEC citado por Ecija (5/5/2026) y 374.709 según
-  CRHoy con la ENAHO 2026; NCR Noticias habla de más de 340.000. Las cifras varían según el año
+- **Hogares que alquilan:** 361.847 según el INEC citado por Ecija (5/5/2026; sin enlace verificado para esta cifra) y
+  374.709 según CRHoy con la ENAHO 2026 (enlace en [costa-rica.md](costa-rica.md#3-cuánta-gente-lo-vive)); NCR
+  Noticias habla de más de 340.000 (sin enlace verificado). Las cifras varían según el año
   de la encuesta.
-- **El abuso más común**, según NCR Noticias (12/11/2025): cobrar desgaste normal como pintura,
+- **Un abuso frecuente**, según NCR Noticias (12/11/2025; sin enlace verificado): cobrar desgaste normal como pintura,
   cobrar recibos que el inquilino ya pagó o no devolver nada, porque el art. 59 dice que la
   garantía responde por "todas las demás obligaciones".
-- **Expediente 25.288:** presentado el 10/11/2025. Propone un tope de un mes y
+- **Expediente 25.288:** presentado el 10/11/2025 (texto y nota en [costa-rica.md](costa-rica.md#2-qué-dice-la-ley)). Propone un tope de un mes y
   convierte la retención sin causa en retención indebida (art. 223 del Código Penal), con un
   aviso previo de cinco días hábiles del Ministerio Público. Los 15 días están en la exposición de motivos, no en
   el articulado. **No encontramos avance en
