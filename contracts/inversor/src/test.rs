@@ -3,11 +3,16 @@
 use super::*;
 use depovuelve_vault::{Vault as VaultReal, VaultClient as VaultRealClient};
 use soroban_sdk::{
-    testutils::{Address as _, MockAuth, MockAuthInvoke},
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _, Ledger, MockAuth, MockAuthInvoke,
+    },
     token::StellarAssetClient,
 };
 
 const USDC: i128 = 10_000_000;
+/// Un día en ledgers de ~5 s.
+const DIA_EN_LEDGERS: u32 = 17_280;
 
 /// Un vault que dice que no a todo, o que se corta.
 mod vault_roto {
@@ -203,4 +208,96 @@ fn alcanza_con_la_firma_de_quien_invierte_y_no_sirve_la_de_otro() {
     assert!(con_firma_de(&t.beto).is_err());
     assert_eq!(t.usdc.balance(&t.ana), 1_000 * USDC);
     assert_eq!(con_firma_de(&t.ana), Ok(Ok(100 * USDC)));
+}
+
+/// Los ledgers que le quedan a la entrada de una cuenta antes de archivarse.
+fn vida_de_la_cuenta(t: &T, de: &Address) -> u32 {
+    let key = DataKey::Cuenta(de.clone());
+    t.env
+        .as_contract(&t.i.address, || t.env.storage().persistent().get_ttl(&key))
+}
+
+/// Lo mismo para la instancia, donde están el vault y el token.
+fn vida_de_la_instancia(t: &T) -> u32 {
+    t.env
+        .as_contract(&t.i.address, || t.env.storage().instance().get_ttl())
+}
+
+fn tiene_entrada(t: &T, de: &Address) -> bool {
+    let key = DataKey::Cuenta(de.clone());
+    t.env
+        .as_contract(&t.i.address, || t.env.storage().persistent().has(&key))
+}
+
+fn pasan(t: &T, ledgers: u32) {
+    t.env.ledger().with_mut(|l| l.sequence_number += ledgers);
+}
+
+#[test]
+fn invertir_renueva_la_cuenta_y_la_instancia_solo_si_quedan_menos_de_30_dias() {
+    let t = setup();
+    let max = t.env.storage().max_ttl();
+    // Recién desplegado y sin usar, la instancia ya vive el máximo.
+    assert_eq!(vida_de_la_instancia(&t), max);
+    t.i.invertir(&t.ana, &(100 * USDC));
+    t.i.invertir(&t.beto, &(100 * USDC));
+    assert_eq!(vida_de_la_cuenta(&t, &t.ana), max);
+
+    // Con 31 días por delante no hace falta: no se paga una renovación de más.
+    pasan(&t, max - 31 * DIA_EN_LEDGERS);
+    t.i.invertir(&t.ana, &USDC);
+    assert_eq!(vida_de_la_cuenta(&t, &t.ana), 31 * DIA_EN_LEDGERS);
+    assert_eq!(vida_de_la_instancia(&t), 31 * DIA_EN_LEDGERS);
+
+    // Con 29, la cuenta y la instancia vuelven al máximo.
+    pasan(&t, 2 * DIA_EN_LEDGERS);
+    t.i.invertir(&t.ana, &USDC);
+    assert_eq!(vida_de_la_cuenta(&t, &t.ana), max);
+    assert_eq!(vida_de_la_instancia(&t), max);
+    // Beto no hizo nada: su cuenta sigue como estaba.
+    assert_eq!(vida_de_la_cuenta(&t, &t.beto), 29 * DIA_EN_LEDGERS);
+}
+
+#[test]
+fn retirar_todo_borra_la_cuenta_y_retirar_una_parte_la_renueva() {
+    let t = setup();
+    let max = t.env.storage().max_ttl();
+    t.i.invertir(&t.ana, &(100 * USDC));
+    t.i.invertir(&t.beto, &(100 * USDC));
+    pasan(&t, max - 29 * DIA_EN_LEDGERS);
+
+    // Ana se lleva todo: no queda una entrada en cero pagando alquiler.
+    assert_eq!(t.i.retirar(&t.ana, &(100 * USDC)), 100 * USDC);
+    assert!(!tiene_entrada(&t, &t.ana));
+    assert_eq!(t.i.posicion(&t.ana).shares, 0);
+    // Aunque no quedó cuenta que renovar, la instancia se renueva igual.
+    assert_eq!(vida_de_la_instancia(&t), max);
+
+    // Beto retira una parte: su cuenta sigue ahí, renovada.
+    assert_eq!(vida_de_la_cuenta(&t, &t.beto), 29 * DIA_EN_LEDGERS);
+    t.i.retirar(&t.beto, &(40 * USDC));
+    assert_eq!(vida_de_la_cuenta(&t, &t.beto), max);
+    assert_eq!(t.i.posicion(&t.beto).shares, 60 * USDC);
+
+    // Ana vuelve a invertir y arranca de cero, con una entrada nueva.
+    t.i.invertir(&t.ana, &(10 * USDC));
+    assert_eq!(t.i.posicion(&t.ana).invertido, 10 * USDC);
+    assert_eq!(vida_de_la_cuenta(&t, &t.ana), max);
+}
+
+/// Quien invierte y se olvida no pierde nada: una sola inversión alcanza para
+/// todo el plazo máximo, y al final todavía retira con su ganancia.
+#[test]
+fn una_cuenta_que_nadie_toca_conserva_su_posicion_hasta_el_ultimo_ledger() {
+    let t = setup();
+    t.i.invertir(&t.ana, &(100 * USDC));
+    t.v.accrue(&5);
+    let antes = t.i.posicion(&t.ana);
+
+    pasan(&t, t.env.storage().max_ttl() - 1);
+    assert_eq!(vida_de_la_cuenta(&t, &t.ana), 1);
+    assert_eq!(vida_de_la_instancia(&t), 1);
+    assert_eq!(t.i.posicion(&t.ana), antes);
+    assert_eq!(t.i.retirar(&t.ana, &(100 * USDC)), 105 * USDC);
+    assert_eq!(t.usdc.balance(&t.ana), 1_005 * USDC);
 }
