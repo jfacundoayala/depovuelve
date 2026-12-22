@@ -79,7 +79,10 @@ impl TokenInterface for VaultBlend {
             panic_with_error!(&env, Error::MontoInvalido);
         }
         let hoy = env.ledger().sequence();
-        if amount > 0 && live_until_ledger < hoy {
+        // Ni vencido ni más lejos de lo que la red deja guardar un permiso.
+        if amount > 0
+            && (live_until_ledger < hoy || live_until_ledger - hoy > env.storage().max_ttl())
+        {
             panic_with_error!(&env, Error::VencimientoInvalido);
         }
         let key = DataKey::Permiso(from.clone(), spender.clone());
