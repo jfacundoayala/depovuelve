@@ -356,6 +356,7 @@ Arreglarlos obliga a desplegar de nuevo, así que por ahora se avisan.
 | Media | **W-12.** Los procesos de GitHub usaban código externo sin versión fija, y el que corre `npm` podía publicar | **Corregido:** todo fijado por huella, y solo el último paso publica |
 | Baja | **W-13.** Doce detalles: configuración fallida que quedaba guardada, garantía vencida que ofrecía depositar, lista que no se actualizaba sola, pérdidas que no se mostraban, pruebas repetidas, política de contenido y textos | **Corregidos** |
 | Media | **W-14.** Con dos garantías sin depositar, el permiso de USDC gastado en una seguía figurando en la otra: el paso 1 quedaba apagado y el depósito fallaba hasta recargar | **Corregido:** el permiso se relee en cada actualización |
+| Media | **W-15.** La portada simulaba un 5 % por mes, casi 80 % por año, y el APY contaba cada `accrue` como un mes: prometía un rendimiento irreal | **Corregido:** cada `accrue` cuenta como un año. El ejemplo es 5 % por año y lo dice al lado del número |
 
 ### Documentos: corregido
 
