@@ -181,7 +181,67 @@ fn extender_instancia(env: &Env) {
 #[cfg(test)]
 mod test {
     use super::*;
-    use soroban_sdk::testutils::Address as _;
+    use soroban_sdk::{
+        symbol_short,
+        testutils::{
+            storage::{Instance as _, Persistent as _},
+            Address as _, Events as _, Ledger as _, MockAuth, MockAuthInvoke,
+        },
+        vec, IntoVal, InvokeError, Val, Vec,
+    };
+
+    /// 1 rDEPO con sus 7 decimales, igual que el USDC que respalda.
+    const UNO: i128 = 10_000_000;
+
+    struct T<'a> {
+        env: Env,
+        r: ReciboClient<'a>,
+        /// El contrato de garantías: el único que acuña y quema.
+        garantia: Address,
+        inquilino: Address,
+    }
+
+    /// Recibo recién desplegado. No firma nadie: cada test dice quién firma.
+    fn armar<'a>() -> T<'a> {
+        let env = Env::default();
+        let garantia = Address::generate(&env);
+        let id = env.register(
+            Recibo,
+            (
+                garantia.clone(),
+                String::from_str(&env, "Recibo DepoVuelve"),
+                String::from_str(&env, "rDEPO"),
+            ),
+        );
+        T {
+            r: ReciboClient::new(&env, &id),
+            inquilino: Address::generate(&env),
+            garantia,
+            env,
+        }
+    }
+
+    /// Firma solo `quien`, para la llamada `fn_name(cuenta, monto)` del recibo.
+    fn firma(t: &T, quien: &Address, fn_name: &str, cuenta: &Address, monto: i128) {
+        t.env.mock_auths(&[MockAuth {
+            address: quien,
+            invoke: &MockAuthInvoke {
+                contract: &t.r.address,
+                fn_name,
+                args: (cuenta, monto).into_val(&t.env),
+                sub_invokes: &[],
+            },
+        }]);
+    }
+
+    /// La llamada falló con ese error del contrato, y no con otro.
+    #[track_caller]
+    fn falla<V: core::fmt::Debug + PartialEq>(
+        r: Result<V, Result<soroban_sdk::Error, InvokeError>>,
+        e: Error,
+    ) {
+        assert_eq!(r, Err(Ok(e.into())));
+    }
 
     #[test]
     fn solo_el_admin_acuna_y_nadie_transfiere() {
@@ -216,5 +276,205 @@ mod test {
         r.quemar(&inquilino, &4);
         assert_eq!((r.balance(&inquilino), r.total()), (6, 6));
         assert!(r.try_quemar(&inquilino, &7).is_err());
+    }
+
+    #[test]
+    fn con_la_firma_del_inquilino_no_se_acuna_ni_se_quema_solo_con_la_de_la_garantia() {
+        let t = armar();
+        assert_eq!(t.r.admin(), t.garantia);
+
+        // El inquilino firma su propia emisión: no alcanza.
+        firma(&t, &t.inquilino, "mint", &t.inquilino, 10 * UNO);
+        assert!(t.r.try_mint(&t.inquilino, &(10 * UNO)).is_err());
+        assert_eq!((t.r.balance(&t.inquilino), t.r.total()), (0, 0));
+
+        firma(&t, &t.garantia, "mint", &t.inquilino, 10 * UNO);
+        t.r.mint(&t.inquilino, &(10 * UNO));
+        assert_eq!(t.r.balance(&t.inquilino), 10 * UNO);
+
+        // Tampoco puede quemar lo suyo: el recibo se quema cuando sale la plata.
+        firma(&t, &t.inquilino, "quemar", &t.inquilino, 4 * UNO);
+        assert!(t.r.try_quemar(&t.inquilino, &(4 * UNO)).is_err());
+        assert_eq!(t.r.balance(&t.inquilino), 10 * UNO);
+
+        firma(&t, &t.garantia, "quemar", &t.inquilino, 4 * UNO);
+        t.r.quemar(&t.inquilino, &(4 * UNO));
+        assert_eq!((t.r.balance(&t.inquilino), t.r.total()), (6 * UNO, 6 * UNO));
+    }
+
+    #[test]
+    fn el_recibo_no_se_transfiere_ni_se_aprueba_ni_lo_quema_el_tenedor() {
+        let t = armar();
+        // Firman todos: no falla por falta de firma, falla porque no se puede.
+        t.env.mock_all_auths();
+        t.r.mint(&t.inquilino, &(10 * UNO));
+        let otro = Address::generate(&t.env);
+
+        falla(
+            t.r.try_transfer(&t.inquilino, MuxedAddress::from(otro.clone()), &UNO),
+            Error::NoTransferible,
+        );
+        falla(
+            t.r.try_approve(&t.inquilino, &otro, &UNO, &1_000),
+            Error::NoTransferible,
+        );
+        falla(
+            t.r.try_transfer_from(&otro, &t.inquilino, &otro, &UNO),
+            Error::NoTransferible,
+        );
+        falla(t.r.try_burn(&t.inquilino, &UNO), Error::NoTransferible);
+        falla(
+            t.r.try_burn_from(&otro, &t.inquilino, &UNO),
+            Error::NoTransferible,
+        );
+
+        assert_eq!(t.r.allowance(&t.inquilino, &otro), 0);
+        assert_eq!(t.r.balance(&t.inquilino), 10 * UNO);
+        assert_eq!((t.r.balance(&otro), t.r.total()), (0, 10 * UNO));
+    }
+
+    #[test]
+    fn saldo_y_total_siguen_a_cada_emision_y_quema_y_avisan_con_eventos_sep41() {
+        let t = armar();
+        t.env.mock_all_auths();
+        let otro = Address::generate(&t.env);
+        let evento = |nombre, cuenta: &Address, monto: i128| -> Vec<(Address, Vec<Val>, Val)> {
+            vec![
+                &t.env,
+                (
+                    t.r.address.clone(),
+                    (nombre, cuenta.clone()).into_val(&t.env),
+                    monto.into_val(&t.env),
+                ),
+            ]
+        };
+
+        t.r.mint(&t.inquilino, &(10 * UNO));
+        assert_eq!(
+            t.env.events().all(),
+            evento(symbol_short!("mint"), &t.inquilino, 10 * UNO)
+        );
+        t.r.mint(&otro, &(5 * UNO));
+        t.r.mint(&t.inquilino, &UNO);
+        assert_eq!(t.r.balance(&t.inquilino), 11 * UNO);
+        assert_eq!((t.r.balance(&otro), t.r.total()), (5 * UNO, 16 * UNO));
+
+        t.r.quemar(&t.inquilino, &(4 * UNO));
+        assert_eq!(
+            t.env.events().all(),
+            evento(symbol_short!("burn"), &t.inquilino, 4 * UNO)
+        );
+        assert_eq!(t.r.balance(&t.inquilino), 7 * UNO);
+        assert_eq!((t.r.balance(&otro), t.r.total()), (5 * UNO, 12 * UNO));
+
+        // Quemar todo deja al otro en cero sin tocar al inquilino.
+        t.r.quemar(&otro, &(5 * UNO));
+        assert_eq!((t.r.balance(&otro), t.r.total()), (0, 7 * UNO));
+        assert_eq!(t.r.balance(&t.inquilino), 7 * UNO);
+        let guardado = t.env.as_contract(&t.r.address, || {
+            t.env
+                .storage()
+                .persistent()
+                .has(&DataKey::Saldo(otro.clone()))
+        });
+        assert!(!guardado);
+    }
+
+    #[test]
+    fn no_se_quema_mas_de_lo_que_hay_ni_se_mueven_montos_en_cero_o_negativos() {
+        let t = armar();
+        t.env.mock_all_auths();
+        t.r.mint(&t.inquilino, &(10 * UNO));
+        let otro = Address::generate(&t.env);
+
+        falla(
+            t.r.try_quemar(&t.inquilino, &(10 * UNO + 1)),
+            Error::SaldoInsuficiente,
+        );
+        // Los recibos de un inquilino no cubren la quema de otro.
+        falla(t.r.try_quemar(&otro, &1), Error::SaldoInsuficiente);
+
+        falla(t.r.try_mint(&t.inquilino, &0), Error::MontoInvalido);
+        falla(t.r.try_mint(&t.inquilino, &-UNO), Error::MontoInvalido);
+        falla(t.r.try_quemar(&t.inquilino, &0), Error::MontoInvalido);
+        // Quemar un negativo sería acuñar por la puerta de atrás.
+        falla(t.r.try_quemar(&t.inquilino, &-UNO), Error::MontoInvalido);
+
+        assert_eq!(
+            (t.r.balance(&t.inquilino), t.r.total()),
+            (10 * UNO, 10 * UNO)
+        );
+        // Justo lo que hay sí se quema.
+        t.r.quemar(&t.inquilino, &(10 * UNO));
+        assert_eq!((t.r.balance(&t.inquilino), t.r.total()), (0, 0));
+    }
+
+    #[test]
+    fn nombre_simbolo_y_decimales_son_los_del_constructor_y_los_del_usdc() {
+        let t = armar();
+        assert_eq!(t.r.name(), String::from_str(&t.env, "Recibo DepoVuelve"));
+        assert_eq!(t.r.symbol(), String::from_str(&t.env, "rDEPO"));
+        // Mismos decimales que el USDC: un recibo vale un USDC guardado.
+        assert_eq!(t.r.decimals(), 7);
+        assert_eq!(t.r.admin(), t.garantia);
+        assert_eq!(t.r.total(), 0);
+    }
+
+    #[test]
+    fn el_constructor_y_cada_emision_o_quema_renuevan_la_instancia() {
+        let t = armar();
+        t.env.mock_all_auths();
+        let ttl = || {
+            t.env
+                .as_contract(&t.r.address, || t.env.storage().instance().get_ttl())
+        };
+        // Pasa el tiempo hasta que a la instancia le quedan 100 ledgers.
+        let casi_vencer = || {
+            let resto = ttl();
+            t.env
+                .ledger()
+                .with_mut(|l| l.sequence_number += resto - 100);
+            assert_eq!(ttl(), 100);
+        };
+        // Recién desplegado ya vive el máximo, no los pocos días de fábrica.
+        assert_eq!(ttl(), t.env.storage().max_ttl());
+
+        casi_vencer();
+        t.r.mint(&t.inquilino, &(10 * UNO));
+        assert_eq!(ttl(), t.env.storage().max_ttl());
+
+        casi_vencer();
+        t.r.quemar(&t.inquilino, &UNO);
+        assert_eq!(ttl(), t.env.storage().max_ttl());
+    }
+
+    #[test]
+    fn cada_emision_o_quema_renueva_el_saldo_de_esa_cuenta() {
+        let t = armar();
+        t.env.mock_all_auths();
+        let key = DataKey::Saldo(t.inquilino.clone());
+        let ttl = || {
+            t.env
+                .as_contract(&t.r.address, || t.env.storage().persistent().get_ttl(&key))
+        };
+        let casi_vencer = || {
+            let resto = ttl();
+            t.env
+                .ledger()
+                .with_mut(|l| l.sequence_number += resto - 100);
+            assert_eq!(ttl(), 100);
+        };
+
+        t.r.mint(&t.inquilino, &(10 * UNO));
+        assert_eq!(ttl(), t.env.storage().max_ttl());
+
+        casi_vencer();
+        t.r.quemar(&t.inquilino, &UNO);
+        assert_eq!(ttl(), t.env.storage().max_ttl());
+
+        casi_vencer();
+        t.r.mint(&t.inquilino, &UNO);
+        assert_eq!(ttl(), t.env.storage().max_ttl());
+        assert_eq!(t.r.balance(&t.inquilino), 10 * UNO);
     }
 }
