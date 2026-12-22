@@ -119,7 +119,7 @@ export function ComoFunciona({ alProbar }: { alProbar?: () => void }) {
               Ver el vault
             </a>
           </div>
-          <Edificio noche meses={7} className="mx-auto w-full max-w-[20rem] md:mt-12 md:max-w-none" />
+          <Edificio noche veces={7} className="mx-auto w-full max-w-[20rem] md:mt-12 md:max-w-none" />
         </div>
       </section>
 
