@@ -361,7 +361,7 @@ v3.0.0, con las dos fallas de abajo. Los arreglos se despliegan con la próxima 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
 | Media | **C-01.** Con un reclamo parcial y el vault en pérdida, el propietario no cobraba primero. Depósito de 2.500, el vault pierde 1.250, reclamo de 1.000: cobraba 500 y el inquilino 750. Los documentos y la web decían lo contrario. El test solo probaba el reclamo del 100 % | **Corregido en el código:** al reclamar solo se devuelve lo que sobra después de cubrir lo reclamado. Ahora cobran 1.000 y 250. Dos tests nuevos. Falta desplegar |
-| Media | **C-02.** El plazo del árbitro corre desde que vence la conciliación. Si el caso pasaba tarde, el arbitraje nacía vencido y el propietario perdía todo sin laudo | **Corregido en el código:** el árbitro tiene siempre 7 días desde que le llega el caso, o su plazo entero si es más corto. Solo en ese caso el total puede pasar el año, y como mucho por esos días. Falta desplegar |
+| Media | **C-02.** El plazo del árbitro corre desde que vence la conciliación. Si el caso pasaba tarde, el arbitraje nacía vencido y el propietario perdía todo sin laudo | **Corregido en el código:** el árbitro tiene siempre 7 días desde que le llega el caso, o su plazo entero si es más corto. Solo en ese caso el total puede pasar el año: los 7 días corren desde el pase, así que conviene pasar el caso apenas vence la conciliación (lo puede hacer cualquiera). Falta desplegar |
 | Baja | **C-03.** El evento de un pago retenido no decía de qué garantía era ni por qué | **Corregido en el código:** lleva el número y el motivo. Falta desplegar |
 | Baja | **C-04.** En el vault de Blend, un permiso con un vencimiento más largo que el que guarda la red fallaba con un error interno | **Corregido en el código:** lo rechaza con `VencimientoInvalido`. Falta desplegar |
 | Baja | **C-05.** El vault de Blend responde `BlendRechazo` también cuando a quien cobra le falta la línea de confianza, y el comentario no lo decía | **Corregido** el comentario |
@@ -371,8 +371,10 @@ v3.0.0, con las dos fallas de abajo. Los arreglos se despliegan con la próxima 
 
 Siguen anotados para la próxima versión N-01 y N-02, y R-01 antes de usar Blend con las garantías.
 
-Verificación (22/12): 113 tests (60 de la garantía, 22 del vault de Blend, 13 del vault, 8 del puente, 7 del
-inversor, 2 de la bóveda de prueba y 1 del recibo) y `clippy` sin avisos.
+Verificación (22/12): 136 tests (60 de la garantía, 27 del vault de Blend, 17 del vault, 12 del puente, 10 del
+inversor, 8 del recibo y 2 de la bóveda de prueba) y `clippy` sin avisos. Los 23 que se sumaron después de la
+auditoría cubren la pérdida real en Blend (una liquidación con deuda incobrable en el contrato de Blend) y el
+vencimiento del almacenamiento en el vault, el inversor, el puente y el recibo.
 
 ### Web
 
