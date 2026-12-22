@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 
-export type Punto = { mes: number; precio: number };
+export type Punto = { accrue: number; precio: number };
 const num = (n: number, d: number) => n.toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 const ALTO = 300;
@@ -27,21 +27,21 @@ export default function GraficoPrecio({ puntos }: { puntos: Punto[] }) {
   }, []);
 
   const ultimo = puntos[puntos.length - 1];
-  const hasta = Math.max(12, Math.ceil(ultimo.mes / 12) * 12);
+  const hasta = Math.max(12, Math.ceil(ultimo.accrue / 12) * 12);
   // Un tramo más para que el último escalón se vea plano hasta hoy.
-  const fin = Math.min(hasta, ultimo.mes + 0.5);
+  const fin = Math.min(hasta, ultimo.accrue + 0.5);
   const marcas = marcasDePrecio(Math.min(...puntos.map((p) => p.precio)), ultimo.precio);
   const [abajo, arriba] = [marcas[0], marcas[marcas.length - 1]];
 
-  const x = (mes: number) => MARGEN.izquierda + (mes / hasta) * (ancho - MARGEN.izquierda - MARGEN.derecha);
+  const x = (accrue: number) => MARGEN.izquierda + (accrue / hasta) * (ancho - MARGEN.izquierda - MARGEN.derecha);
   const y = (precio: number) => ALTO - MARGEN.abajo - ((precio - abajo) / (arriba - abajo)) * (ALTO - MARGEN.abajo - MARGEN.arriba);
-  const linea = puntos.map((p, i) => (i === 0 ? `M${x(p.mes)},${y(p.precio)}` : `H${x(p.mes)}V${y(p.precio)}`)).join("") + `H${x(fin)}`;
+  const linea = puntos.map((p, i) => (i === 0 ? `M${x(p.accrue)},${y(p.precio)}` : `H${x(p.accrue)}V${y(p.precio)}`)).join("") + `H${x(fin)}`;
   const piso = y(abajo);
 
   function mover(e: PointerEvent<SVGSVGElement>) {
     const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
-    const mes = ((px - MARGEN.izquierda) / (ancho - MARGEN.izquierda - MARGEN.derecha)) * hasta;
-    setMirado(puntos.filter((p) => p.mes <= Math.max(mes, puntos[0].mes)).at(-1));
+    const accrue = ((px - MARGEN.izquierda) / (ancho - MARGEN.izquierda - MARGEN.derecha)) * hasta;
+    setMirado(puntos.filter((p) => p.accrue <= Math.max(accrue, puntos[0].accrue)).at(-1));
   }
 
   return (
@@ -49,7 +49,7 @@ export default function GraficoPrecio({ puntos }: { puntos: Punto[] }) {
       {ancho > 0 && (
         <svg
           width={ancho} height={ALTO} role="img" onPointerMove={mover} onPointerDown={mover} onPointerLeave={() => setMirado(undefined)}
-          aria-label={`Precio por share: ${puntos.map((p) => `${p.mes === 0 ? "inicio" : `accrue ${p.mes}`}, ${num(p.precio, 4)}`).join("; ")}.`}
+          aria-label={`Precio por share: ${puntos.map((p) => `${p.accrue === 0 ? "inicio" : `accrue ${p.accrue}`}, ${num(p.precio, 4)}`).join("; ")}.`}
         >
           {marcas.map((m) => (
             <g key={m}>
@@ -62,18 +62,18 @@ export default function GraficoPrecio({ puntos }: { puntos: Punto[] }) {
               {m === 0 ? "inicio" : `accrue ${m}`}
             </text>
           ))}
-          <path d={`${linea}V${piso}H${x(puntos[0].mes)}Z`} fill="var(--color-petroleo)" fillOpacity={0.09} />
+          <path d={`${linea}V${piso}H${x(puntos[0].accrue)}Z`} fill="var(--color-petroleo)" fillOpacity={0.09} />
           <path d={linea} fill="none" stroke="var(--color-petroleo)" strokeWidth={3} />
-          {mirado && <line x1={x(mirado.mes)} x2={x(mirado.mes)} y1={MARGEN.arriba} y2={piso} stroke="var(--color-petroleo)" strokeDasharray="3 4" />}
+          {mirado && <line x1={x(mirado.accrue)} x2={x(mirado.accrue)} y1={MARGEN.arriba} y2={piso} stroke="var(--color-petroleo)" strokeDasharray="3 4" />}
           <circle cx={x(fin)} cy={y(ultimo.precio)} r={6} fill="var(--color-petroleo)" stroke="#fff" strokeWidth={2} />
         </svg>
       )}
       {mirado && (
         <div
           className="pointer-events-none absolute rounded-lg bg-noche px-3 py-2 whitespace-nowrap text-white"
-          style={{ left: Math.min(x(mirado.mes) + 10, ancho - 150), top: MARGEN.arriba }}
+          style={{ left: Math.min(x(mirado.accrue) + 10, ancho - 150), top: MARGEN.arriba }}
         >
-          {mirado.mes === 0 ? "Inicio" : `Accrue ${mirado.mes}`}: <strong>{num(mirado.precio, 4)}</strong>
+          {mirado.accrue === 0 ? "Inicio" : `Accrue ${mirado.accrue}`}: <strong>{num(mirado.precio, 4)}</strong>
         </div>
       )}
     </div>
