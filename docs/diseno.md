@@ -40,7 +40,9 @@ un juez.
    queda retenida. Si la garantía se cancela antes del depósito, la tarifa vuelve.
 2. **Depositar** (`inquilino`): el depósito entra con `approve` + `transfer_from`. En el mismo
    paso la tarifa pasa a la tesorería y se acuñan recibos al inquilino por el monto.
-3. **Guardar**: la plata queda en la bóveda, si hay (en Testnet, el vault propio), o en el contrato.
+3. **Guardar**: la plata queda en el contrato o, si las partes eligieron invertir (`terminos.invertir`), en
+   la bóveda (en Testnet, el vault propio). Lo carga la inmobiliaria, lo firma el inquilino al depositar y
+   después no se cambia.
 4. **Salidas**, cada una con su regla:
    - `liberar` (administradora): todo al inquilino.
    - `devolver_sin_reclamo` (cualquiera, al vencer el plazo): todo al inquilino.
@@ -60,18 +62,20 @@ un juez.
 - Lo acuña solo el contrato de garantías, que lo despliega en su constructor.
 - **No es transferible**: `transfer`, `transfer_from` y `approve` fallan. Es un comprobante, no un
   activo para negociar.
-- Sirve para que el inquilino vea en su wallet cuánto tiene guardado, y para la transparencia:
+- Sirve para que el inquilino vea en su billetera cuánto tiene guardado, y para la transparencia:
   el total emitido tiene que coincidir con el saldo guardado.
 
 ## Rendimiento
 
+- **Es opcional.** Cada garantía elige en sus términos si el depósito se invierte. Si no, queda quieto en el
+  contrato: no gana ni pierde, y lo que le pase al vault no lo toca.
 - En Testnet **no se puede usar Blend** con el USDC de Circle: el USDC de los pools de prueba de Blend es otro
   token (`CAQC…RCJU`, de `blend-capital/blend-utils/testnet.contracts.json`). El de Circle es `CBIE…DAMA`.
 - El contrato trae la lógica de rendimiento detrás de una interfaz de bóveda
   (depositar y retirar por cuotas). Los tests la prueban con una bóveda de prueba. En Testnet, el
   contrato `puente` la conecta con el vault propio (rendimiento simulado). La integración real con
   Blend en mainnet queda en la hoja de ruta.
-- Reglas: el interés es **del inquilino**, porque es su plata. Si la bóveda pierde, la pérdida
+- Reglas, si se invierte: el interés es **del inquilino**, porque es su plata. Si el vault pierde, la pérdida
   también es del inquilino, hasta su parte. El propietario cobra primero lo que se le reconoce.
   Esto se avisa al firmar.
 
@@ -96,7 +100,8 @@ stateDiagram-v2
   reparto que las partes firmaron ante él, entre 0 y lo reclamado. Con `sin_acuerdo(id, hash)`
   certifica que no hubo acuerdo y pasa al arbitraje sin esperar.
 - **Árbitro** (pactado en la cláusula arbitral; en Costa Rica, Ley 7727, arts. 18 y 58): `laudar(id, al_propietario, hash)`,
-  entre 0 y lo reclamado. Si no decide a tiempo, todo vuelve al inquilino.
+  entre 0 y lo reclamado. Si no decide a tiempo, todo vuelve al inquilino. Su plazo corre desde que vence
+  la conciliación; si el caso le llega tarde, igual tiene 7 días (o su plazo entero, si es más corto).
 - **Acuerdo de las partes**: en cualquier momento después del reclamo, una parte propone
   `(al_propietario, hash)` y la otra lo acepta con los mismos valores. Una propuesta nueva reemplaza
   a la anterior.
