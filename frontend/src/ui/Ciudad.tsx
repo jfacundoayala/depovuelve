@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 // La ciudad detrás del edificio, al atardecer. Cuantos más meses, más ventanas
 // prendidas. Es un dibujo fijo: siempre sale igual.
 
@@ -22,7 +24,8 @@ for (let x = -10, i = 1; x < ANCHO; i++) {
   x += w + (azar(i + 90) > 0.7 ? 16 : 3);
 }
 
-export function Ciudad({ meses }: { meses: number }) {
+/** Son cientos de ventanas: se vuelve a dibujar solo si cambia cuántas van prendidas. */
+export const Ciudad = memo(function Ciudad({ meses }: { meses: number }) {
   return (
     <svg className="ciudad" viewBox={`0 0 ${ANCHO} ${ALTO}`} preserveAspectRatio="xMidYMax slice" aria-hidden>
       <path className="c-lejos" d="M0 250 L150 176 L262 214 L430 92 L548 168 L690 120 L846 206 L1010 134 L1172 60 L1330 168 L1470 122 L1600 190 V420 H0Z" />
@@ -37,4 +40,4 @@ export function Ciudad({ meses }: { meses: number }) {
       ))}
     </svg>
   );
-}
+});
