@@ -515,6 +515,15 @@ fn con_permiso_se_mueve_lo_de_otro_y_solo_hasta_ahi() {
         t.v.try_approve(&t.ana, &t.beto, &1, &vence),
         Err(Ok(Error::VencimientoInvalido.into()))
     );
+    // Tampoco uno que dure más de lo que la red guarda un permiso.
+    let hoy = t.env.ledger().sequence();
+    let tope = t.env.storage().max_ttl();
+    assert_eq!(
+        t.v.try_approve(&t.ana, &t.beto, &1, &(hoy + tope + 1)),
+        Err(Ok(Error::VencimientoInvalido.into()))
+    );
+    t.v.approve(&t.ana, &t.beto, &1, &(hoy + tope));
+    assert_eq!(t.v.allowance(&t.ana, &t.beto), 1);
     respaldado(&t);
 }
 
