@@ -13,17 +13,14 @@ export const PUENTE_ID: string = garantia.puente;
 export type Posicion = { shares: bigint; precio: bigint; invertido: bigint; valor: bigint; ganancia: bigint };
 export type EstadoVault = { activos: bigint; shares: bigint; accrues: number };
 
-/** Cada `accrue` simula un mes de rendimiento. */
-export const ACCRUES_POR_ANIO = 12;
-
 /**
- * APY estimado: el crecimiento promedio del precio por share en cada `accrue`,
- * repetido durante un año. Con un solo accrue(5): 1,05^12 - 1 = 79,59 %.
+ * APY estimado: el crecimiento promedio del precio por share en cada `accrue`.
+ * Cada accrue cuenta como un año, así que un accrue(5) es un 5 % anual.
  * Sin ningún accrue todavía no hay con qué estimar.
  */
 export function apyEstimado(precio: bigint, accrues: number): number | undefined {
   if (accrues < 1) return undefined;
-  return (Number(precio) / 1e7) ** (ACCRUES_POR_ANIO / accrues) - 1;
+  return (Number(precio) / 1e7) ** (1 / accrues) - 1;
 }
 
 /** Lo que ganaría un monto en un año si el vault siguiera a ese ritmo. Es una cuenta, no una promesa. */
