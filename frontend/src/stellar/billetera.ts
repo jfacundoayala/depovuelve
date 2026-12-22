@@ -1,9 +1,10 @@
 // Quién firma: una billetera (Stellar Wallets Kit, cargado aparte) o, para
 // probar sin instalar nada, una clave de Testnet guardada en el navegador.
 import { Asset, BASE_FEE, Keypair, Operation, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
-import { PASSPHRASE, UNIDAD, USDC, horizonGet, server, type CaminoHorizon } from "./config";
+import { PASSPHRASE, USDC, horizonGet, server, type CaminoHorizon } from "./config";
 import { VALIDEZ, mandar } from "./envio";
 import { cuenta, friendbot, lectura } from "./lecturas";
+import { alcanzanXlm, usdcQueFalta } from "./saldos";
 
 let kitPromesa: Promise<{
   Kit: typeof import("@creit.tech/stellar-wallets-kit/sdk").StellarWalletsKit;
@@ -113,11 +114,17 @@ async function caminoDex(activo: Asset, monto: string): Promise<CaminoHorizon> {
   return camino;
 }
 
-async function pagoPorDex(quien: string, activo: Asset, monto: string): Promise<xdr.Operation> {
+const enXlm = (n: number) => Math.round(n).toLocaleString("es-AR");
+
+/** La compra, si alcanzan los XLM `libres` de esa cuenta. */
+async function pagoPorDex(quien: string, activo: Asset, monto: string, libres: number): Promise<xdr.Operation> {
   const camino = await caminoDex(activo, monto);
+  const cuesta = Number(camino.source_amount);
+  if (!alcanzanXlm(libres, cuesta))
+    throw new Error(`No te alcanzan los XLM: esta compra cuesta unos ${enXlm(cuesta)} y la cuenta tiene ${enXlm(libres)} libres.`);
   return Operation.pathPaymentStrictReceive({
     sendAsset: Asset.native(),
-    sendMax: (Number(camino.source_amount) * 1.1).toFixed(7),
+    sendMax: (cuesta * 1.1).toFixed(7),
     destination: quien,
     destAsset: activo,
     destAmount: monto,
@@ -128,13 +135,27 @@ async function pagoPorDex(quien: string, activo: Asset, monto: string): Promise<
 /** Cuántos XLM cuesta hoy en el DEX. */
 export const precioEnXlm = async (activo: Asset, monto: string) => Number((await caminoDex(activo, monto)).source_amount);
 
+/** El estado de la cuenta. Si no existe, antes la crea Friendbot. */
+async function cuentaActiva(quien: string) {
+  const c = await cuenta(quien);
+  if (c.existe) return c;
+  await friendbot(quien);
+  // Horizon puede tardar unos segundos en ver la cuenta nueva.
+  for (let i = 0; i < 5; i++) {
+    const nueva = await cuenta(quien);
+    if (nueva.existe) return nueva;
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  return cuenta(quien);
+}
+
 /**
  * Compra un activo con XLM y, en la misma transacción, acepta tenerlo. Si la
  * cuenta no existe, antes la crea Friendbot.
  */
 export async function comprarActivo(quien: string, activo: Asset, monto: string): Promise<{ hash: string }> {
-  if (!(await cuenta(quien)).existe) await friendbot(quien);
-  const pago = await pagoPorDex(quien, activo, monto);
+  const c = await cuentaActiva(quien);
+  const pago = await pagoPorDex(quien, activo, monto, c.xlmLibre);
   const tx = new TransactionBuilder(await server.getAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(Operation.changeTrust({ asset: activo }))
     .addOperation(pago)
@@ -143,32 +164,38 @@ export async function comprarActivo(quien: string, activo: Asset, monto: string)
   return mandar(await firmar(tx.toXDR(), quien));
 }
 
+/** Crea la cuenta de prueba, con XLM de Friendbot. Si ya existe, no hace nada. */
+export async function prepararCuentaDemo(secreto: string) {
+  await cuentaActiva(direccionDe(secreto));
+}
+
 /**
- * Deja lista una cuenta de prueba: XLM de Friendbot y, si se pide, la línea de
- * confianza de USDC y USDC comprado con XLM en el DEX de Testnet. Si la cuenta
- * ya estaba lista, no hace nada.
+ * Acepta USDC y compra en el DEX de Testnet solo lo que falta para llegar a
+ * `necesita`. Si no se puede comprar, igual acepta USDC y después falla.
  */
-export async function prepararCuentaDemo(secreto: string, usdcQueNecesita?: string) {
+export async function completarUsdcDemo(secreto: string, necesita: string) {
   const kp = Keypair.fromSecret(secreto);
   const quien = kp.publicKey();
-  let c = await cuenta(quien);
-  if (!c.existe) {
-    await friendbot(quien);
-    c = await cuenta(quien);
-  }
-  if (!usdcQueNecesita) return;
+  const c = await cuentaActiva(quien);
+  const falta = usdcQueFalta(c.aceptaUsdc ? await lectura.saldoUsdc(quien) : 0n, necesita);
   const ops: xdr.Operation[] = [];
   if (!c.aceptaUsdc) ops.push(Operation.changeTrust({ asset: USDC }));
-  const tiene = c.aceptaUsdc ? await lectura.saldoUsdc(quien) : 0n;
-  if (tiene < BigInt(usdcQueNecesita) * UNIDAD) {
-    ops.push(await pagoPorDex(quien, USDC, usdcQueNecesita));
+  let sinCompra: unknown;
+  if (falta) {
+    try {
+      ops.push(await pagoPorDex(quien, USDC, falta, c.xlmLibre));
+    } catch (e) {
+      sinCompra = e;
+    }
   }
-  if (ops.length === 0) return;
-  const tx = new TransactionBuilder(await server.getAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE });
-  ops.forEach((op) => tx.addOperation(op));
-  const firmada = tx.setTimeout(VALIDEZ).build();
-  firmada.sign(kp);
-  await mandar(firmada.toXDR());
+  if (ops.length > 0) {
+    const tx = new TransactionBuilder(await server.getAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE });
+    ops.forEach((op) => tx.addOperation(op));
+    const firmada = tx.setTimeout(VALIDEZ).build();
+    firmada.sign(kp);
+    await mandar(firmada.toXDR());
+  }
+  if (sinCompra) throw sinCompra;
 }
 
 /** Firma con la clave local, si es de esa cuenta, o con la billetera. */
