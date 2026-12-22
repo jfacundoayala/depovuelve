@@ -4,7 +4,7 @@ Son 90, para antes del pitch, cada una con la mirada de quien la haría. Las res
 solo de los archivos del repo: `README.md`, `docs/semana-4.md`, `docs/negocio.md`, `docs/competencia.md`,
 `docs/costa-rica.md`, `docs/auditoria.md`, `docs/testnet.md`, `contracts/garantia/src/lib.rs`, `scripts/testnet.sh` y `frontend/src`. Cómo
 usarlo: leé una pregunta, contestala en voz alta sin mirar y después compará. Las marcadas con ⚠️
-no tienen respuesta resuelta (actualizado el 21/12/2026 con los contratos de la v3.0.0, ver
+no tienen respuesta resuelta (actualizado el 22/12/2026 con los contratos de la v3.1.0, ver
 `docs/auditoria.md`): o no lo sabemos, o no está investigado, o el código no lo cubre. No
 las escondas en el pitch: decí que están abiertas y cuál es el próximo paso. Al final hay una lista
 de acciones para cerrarlas.
@@ -33,7 +33,7 @@ Respuesta: Las cuatro. Cobrar con `approve` + `transfer_from` (`crear` y `deposi
 Respuesta: En `docs/testnet.md`: la inmobiliaria aprueba por cuatro tarifas y cada `crear` las cobra; el inquilino aprueba por el monto y `depositar` lo cobra. En `lib.rs`, `crear` y `depositar` llaman a `transfer_from` del token. Cada paso tiene su enlace a Stellar Expert.
 
 **3. ¿Qué test prueba que nadie mueve plata sin permiso?**
-Respuesta: Los tests firman solo con la cuenta del intruso (`mock_auths`) y comprueban que falla y que no se movió nada. Por ejemplo `un_intruso_no_puede_mover_la_garantia`, `un_intruso_no_puede_usar_el_approve_del_inquilino`, `nadie_acuna_recibos_por_fuera_del_contrato` y `ni_el_propietario_ni_el_mediador_hacen_de_arbitro`. Hay 108 tests de contratos, 55 de ellos en la garantía.
+Respuesta: Los tests firman solo con la cuenta del intruso (`mock_auths`) y comprueban que falla y que no se movió nada. Por ejemplo `un_intruso_no_puede_mover_la_garantia`, `un_intruso_no_puede_usar_el_approve_del_inquilino`, `nadie_acuna_recibos_por_fuera_del_contrato` y `ni_el_propietario_ni_el_mediador_hacen_de_arbitro`. Hay 136 tests de contratos, 60 de ellos en la garantía.
 
 **4. ¿Y en Testnet? ¿Puedo ver el intento rechazado en Stellar Expert?** ⚠️
 Respuesta: `scripts/testnet.sh` repite tres intentos contra la red (el inquilino transfiere su recibo, el conciliador libera, el propietario lauda) y `docs/testnet.md` los anota como "Rechazado". Pero no tienen enlace: una llamada rechazada no deja transacción para mostrar. Hay que mostrarlo en vivo o con la salida del script.
@@ -42,7 +42,7 @@ Respuesta: `scripts/testnet.sh` repite tres intentos contra la red (el inquilino
 Respuesta: La sección Transparencia lee el saldo del contrato, los `totales`, los recibos en circulación y cada movimiento con su enlace. La historia completa sale de la API de Stellar Expert y los últimos días, del RPC. Si una fuente falla, usa la otra y lo avisa.
 
 **6. ¿Está desplegado?**
-Respuesta: Sí, en Testnet: garantía `CCOR…AZCH` y recibo rDEPO `CCCD…ZDR5`, los dos verificados en Stellar Expert. La web está en GitHub Pages.
+Respuesta: Sí, en Testnet: garantía `CAQC…DFUJ` y recibo rDEPO `CBX6…YOTN`, los dos verificados en Stellar Expert. La web está en GitHub Pages.
 
 **7. ¿Cuadran las cuentas después de los casos de prueba?**
 Respuesta: Sí. En los cuatro casos entraron 2.500 USDC; 330 fueron a propietarios (150 del acta, 100 del laudo y 80 del acuerdo) y el resto a inquilinos, con lo que rindió el vault. Queda abierta una garantía de 500 USDC, y los recibos en circulación son esos mismos 500. Las tarifas, 150 USDC, fueron a la tesorería (`docs/testnet.md`).
@@ -54,7 +54,7 @@ Respuesta: Sí. Caso 1 cierra por acta de conciliación, caso 2 por laudo, caso 
 Respuesta: Con "Probar sin billetera": la web crea cuatro cuentas de Testnet en el navegador, las activa con Friendbot, les agrega la línea de confianza y les compra USDC de prueba (`demo.ts`, `USDC_DEMO`). Con plazos en minutos, un caso entero se recorre en un rato.
 
 **10. ¿Cómo sé que el wasm desplegado es este código?**
-Respuesta: Los contratos de la v3.0.0 figuran verificados en Stellar Expert (SEP-55): el `.wasm` lo compiló GitHub Actions desde este repo, con atestación. Los dos de la tarea de la semana 5, el vault y su inversor, no tienen ese sello.
+Respuesta: Los contratos de la v3.1.0 figuran verificados en Stellar Expert (SEP-55): el `.wasm` lo compiló GitHub Actions desde este repo, con atestación. Los dos de la tarea de la semana 5, el vault y su inversor, no tienen ese sello.
 
 ## 2. Inquilino en Costa Rica
 
