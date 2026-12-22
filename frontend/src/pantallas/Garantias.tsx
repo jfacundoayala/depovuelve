@@ -1,8 +1,9 @@
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   accion,
   aUnidad,
+  CONTRACT_ID,
   corta,
   duracion,
   EXPLORADOR,
@@ -12,7 +13,9 @@ import {
   enPrueba,
   lectura,
   mensajeDeError,
+  plazoEnPalabras,
   usdc,
+  usdcExacto,
   CONCEPTOS,
   RUBRO_CORTO,
   type Acuerdo,
@@ -26,6 +29,7 @@ import {
 import { centavos } from "../dominio/vault";
 import { Casita } from "../ui/Casita";
 import { HistorialDe } from "../ui/Historial";
+import { MensajeError } from "../ui/MensajeError";
 import { documentoDeEjemplo } from "../dominio/demo";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "../dominio/cambio";
 
@@ -40,6 +44,14 @@ const ESTADOS: Record<Estado, string> = {
 };
 
 const EN_DISPUTA: Estado[] = ["Reclamada", "EnMediacion", "EnArbitraje"];
+const TERMINADAS: Estado[] = ["Cerrada", "Cancelada"];
+
+/** Garantías que se leen por vez, de la más nueva a la más vieja. */
+const TANDA = 40;
+/** Cada cuánto se releen las garantías abiertas que están en pantalla. */
+const RELEER_MS = 30_000;
+/** Con menos que esto para responder un reclamo, se avisa antes de depositar. */
+const RESPUESTA_CORTA = 3 * 86_400;
 
 type Props = { yo?: string; version: number; alCambiar: () => void };
 
@@ -57,18 +69,49 @@ export function Garantias({ yo, version, alCambiar }: Props) {
   const [soloMias, setSoloMias] = useState(true);
   const [error, setError] = useState<string>();
   const [, setTic] = useState(0);
+  const [cuantas, setCuantas] = useState(TANDA);
+  const [intento, setIntento] = useState(0);
+  const [buscando, setBuscando] = useState(false);
+  const reintentar = useCallback(() => setIntento((x) => x + 1), []);
 
   useEffect(() => {
     let vivo = true;
     lectura.totales().then((x) => vivo && setTotales(x)).catch(() => undefined);
+    setBuscando(true);
     lectura
-      .ultimas(40)
-      .then((l) => vivo && setLista(l))
-      .catch((e) => vivo && setError(mensajeDeError(e)));
+      .ultimas(cuantas)
+      .then((l) => {
+        if (!vivo) return;
+        setLista(l);
+        setError(undefined);
+      })
+      .catch((e) => vivo && setError(mensajeDeError(e)))
+      .finally(() => vivo && setBuscando(false));
     return () => {
       vivo = false;
     };
-  }, [version]);
+  }, [version, cuantas, intento]);
+
+  // Lo que hace la otra parte aparece solo: se releen las abiertas y, si hay nuevas, todas.
+  useEffect(() => {
+    if (!lista) return;
+    let vivo = true;
+    const reloj = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        if ((await lectura.cantidad()) !== (lista[0]?.id ?? 0)) return void (vivo && reintentar());
+        const abiertas = lista.filter((g) => !TERMINADAS.includes(g.estado) && (!yo || !soloMias || partes(g).includes(yo)));
+        const nuevas = new Map((await Promise.all(abiertas.map((g) => lectura.garantia(g.id)))).map((g) => [g.id, g]));
+        if (vivo && nuevas.size > 0) setLista(lista.map((g) => nuevas.get(g.id) ?? g));
+      } catch {
+        // Un corte pasajero no borra lo que ya se ve: se prueba en la próxima vuelta.
+      }
+    }, RELEER_MS);
+    return () => {
+      vivo = false;
+      clearInterval(reloj);
+    };
+  }, [lista, yo, soloMias, reintentar]);
 
   // Los botones dependen de la hora: se recalculan cada 5 segundos.
   useEffect(() => {
@@ -77,6 +120,8 @@ export function Garantias({ yo, version, alCambiar }: Props) {
   }, []);
 
   const visibles = lista?.filter((g) => !soloMias || !yo || partes(g).includes(yo));
+  // Los números son correlativos: la última leída dice cuántas quedan sin leer.
+  const sinLeer = lista?.length ? lista[lista.length - 1].id - 1 : 0;
 
   return (
     <section>
@@ -111,11 +156,11 @@ export function Garantias({ yo, version, alCambiar }: Props) {
           Solo donde soy parte
         </label>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      <MensajeError texto={error} alReintentar={reintentar} />
       {!lista && !error && <p>Leyendo el contrato…</p>}
       {visibles?.length === 0 && (
         <p className="vacio">
-          No hay garantías {soloMias && yo ? "donde seas parte" : "todavía"}. <a href="#/crear">Crear una</a>.
+          No hay garantías {soloMias && yo ? (sinLeer > 0 ? `donde seas parte entre las últimas ${lista!.length}` : "donde seas parte") : "todavía"}. <a href="#/crear">Crear una</a>.
         </p>
       )}
       <div className="tarjetas">
@@ -123,6 +168,13 @@ export function Garantias({ yo, version, alCambiar }: Props) {
           <Tarjeta key={g.id} g={g} yo={yo} alCambiar={alCambiar} />
         ))}
       </div>
+      {sinLeer > 0 && (
+        <p className="mt-6">
+          <button className="secundario" disabled={buscando} onClick={() => setCuantas((x) => x + TANDA)}>
+            {buscando ? "Buscando…" : `Buscar en las ${sinLeer} anteriores`}
+          </button>
+        </p>
+      )}
     </section>
   );
 }
@@ -157,21 +209,23 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
   const ladoDueno = soy.administra || soy.propietario;
   const enDisputa = EN_DISPUTA.includes(g.estado);
 
+  // El permiso es uno solo por cuenta: otra garantía puede gastarlo, así que se relee siempre.
+  // Si una relectura falla queda lo anterior, para no borrar lo que la persona está cargando.
   useEffect(() => {
-    if (g.estado === "Creada" && soy.inquilino) lectura.permiso(yo!).then(setPermiso).catch(() => setPermiso(0n));
-  }, [g.estado, soy.inquilino, yo, ultima]);
+    if (g.estado === "Creada" && soy.inquilino) lectura.permiso(yo!).then(setPermiso).catch(() => setPermiso((antes) => antes ?? 0n));
+  }, [g, soy.inquilino, yo, ultima]);
 
   useEffect(() => {
     tipoDeCambio().then(setTc);
   }, []);
 
   useEffect(() => {
-    if (enDisputa) lectura.acuerdo(g.id).then(setAcuerdo).catch(() => setAcuerdo(null));
-  }, [enDisputa, g.id, ultima]);
+    if (enDisputa) lectura.acuerdo(g.id).then(setAcuerdo).catch(() => setAcuerdo((antes) => antes ?? null));
+  }, [enDisputa, g, ultima]);
 
   useEffect(() => {
-    if (g.estado === "Activa") lectura.finPropuesto(g.id).then((x) => setOtroFin(x ?? null)).catch(() => setOtroFin(undefined));
-  }, [g.estado, g.id, ultima]);
+    if (g.estado === "Activa") lectura.finPropuesto(g.id).then((x) => setOtroFin(x ?? null)).catch(() => {});
+  }, [g, ultima]);
 
   useEffect(() => {
     if (g.cuotas > 0n) lectura.valorActual(g.id).then(setValor).catch(() => setValor(undefined));
@@ -201,14 +255,14 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
 
   // Una propuesta de acuerdo la acepta la parte del otro lado.
   const propuestaDeDueno = acuerdo ? acuerdo.por === g.administra || acuerdo.por === t.propietario : false;
-  const puedoAceptar = !!acuerdo && ((propuestaDeDueno && soy.inquilino) || (!propuestaDeDueno && ladoDueno));
+  const puedoAceptar = enDisputa && !!acuerdo && ((propuestaDeDueno && soy.inquilino) || (!propuestaDeDueno && ladoDueno));
   const puedoProponer = enDisputa && (ladoDueno || soy.inquilino);
 
   return (
     <article className={`tarjeta estado-${g.estado}`}>
       <Casita id={Number(g.id)} estado={g.estado} />
       <header>
-        <strong>N.º {g.id}</strong>
+        <h2 className="numero-garantia">N.º {g.id}</h2>
         <span className="chip">{ESTADOS[g.estado]}</span>
         {roles.map((r) => (
           <span key={r} className="chip rol">
@@ -245,7 +299,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             {usdc(g.reclamado)} USDC
             <ul className="rubros">
               {g.rubros.map((r, i) => (
-                <li key={i} title={`Prueba ${hex(r.prueba)}`}>
+                <li key={i}>
                   {RUBRO_CORTO[r.concepto] ?? r.concepto}: {usdc(r.monto)}
                 </li>
               ))}
@@ -262,17 +316,17 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
           {g.administra !== t.propietario && (
             <>
               <dt>Inmobiliaria</dt>
-              <dd>{corta(g.administra)}</dd>
+              <dd><EnlaceCuenta cuenta={g.administra} /></dd>
             </>
           )}
           <dt>Propietario</dt>
-          <dd>{corta(t.propietario)}</dd>
+          <dd><EnlaceCuenta cuenta={t.propietario} /></dd>
           <dt>Inquilino</dt>
-          <dd>{corta(t.inquilino)}</dd>
+          <dd><EnlaceCuenta cuenta={t.inquilino} /></dd>
           <dt>Conciliador</dt>
-          <dd>{corta(t.mediador)}</dd>
+          <dd><EnlaceCuenta cuenta={t.mediador} /></dd>
           <dt>Árbitro</dt>
-          <dd>{corta(t.arbitro)}</dd>
+          <dd><EnlaceCuenta cuenta={t.arbitro} /></dd>
           {g.estado === "Cerrada" && (
             <>
               <dt>Fin del alquiler</dt>
@@ -291,57 +345,47 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
               <dd>{t.invertir ? "Rinde en el vault" : "Quieto en el contrato"}</dd>
             </>
           )}
-          <dt>Acta de entrada</dt>
-          <dd title={hex(t.acta_entrada)}>{hex(t.acta_entrada).slice(0, 12)}…</dd>
-          {g.hash_cierre && (
-            <>
-              <dt>Cierre</dt>
-              <dd title={hex(g.hash_cierre)}>{hex(g.hash_cierre).slice(0, 12)}…</dd>
-            </>
-          )}
+          {plazosDe(g).map(([que, cuanto]) => (
+            <Dato key={que} que={que}>{plazoEnPalabras(cuanto)}</Dato>
+          ))}
         </dl>
+        <Huella que="Contrato de alquiler" hash={t.hash_contrato} />
+        <Huella que="Acta de entrada" hash={t.acta_entrada} />
+        {g.rubros.map((r, i) => (
+          <Huella key={i} que={`Prueba de ${RUBRO_CORTO[r.concepto] ?? r.concepto}`} hash={r.prueba} />
+        ))}
+        {g.hash_cierre && <Huella que="Documento del cierre" hash={g.hash_cierre} />}
       </details>
 
       <Plazo g={g} ahora={ahora} vence={vence} />
       {g.estado === "Creada" && <HistorialDe cuenta={t.inquilino} titulo="Historial del inquilino" />}
 
       {acuerdo && (
-        <p className="nota">
+        <div className="nota">
           Propuesta de acuerdo de {acuerdo.por === t.inquilino ? "el inquilino" : "la parte propietaria"}:{" "}
-          <strong>{usdc(acuerdo.al_propietario)} USDC</strong> al propietario, el resto al inquilino.{" "}
-          <small title={hex(acuerdo.hash)}>Documento {hex(acuerdo.hash).slice(0, 12)}…</small>
-        </p>
+          <strong>{usdcExacto(acuerdo.al_propietario)} USDC</strong> al propietario, el resto al inquilino.{" "}
+          <Huella que="Documento" hash={acuerdo.hash} />
+        </div>
       )}
 
       <div className="acciones">
         {/* ---- Inicio ---- */}
-        {g.estado === "Creada" && soy.inquilino && (
-          <>
-            {t.invertir !== undefined && (
-              <p className="nota">
-                {t.invertir
-                  ? "Tu depósito va a rendir en el vault. El interés es tuyo y, si el vault pierde, la pérdida también."
-                  : "Tu depósito queda quieto en el contrato: no gana interés ni puede perder valor."}{" "}
-                Si no es lo que acordaron, no deposites y pedile a la inmobiliaria que la cree de nuevo.
-              </p>
-            )}
-            <Comprobar
-              texto="Antes de depositar, subí el acta de entrada que firmaste para comprobar que es la misma"
-              hash={t.acta_entrada}
-            />
-            <button
-              disabled={ocupado || (permiso ?? 0n) >= t.monto}
-              onClick={() => hacer(() => accion.aprobar(yo!, t.monto))}
-            >
-              1. Aprobar {usdc(t.monto)} USDC
-            </button>
-            <button
-              disabled={ocupado || (permiso ?? 0n) < t.monto}
-              onClick={() => hacer(() => accion.depositar(yo!, g))}
-            >
-              2. Depositar
-            </button>
-          </>
+        {g.estado === "Creada" && soy.inquilino && ahora >= fin && (
+          <p className="nota">
+            La fecha de fin de esta garantía ya pasó: no se puede depositar. Pedile a la inmobiliaria que la cancele y cree otra.
+          </p>
+        )}
+        {g.estado === "Creada" && soy.inquilino && ahora < fin && (
+          <Depositar
+            g={g}
+            permiso={permiso ?? 0n}
+            ocupado={ocupado}
+            alAprobar={() => hacer(() => accion.aprobar(yo!, t.monto))}
+            alDepositar={() => hacer(() => accion.depositar(yo!, g))}
+          />
+        )}
+        {g.estado === "Creada" && soy.administra && ahora >= fin && (
+          <p className="nota">Pasó la fecha de fin y nadie depositó. Cancelala para recuperar la tarifa.</p>
         )}
         {g.estado === "Creada" && soy.administra && (
           <button className="secundario" disabled={ocupado} onClick={() => hacer(() => accion.cancelar(yo!, g.id))}>
@@ -397,7 +441,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
 
         {/* ---- Acuerdo directo, en cualquier momento de la disputa ---- */}
         {puedoAceptar && (
-          <AceptarAcuerdo acuerdo={acuerdo!} ocupado={ocupado} alAceptar={() => hacer(() => accion.aceptarAcuerdo(yo!, g.id, acuerdo!))} />
+          <AceptarAcuerdo key={`${hex(acuerdo!.hash)}-${acuerdo!.al_propietario}-${acuerdo!.por}`} acuerdo={acuerdo!} ocupado={ocupado} alAceptar={() => hacer(() => accion.aceptarAcuerdo(yo!, g.id, acuerdo!))} />
         )}
         {puedoProponer && (
           <MontoYDocumento
@@ -405,6 +449,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             maximo={g.reclamado}
             documento="el acuerdo firmado por las dos partes"
             boton={acuerdo ? "Proponer otro acuerdo" : "Proponer un acuerdo"}
+            destino
             nota="La otra parte lo acepta con el mismo documento y se cierra. El resto vuelve al inquilino."
             permiteCero
             ocupado={ocupado}
@@ -420,7 +465,8 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
               maximo={g.reclamado}
               documento="el acta de acuerdo"
               boton="Registrar acta de acuerdo"
-              nota="Registrás lo que las partes acordaron ante vos. El acta vale como cosa juzgada (Ley 7727, art. 9). El resto vuelve al inquilino."
+              destino
+              nota="Registrás lo que las partes acordaron ante vos. Firmada por las partes y con los requisitos del art. 12, vale como cosa juzgada (Ley 7727, art. 9). El resto vuelve al inquilino."
               permiteCero
               ocupado={ocupado}
               alEnviar={(m, h) => hacer(() => accion.registrarActa(yo!, g.id, m, h))}
@@ -446,7 +492,8 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
             maximo={g.reclamado}
             documento="el laudo firmado"
             boton="Registrar laudo"
-            nota="Entre cero y lo reclamado. El laudo es inapelable (Ley 7727, art. 58). El resto vuelve al inquilino."
+            destino
+            nota="Entre cero y lo reclamado. Contra el laudo solo caben los recursos de nulidad y de revisión (Ley 7727, arts. 58 y 64). El resto vuelve al inquilino."
             permiteCero
             ocupado={ocupado}
             alEnviar={(m, h) => hacer(() => accion.laudar(yo!, g.id, m, h))}
@@ -461,7 +508,7 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
       {!yo && g.estado !== "Cerrada" && g.estado !== "Cancelada" && (
         <small>Conectá tu wallet para ver lo que podés hacer.</small>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      <MensajeError texto={error} />
       {ultima && (
         <p className="ok" role="status">
           Listo.{" "}
@@ -477,6 +524,8 @@ function Tarjeta({ g, yo, alCambiar }: { g: Garantia; yo?: string; alCambiar: ()
 /** Cómo terminó: cuánto se llevó cada uno. */
 function Resultado({ g }: { g: Garantia }) {
   const total = Number(g.al_inquilino + g.al_propietario) || 1;
+  // Si el vault perdió, entre los dos cobraron menos de lo que se depositó.
+  const perdida = g.terminos.monto - g.al_inquilino - g.al_propietario;
   return (
     <div>
       <div className="flex h-3 gap-0.5" aria-hidden>
@@ -491,6 +540,9 @@ function Resultado({ g }: { g: Garantia }) {
       </dl>
       {g.rendimiento > 0n && (
         <p className="mt-2 text-[0.93rem] text-suave">De lo que volvió, {usdc(centavos(g.rendimiento))} USDC son lo que rindió el depósito en el vault.</p>
+      )}
+      {perdida >= 100_000n && (
+        <p className="mt-2 text-[0.93rem] text-suave">El vault perdió {usdc(centavos(perdida))} USDC mientras el depósito estuvo invertido.</p>
       )}
     </div>
   );
@@ -521,19 +573,22 @@ function MontoYDocumento(p: {
   boton: string;
   nota?: string;
   permiteCero?: boolean;
+  /** Muestra en el botón el monto que se va a firmar, tal como se leyó. */
+  destino?: boolean;
   ocupado: boolean;
   alEnviar: (monto: bigint, hash: Uint8Array) => void;
 }) {
   const [monto, setMonto] = useState("");
   const [archivo, setArchivo] = useState<File>();
   const [error, setError] = useState<string>();
+  const leido = aUnidad(monto);
   async function enviar() {
     let m = 0n;
     if (p.etiqueta) {
-      const leido = p.permiteCero && monto.trim() === "0" ? 0n : aUnidad(monto);
+      if (leido === null) return setError(NO_SE_ENTIENDE);
       const minimo = p.permiteCero ? 0n : 1n;
-      if (leido === null || leido < minimo || leido > (p.maximo ?? 0n))
-        return setError(`Un monto entre ${p.permiteCero ? "0" : "más de 0"} y ${usdc(p.maximo ?? 0n)} USDC.`);
+      if (leido < minimo || leido > (p.maximo ?? 0n))
+        return setError(`Un monto entre ${p.permiteCero ? "0" : "más de 0"} y ${usdcExacto(p.maximo ?? 0n)} USDC.`);
       m = leido;
     }
     if (!archivo) return setError(`Subí ${p.documento}. Solo se guarda su huella.`);
@@ -543,7 +598,10 @@ function MontoYDocumento(p: {
   return (
     <div className="subform">
       {p.etiqueta && (
-        <input placeholder={p.etiqueta} value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
+        <label className="archivo">
+          <small>{p.etiqueta}, en USDC</small>
+          <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
+        </label>
       )}
       <label className="archivo">
         <small>{p.documento[0].toUpperCase() + p.documento.slice(1)}</small>
@@ -557,6 +615,7 @@ function MontoYDocumento(p: {
       {archivo && <small>Documento: {archivo.name}</small>}
       <button disabled={p.ocupado} onClick={enviar}>
         {p.boton}
+        {p.destino && leido !== null && `: ${usdcExacto(leido)} USDC al propietario`}
       </button>
       {p.nota && <small>{p.nota}</small>}
       {error && <span className="error" role="alert">{error}</span>}
@@ -628,13 +687,16 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
   const total = montos.reduce<bigint>((a, m) => a + (m ?? 0n), 0n);
 
   async function enviar() {
+    if (filas.some((f, i) => f.monto.trim() && montos[i] === null)) return setError(NO_SE_ENTIENDE);
     if (montos.some((m) => m === null || m <= 0n)) return setError("Cada rubro necesita un monto mayor a 0.");
-    if (total > p.maximo) return setError(`El total no puede pasar de ${usdc(p.maximo)} USDC.`);
+    if (total > p.maximo) return setError(`El total no puede pasar de ${usdcExacto(p.maximo)} USDC.`);
     if (filas.some((f) => !f.archivo)) return setError("Cada rubro necesita su prueba. Solo se guarda su huella.");
-    setError(undefined);
     const rubros = await Promise.all(
       filas.map(async (f, i) => ({ concepto: f.concepto, monto: montos[i]!, prueba: await huella(f.archivo!) })),
     );
+    if (new Set(rubros.map((r) => hex(r.prueba))).size < rubros.length)
+      return setError("Cada rubro necesita su propia prueba: subiste el mismo archivo más de una vez.");
+    setError(undefined);
     p.alEnviar(rubros);
   }
 
@@ -689,7 +751,7 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
         </button>
       )}
       <button disabled={p.ocupado} onClick={enviar}>
-        Reclamar {usdc(total)} USDC
+        Reclamar {usdcExacto(total)} USDC
       </button>
       <small>Lo que no reclames vuelve al inquilino en el acto.</small>
       {error && <span className="error" role="alert">{error}</span>}
@@ -698,10 +760,18 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
 }
 
 /** Compara un archivo con una huella guardada en el contrato. */
-function Comprobar(p: { texto: string; hash: Uint8Array }) {
+function Comprobar(p: {
+  texto: string;
+  hash: Uint8Array;
+  /** El documento de ejemplo que cargó la inmobiliaria de la prueba. */
+  ejemplo: string;
+  alRevisar: (coincide?: boolean) => void;
+}) {
   const [coincide, setCoincide] = useState<boolean>();
   async function revisar(archivo?: File) {
-    setCoincide(archivo ? hex(await huella(archivo)) === hex(p.hash) : undefined);
+    const r = archivo ? hex(await huella(archivo)) === hex(p.hash) : undefined;
+    setCoincide(r);
+    p.alRevisar(r);
   }
   return (
     <div className="subform">
@@ -710,14 +780,131 @@ function Comprobar(p: { texto: string; hash: Uint8Array }) {
         <input type="file" onChange={(e) => revisar(e.target.files?.[0])} />
       </label>
       {enPrueba() && coincide === undefined && (
-        <button type="button" className="secundario" onClick={() => revisar(documentoDeEjemplo("acta de entrada"))}>
-          Usar el acta de ejemplo
+        <button type="button" className="secundario" onClick={() => revisar(documentoDeEjemplo(p.ejemplo))}>
+          Usar el de ejemplo: {p.ejemplo}
         </button>
       )}
-      {coincide === true && <span className="ok" role="status">Es la misma acta.</span>}
+      {coincide === true && <span className="ok" role="status">Es el mismo documento.</span>}
       {coincide === false && (
-        <span className="error" role="alert">Ese archivo no es el acta que cargó la inmobiliaria. No deposites.</span>
+        <span className="error" role="alert">Ese archivo no es el que cargó la inmobiliaria. No deposites.</span>
       )}
+    </div>
+  );
+}
+
+const NO_SE_ENTIENDE = "No se entiende el monto. Usá coma para los centavos, por ejemplo 1.200,50.";
+
+/** Los plazos que fija cada garantía, en segundos. */
+const plazosDe = (g: Garantia): [string, number][] => [
+  ["Para reclamar, después del fin", Number(g.terminos.plazos.reclamo)],
+  ["Para responder un reclamo", Number(g.terminos.plazos.respuesta)],
+  ["Para la conciliación", Number(g.terminos.plazos.mediacion)],
+  ["Para que decida el árbitro", Number(g.terminos.plazos.arbitraje)],
+];
+
+const Dato = ({ que, children }: { que: string; children: ReactNode }) => (
+  <>
+    <dt>{que}</dt>
+    <dd>{children}</dd>
+  </>
+);
+
+/** Una huella entera: abreviada no sirve para comparar. */
+const Huella = ({ que, hash }: { que: string; hash: Uint8Array }) => (
+  <small className="mt-2 block">
+    {que}
+    <code className="huella mt-0!">{hex(hash)}</code>
+  </small>
+);
+
+function EnlaceCuenta({ cuenta, entera, contrato }: { cuenta: string; entera?: boolean; contrato?: boolean }) {
+  return (
+    <a
+      className={entera ? "huella mt-0!" : undefined}
+      href={`${EXPLORADOR}/${contrato ? "contract" : "account"}/${cuenta}`}
+      target="_blank"
+      rel="noreferrer"
+    >
+      {entera ? cuenta : corta(cuenta)}
+    </a>
+  );
+}
+
+/**
+ * Lo último que ve el inquilino antes de poner la plata: todo lo que va a
+ * firmar, con las direcciones enteras y los plazos en palabras. La cuenta que
+ * administra no entra en los términos firmados, por eso va primera y con aviso.
+ */
+function Depositar(p: { g: Garantia; permiso: bigint; ocupado: boolean; alAprobar: () => void; alDepositar: () => void }) {
+  const t = p.g.terminos;
+  const [contrato, setContrato] = useState<boolean>();
+  const [acta, setActa] = useState<boolean>();
+  const noCoincide = contrato === false || acta === false;
+  const respuesta = Number(t.plazos.respuesta);
+  const cuentas: [string, string][] = [
+    ["Propietario", t.propietario],
+    ["Conciliador", t.mediador],
+    ["Árbitro", t.arbitro],
+  ];
+  return (
+    <div className="subform antes-de-firmar">
+      <h3>Antes de depositar, revisá</h3>
+      <div>
+        <small>{p.g.administra === t.propietario ? "La creó y la administra el propietario" : "La creó y la administra"}</small>
+        <EnlaceCuenta cuenta={p.g.administra} entera />
+        <small className="mt-1 block">
+          Pedile esta dirección a tu inmobiliaria por otro medio y compará que sea la misma. Es la única cuenta que puede
+          reclamar o devolverte antes.
+        </small>
+      </div>
+      {cuentas.map(([que, cuenta]) => (
+        <div key={que}>
+          <small>{que}</small>
+          <EnlaceCuenta cuenta={cuenta} entera />
+        </div>
+      ))}
+      <dl>
+        <Dato que="Depositás">{usdcExacto(t.monto)} USDC</Dato>
+        <Dato que="El alquiler termina">{fecha(t.fin)}</Dato>
+        {plazosDe(p.g).map(([que, cuanto]) => (
+          <Dato key={que} que={que}>{plazoEnPalabras(cuanto)}</Dato>
+        ))}
+      </dl>
+      {respuesta < RESPUESTA_CORTA && (
+        <p className="nota">
+          Si te reclaman, vas a tener solo <strong>{plazoEnPalabras(respuesta)}</strong> para responder. Si no respondés a
+          tiempo, el reclamo se paga entero. Con plata de verdad, no aceptes menos de 3 días.
+        </p>
+      )}
+      {t.invertir !== undefined && (
+        <p className="nota">
+          {t.invertir
+            ? "Tu depósito va a rendir en el vault. El interés es tuyo y, si el vault pierde, la pérdida también."
+            : "Tu depósito queda quieto en el contrato: no gana interés ni puede perder valor."}
+        </p>
+      )}
+      <Comprobar
+        texto="Subí el contrato de alquiler que firmaste, para comprobar que es el mismo"
+        hash={t.hash_contrato}
+        ejemplo="contrato de alquiler"
+        alRevisar={setContrato}
+      />
+      <Comprobar
+        texto="Subí el acta de entrada que firmaste"
+        hash={t.acta_entrada}
+        ejemplo="acta de entrada"
+        alRevisar={setActa}
+      />
+      <small>
+        La plata va al contrato <EnlaceCuenta cuenta={CONTRACT_ID} contrato />. Si algo no es lo que acordaron, no deposites y
+        pedí que la creen de nuevo.
+      </small>
+      <button disabled={p.ocupado || noCoincide || p.permiso >= t.monto} onClick={p.alAprobar}>
+        1. Aprobar {usdcExacto(t.monto)} USDC
+      </button>
+      <button disabled={p.ocupado || noCoincide || p.permiso < t.monto} onClick={p.alDepositar}>
+        2. Depositar
+      </button>
     </div>
   );
 }
@@ -745,7 +932,7 @@ function AceptarAcuerdo(p: { acuerdo: Acuerdo; ocupado: boolean; alAceptar: () =
       )}
       {coincide === false && <span className="error" role="alert">Ese documento no es el de la propuesta.</span>}
       <button disabled={p.ocupado || !coincide} onClick={p.alAceptar}>
-        Aceptar el acuerdo: {usdc(p.acuerdo.al_propietario)} USDC al propietario
+        Aceptar el acuerdo: {usdcExacto(p.acuerdo.al_propietario)} USDC al propietario
       </button>
     </div>
   );
