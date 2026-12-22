@@ -63,8 +63,10 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
   const [actaArchivo, setActaArchivo] = useState<File>();
   const [acta, setActa] = useState<Uint8Array>();
   const [config, setConfig] = useState<Config>();
-  /** Si este despliegue deja elegir. Los anteriores invierten siempre que tengan vault. */
-  const [seElige, setSeElige] = useState(false);
+  /** Si este despliegue deja elegir. Los anteriores invierten siempre que tengan vault. Sin leer, undefined. */
+  const [seElige, setSeElige] = useState<boolean>();
+  const [errorLectura, setErrorLectura] = useState<string>();
+  const [intento, setIntento] = useState(0);
   const [invertir, setInvertir] = useState(true);
   const [permiso, setPermiso] = useState<bigint>();
   const [ocupado, setOcupado] = useState(false);
@@ -72,10 +74,25 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
   const [hecho, setHecho] = useState<{ id: number; hash: string }>();
 
   useEffect(() => {
-    lectura.config().then(setConfig).catch(() => undefined);
-    lectura.totales().then((t) => setSeElige(t.invertido !== undefined)).catch(() => undefined);
     tipoDeCambio().then(setTc);
   }, []);
+
+  useEffect(() => {
+    let vivo = true;
+    Promise.all([lectura.config(), lectura.totales()])
+      .then(([c, t]) => {
+        if (!vivo) return;
+        setConfig(c);
+        setSeElige(t.invertido !== undefined);
+        setErrorLectura(undefined);
+      })
+      .catch((e) => vivo && setErrorLectura(mensajeDeError(e)));
+    return () => {
+      vivo = false;
+    };
+  }, [intento]);
+  /** Sin la tarifa ni saber si se elige invertir, lo que se firmaría sería otra cosa. */
+  const listo = !!config && seElige !== undefined;
 
   function cambiarUnidad(u: Unidad) {
     setUnidad(u);
@@ -124,6 +141,7 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
   const minPlazo = config ? Number(config.min_plazo) : undefined;
 
   function validar(): Terminos | string {
+    if (!listo) return "Todavía estamos leyendo el contrato. Probá en unos segundos.";
     if (!yo) return "Conectá tu wallet: vas a firmar como inmobiliaria.";
     const prop = soyPropietario ? yo : propietario.trim();
     if (!esCuenta(prop)) return "La dirección del propietario no es válida.";
@@ -351,6 +369,13 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
             que el inquilino deposita; si cancelás antes, vuelve entera.
           </p>
         )}
+        <MensajeError
+          texto={errorLectura}
+          alReintentar={() => {
+            setErrorLectura(undefined);
+            setIntento((x) => x + 1);
+          }}
+        />
         <div className="acciones">
           {tarifa > 0n && (
             <button
@@ -361,8 +386,8 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
               1. Aprobar la tarifa
             </button>
           )}
-          <button disabled={ocupado || falta}>
-            {ocupado ? "Firmando…" : tarifa > 0n ? "2. Crear garantía" : "Crear garantía"}
+          <button disabled={ocupado || falta || !listo}>
+            {ocupado ? "Firmando…" : !listo && !errorLectura ? "Leyendo el contrato…" : tarifa > 0n ? "2. Crear garantía" : "Crear garantía"}
           </button>
         </div>
         <MensajeError texto={error} />
