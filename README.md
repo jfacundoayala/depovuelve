@@ -15,14 +15,14 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 ## Para verlo en dos minutos
 
-¿Solo tenés uno? Está el **[video de 60 segundos](docs/vault.mp4)**. Muestra un 5 % por mes que la web ya no usa: hoy el ejemplo es 5 % por año.
+¿Solo tenés uno? Está el **[video de 60 segundos](docs/vault.mp4)**. Cien USDC que pasan a 105, con transacciones reales.
 
 ¿Querés la historia entera? Está el **[video de dos minutos](docs/depovuelve.mp4)**: el problema del depósito, la garantía y el interés real en Blend. Y la **[presentación](docs/presentacion.pdf)**, de diez diapositivas ([PowerPoint](docs/presentacion.pptx), con notas).
 
 1. Abrí la [web](https://jfacundoayala.github.io/depovuelve/) y mové los meses del simulador, sin firmar nada. La cuenta la hace el navegador: reparte un 5 % por año mes a mes. El contrato no sabe de meses; a los doce, el resultado es el mismo que con `accrue(5)`.
 2. Tocá «Probar sin billetera», invertí 100 USDC y mirá tu posición. Son transacciones reales en Testnet. No la vas a ver subir en el momento, porque `accrue` lo corre solo el admin: una que sí subió está en el paso 4, y en la [pantalla de Blend](https://jfacundoayala.github.io/depovuelve/#/blend) la share sube sola.
 3. En [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) está cada movimiento de las garantías, con su enlace a Stellar Expert.
-4. Comprobalo en la red: [una inversión de 100 USDC](https://stellar.expert/explorer/testnet/tx/5dc2c9b457977d7a22843c3f4f7f224fb2a91dfe29f452c6da900771461f3ff7) y [el `accrue(5)`](https://stellar.expert/explorer/testnet/tx/536fc07b241ef69c440cf69a8f9885dd8689899f8bb8e323991ab5d9076b0b97) que la llevó a 105.
+4. Comprobalo en la red: [una inversión de 100 USDC](https://stellar.expert/explorer/testnet/tx/93e4e72b20417160ad5287efa21e3fdae2eb97d9b34b654366e8197cd8443914) y [el `accrue(5)`](https://stellar.expert/explorer/testnet/tx/055129b604ee1706e739e6d22224857af136ca017cac5b46c7acf195e6ea1854) que la llevó a 105.
 5. La teoría, con las cuentas y los riesgos, está en **[docs/teoria.md](docs/teoria.md)**.
 
 ## La consigna, punto por punto
@@ -50,7 +50,7 @@ El ejemplo de la consigna, en tres pasos:
 
 <p align="center"><a href="docs/vault.mp4"><img src="docs/img/vault.gif" alt="Se invierten 100 USDC, el admin corre accrue(5) en su terminal, se enciende un piso y la posición pasa a 105" width="100%" /></a></p>
 
-**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Las transacciones son reales, en Testnet: son las dos de la tabla. El `accrue` lo corre el admin desde su terminal. Las esperas de la red están aceleradas. La voz es sintética, en español de Costa Rica. Se grabó cuando la web contaba cada `accrue` como un mes: el 5 % por mes y los APY que muestra ya no se usan, porque daban un rendimiento irreal.
+**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Las transacciones son reales, en Testnet: son las dos de la tabla. El `accrue` lo corre el admin desde su terminal. Las esperas de la red están aceleradas. La voz es sintética, en español de Costa Rica. Grabado el 22/12/2026.
 
 ### Contratos en Testnet
 
@@ -58,8 +58,8 @@ El ejemplo de la consigna, en tres pasos:
 | :-- | :-- |
 | Vault | [`CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV`](https://stellar.expert/explorer/testnet/contract/CACCLGAHXYM2I5UA3PKCEMTIZPXJN6DHN56YYZPWNYUOCXEVPAG3HGGV) |
 | Inversor | [`CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X`](https://stellar.expert/explorer/testnet/contract/CCWJDETRIPBZJLUT4REAKVOS3PCPFT75JOHJUOAMJ2JL4IHXXKJDAL3X) |
-| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/5dc2c9b457977d7a22843c3f4f7f224fb2a91dfe29f452c6da900771461f3ff7) |
-| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/536fc07b241ef69c440cf69a8f9885dd8689899f8bb8e323991ab5d9076b0b97) |
+| Invertir 100 USDC | [ver la transacción](https://stellar.expert/explorer/testnet/tx/93e4e72b20417160ad5287efa21e3fdae2eb97d9b34b654366e8197cd8443914) |
+| `accrue(5)`: la posición pasa a 105 | [ver la transacción](https://stellar.expert/explorer/testnet/tx/055129b604ee1706e739e6d22224857af136ca017cac5b46c7acf195e6ea1854) |
 
 ### Cómo se mueve el dinero
 
@@ -109,8 +109,8 @@ Hay un segundo vault, [`vault-blend`](contracts/vault-blend/src/lib.rs), que pre
 
 | | |
 | :-- | :-- |
-| Vault con Blend | [`CD3EXH7OJRNV2HDYJNIFDQZH6LN4IC7XZLHR24QLYIYDIAU3JOM3TNAK`](https://stellar.expert/explorer/testnet/contract/CD3EXH7OJRNV2HDYJNIFDQZH6LN4IC7XZLHR24QLYIYDIAU3JOM3TNAK) |
-| Su inversor | [`CCKNBUISV3E63EKW3FJBV4M6BBHZAGS34EZ2K2EM4HGO6X6PO64NB4EW`](https://stellar.expert/explorer/testnet/contract/CCKNBUISV3E63EKW3FJBV4M6BBHZAGS34EZ2K2EM4HGO6X6PO64NB4EW) |
+| Vault con Blend | [`CAVPYAW6IRCKH56KI2LW5TUXVSC6JHCYLKRGLVTSH6TKIC2U23IANQQ2`](https://stellar.expert/explorer/testnet/contract/CAVPYAW6IRCKH56KI2LW5TUXVSC6JHCYLKRGLVTSH6TKIC2U23IANQQ2) |
+| Su inversor | [`CDGB2F6QAF25EVW2YHJX5PDPTAGZIXPLNUSVNW3X4GOCCV2KNGLRYI6C`](https://stellar.expert/explorer/testnet/contract/CDGB2F6QAF25EVW2YHJX5PDPTAGZIXPLNUSVNW3X4GOCCV2KNGLRYI6C) |
 | Pool de Blend | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
 
 El vault y su inversor figuran verificados en Stellar Expert: su `.wasm`, el archivo compilado que corre en la red, lo compiló GitHub Actions desde este repo. Los 27 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet.
@@ -133,7 +133,7 @@ La consigna de esa semana, los contratos verificados y los casos en Testnet est�
 
 ### La garantía rinde en el vault
 
-El contrato [`puente`](contracts/puente/src/lib.rs) une las dos tareas: el depósito del alquiler se invierte en el vault y lo que rinde es del inquilino. El propietario cobra solo lo que se le reconozca. En Testnet están la [garantía](https://stellar.expert/explorer/testnet/contract/CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH) y el [puente](https://stellar.expert/explorer/testnet/contract/CCMOEKM5RRBPPG745N7BIZCZ23D6KJXI4SZUHVRL37ZDOORLUYUEK7IN), sobre el mismo vault de arriba. Está probado con los tres contratos reales en [`el_deposito_del_alquiler_rinde_en_el_vault_y_vuelve_con_ganancia`](contracts/puente/src/test.rs).
+El contrato [`puente`](contracts/puente/src/lib.rs) une las dos tareas: el depósito del alquiler se invierte en el vault y lo que rinde es del inquilino. El propietario cobra solo lo que se le reconozca. En Testnet están la [garantía](https://stellar.expert/explorer/testnet/contract/CAQCRSO3ZLLW5V6VQ3LSAJ2ZFBC5ORFLE6KN6KZZPC7OTVUIYVTRDFUJ) y el [puente](https://stellar.expert/explorer/testnet/contract/CCQMQKEHOHQZHQFKGAAAO6ASBMR72QQO3IUQAAO4YFB64M4FEE2GYK2Y), sobre el mismo vault de arriba. Está probado con los tres contratos reales en [`el_deposito_del_alquiler_rinde_en_el_vault_y_vuelve_con_ganancia`](contracts/puente/src/test.rs).
 
 ```mermaid
 flowchart LR
