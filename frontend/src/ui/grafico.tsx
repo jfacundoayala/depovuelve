@@ -49,7 +49,7 @@ export default function GraficoPrecio({ puntos }: { puntos: Punto[] }) {
       {ancho > 0 && (
         <svg
           width={ancho} height={ALTO} role="img" onPointerMove={mover} onPointerDown={mover} onPointerLeave={() => setMirado(undefined)}
-          aria-label={`Precio por share: ${puntos.map((p) => `${p.mes === 0 ? "inicio" : `mes ${p.mes}`}, ${num(p.precio, 4)}`).join("; ")}.`}
+          aria-label={`Precio por share: ${puntos.map((p) => `${p.mes === 0 ? "inicio" : `accrue ${p.mes}`}, ${num(p.precio, 4)}`).join("; ")}.`}
         >
           {marcas.map((m) => (
             <g key={m}>
@@ -59,7 +59,7 @@ export default function GraficoPrecio({ puntos }: { puntos: Punto[] }) {
           ))}
           {[0, 3, 6, 9, 12].map((m) => (m * hasta) / 12).map((m) => (
             <text key={m} x={x(m)} y={ALTO - 8} textAnchor="middle" fontSize={14} fill="var(--color-suave)">
-              {m === 0 ? "inicio" : `mes ${m}`}
+              {m === 0 ? "inicio" : `accrue ${m}`}
             </text>
           ))}
           <path d={`${linea}V${piso}H${x(puntos[0].mes)}Z`} fill="var(--color-petroleo)" fillOpacity={0.09} />
@@ -73,7 +73,7 @@ export default function GraficoPrecio({ puntos }: { puntos: Punto[] }) {
           className="pointer-events-none absolute rounded-lg bg-noche px-3 py-2 whitespace-nowrap text-white"
           style={{ left: Math.min(x(mirado.mes) + 10, ancho - 150), top: MARGEN.arriba }}
         >
-          {mirado.mes === 0 ? "Inicio" : `Mes ${mirado.mes}`}: <strong>{num(mirado.precio, 4)}</strong>
+          {mirado.mes === 0 ? "Inicio" : `Accrue ${mirado.mes}`}: <strong>{num(mirado.precio, 4)}</strong>
         </div>
       )}
     </div>
