@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { marcasDePrecio } from "../ui/grafico";
 import { mensajeDeError, usdc } from "../stellar";
-import { INVERSOR_ID, PUENTE_ID, aMovimientoVault, apyEstimado, centavos, gananciaAnual, preciosPorMes, sharesPor, type MovimientoVault } from "./vault";
+import { INVERSOR_ID, PUENTE_ID, aMovimientoVault, apyEstimado, centavos, gananciaAnual, preciosPorAccrue, sharesPor, type MovimientoVault } from "./vault";
 
 describe("APY estimado", () => {
   it("no inventa un número si el vault todavía no rindió", () => {
@@ -66,20 +66,20 @@ describe("eje del gráfico", () => {
 
 describe("gráfico del precio", () => {
   const accrue = (ts: number, precio: bigint): MovimientoVault => ({ id: `${ts}`, ts, tipo: "vault_accrue", monto: 0n, precio, enlace: "" });
-  it("arranca en 1 y suma un mes por accrue, aunque los eventos lleguen al revés", () => {
-    expect(preciosPorMes([accrue(2, 11_025_000n), accrue(1, 10_500_000n)], 2, 11_025_000n)).toEqual([
-      { mes: 0, precio: 1 }, { mes: 1, precio: 1.05 }, { mes: 2, precio: 1.1025 },
+  it("arranca en 1 y suma un escalón por accrue, aunque los eventos lleguen al revés", () => {
+    expect(preciosPorAccrue([accrue(2, 11_025_000n), accrue(1, 10_500_000n)], 2, 11_025_000n)).toEqual([
+      { accrue: 0, precio: 1 }, { accrue: 1, precio: 1.05 }, { accrue: 2, precio: 1.1025 },
     ]);
   });
   it("si todos retiraron, el precio vuelve a 1 y lo anterior no se dibuja", () => {
-    expect(preciosPorMes([accrue(1, 10_500_000n)], 0, 10_000_000n)).toEqual([{ mes: 0, precio: 1 }]);
+    expect(preciosPorAccrue([accrue(1, 10_500_000n)], 0, 10_000_000n)).toEqual([{ accrue: 0, precio: 1 }]);
   });
   it("si la red ya borró los primeros eventos, no inventa el comienzo", () => {
-    expect(preciosPorMes([accrue(9, 11_025_000n)], 2, 11_025_000n)).toEqual([{ mes: 2, precio: 1.1025 }]);
-    expect(preciosPorMes([], 3, 11_576_250n)).toEqual([{ mes: 3, precio: 1.157625 }]);
+    expect(preciosPorAccrue([accrue(9, 11_025_000n)], 2, 11_025_000n)).toEqual([{ accrue: 2, precio: 1.1025 }]);
+    expect(preciosPorAccrue([], 3, 11_576_250n)).toEqual([{ accrue: 3, precio: 1.157625 }]);
   });
   it("con un solo accrue ya borrado por la red, igual se ve la subida desde 1", () => {
-    expect(preciosPorMes([], 1, 10_500_000n)).toEqual([{ mes: 0, precio: 1 }, { mes: 1, precio: 1.05 }]);
+    expect(preciosPorAccrue([], 1, 10_500_000n)).toEqual([{ accrue: 0, precio: 1 }, { accrue: 1, precio: 1.05 }]);
   });
 });
 
