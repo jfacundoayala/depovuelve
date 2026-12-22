@@ -1,6 +1,9 @@
 /** Un depósito en un vault vacío que rinde `porcentaje` por año, mes a mes. A los doce meses da lo mismo que un accrue del contrato. */
 export type MesSimulado = { mes: number; shares: bigint; precio: bigint; valor: bigint; ganancia: bigint };
 
+/** "1 mes", "6 meses". */
+export const enMeses = (n: number) => (n === 1 ? "1 mes" : `${n} meses`);
+
 const ESCALA = 10_000_000n;
 
 export function simular(monto: bigint, porcentaje: number, meses: number): MesSimulado[] {
