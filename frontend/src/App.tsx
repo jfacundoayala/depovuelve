@@ -1,7 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, FlaskConical, LogOut, Wallet } from "lucide-react";
+import { ChevronDown, FlaskConical, LogOut, RotateCcw, Trash2, Wallet } from "lucide-react";
 import { ComoFunciona } from "./pantallas/ComoFunciona";
 import { NOMBRE } from "./marca";
+import { LimiteDeError } from "./ui/LimiteDeError";
 import { MensajeError } from "./ui/MensajeError";
 import { Menu, OpcionMenu } from "./ui/menu";
 import contrato from "./contrato.json";
@@ -46,6 +47,29 @@ function guardarDemo(e?: EstadoDemo) {
   }
 }
 
+function leerDemo(): EstadoDemo | undefined {
+  try {
+    return parsearDemo(localStorage.getItem(CLAVE_DEMO));
+  } catch {
+    // Sin almacenamiento no hay cuentas guardadas.
+    return undefined;
+  }
+}
+
+function haySesionDeWallet() {
+  try {
+    return !!localStorage.getItem(CLAVE_SESION);
+  } catch {
+    return false;
+  }
+}
+
+/** La prueba que estaba abierta al recargar, si no se salió de ella. */
+function demoAbierta() {
+  const e = haySesionDeWallet() ? undefined : leerDemo();
+  return e?.pausada ? undefined : e;
+}
+
 type Ruta = "blend" | "garantias" | "crear" | "rendimiento" | "transparencia" | "como";
 const RUTAS: Ruta[] = ["rendimiento", "blend", "como", "garantias", "crear", "transparencia"];
 /** Las dos pantallas de vault: de noche y sin los roles de la garantía. */
@@ -81,6 +105,7 @@ export default function App() {
   const refrescar = useCallback(() => setVersion((v) => v + 1), []);
   const [demo, setDemo] = useState<EstadoDemo>();
   const [preparando, setPreparando] = useState<string>();
+  const [retomando, setRetomando] = useState(() => !!demoAbierta());
   const [cuentasDemo, setCuentasDemo] = useState<Record<RolDemo, string>>();
   const principal = useRef<HTMLElement>(null);
   const primera = useRef(true);
@@ -101,7 +126,7 @@ export default function App() {
 
   async function usarRol(e: EstadoDemo, rol: RolDemo) {
     const s = await sdk();
-    const nuevo = { ...e, activo: rol };
+    const nuevo: EstadoDemo = { claves: e.claves, activo: rol };
     s.usarFirmaLocal(nuevo.claves[rol]);
     setDemo(nuevo);
     setCuentasDemo(Object.fromEntries(ROLES_DEMO.map((r) => [r, s.direccionDe(nuevo.claves[r])])) as Record<RolDemo, string>);
@@ -110,31 +135,37 @@ export default function App() {
     refrescar();
   }
 
-  async function probarSinBilletera() {
+  /** Entra con las cuentas de prueba guardadas o, `deCero`, con otras nuevas. */
+  async function probarSinBilletera(deCero = false) {
     setError(undefined);
-    let guardado: string | null = null;
+    setPreparando("Preparando la prueba…");
     try {
-      guardado = localStorage.getItem(CLAVE_DEMO);
-    } catch {
-      // Sin almacenamiento: claves nuevas.
-    }
-    try {
-      setPreparando("Preparando la prueba…");
       const s = await sdk();
-      const previo = parsearDemo(guardado);
+      const previo = deCero ? undefined : leerDemo();
       // Con la forma correcta pero mal copiada, una clave no abre ninguna cuenta: se crean nuevas.
       const sirve = !!previo && ROLES_DEMO.every((r) => s.esSecretoValido(previo.claves[r]));
       const e: EstadoDemo = sirve ? previo : {
         claves: Object.fromEntries(ROLES_DEMO.map((r) => [r, s.nuevoSecreto()])) as Record<RolDemo, string>,
         activo: "inmobiliaria",
       };
-      guardarDemo(e);
+      // Pausada hasta que las cuentas estén listas: si se recarga en el medio, no entra a medias.
+      // Al empezar de cero no se pisan las de antes hasta que las nuevas existan.
+      if (!deCero) guardarDemo({ ...e, pausada: true });
+      let sinUsdc: string | undefined;
       for (const [i, rol] of ROLES_DEMO.entries()) {
         setPreparando(`Preparando tus cuentas de prueba, ${i + 1} de ${ROLES_DEMO.length}…`);
-        await s.prepararCuentaDemo(e.claves[rol], USDC_DEMO[rol]);
+        await s.prepararCuentaDemo(e.claves[rol]);
+        const necesita = USDC_DEMO[rol];
+        if (!necesita) continue;
+        // Sin todo el USDC igual se puede entrar: se avisa y sigue.
+        await s.completarUsdcDemo(e.claves[rol], necesita).catch((err) => {
+          sinUsdc ??= `Entraste, pero no pudimos completar el USDC de prueba (${NOMBRE_ROL[rol]}). ${s.mensajeDeError(err)} Si te falta para seguir, elegí «Empezar de cero» en el menú «Prueba».`;
+        });
       }
-      if (yo && !demo) await s.desconectar().catch(() => undefined);
+      // Una sesión de wallet que quedó abierta no se mezcla con la prueba.
+      if (haySesionDeWallet()) await s.desconectar().catch(() => undefined);
       await usarRol(e, e.activo);
+      setError(sinUsdc);
     } catch (err) {
       setError(await textoDeError(err));
     } finally {
@@ -142,11 +173,17 @@ export default function App() {
     }
   }
 
-  async function salirDeLaPrueba() {
+  async function soltarDemo() {
     (await sdk()).usarFirmaLocal(undefined);
     setDemo(undefined);
     setCuentasDemo(undefined);
     setYo(undefined);
+  }
+
+  async function salirDeLaPrueba(borrar: boolean) {
+    setError(undefined);
+    guardarDemo(borrar || !demo ? undefined : { ...demo, pausada: true });
+    await soltarDemo();
   }
 
   useEffect(() => {
@@ -155,15 +192,22 @@ export default function App() {
     return () => window.removeEventListener("hashchange", alCambiar);
   }, []);
   useEffect(() => {
-    // Con una sesión de wallet guardada, se retoma; si no, el SDK espera al primer clic.
-    let sesion: string | null = null;
-    try {
-      sesion = localStorage.getItem(CLAVE_SESION);
-    } catch {
-      // Sin almacenamiento no hay sesión que retomar.
-    }
-    if (sesion) void escucharWallet();
+    // Se retoma la sesión de wallet o la prueba que quedó abierta; si no hay, el SDK espera al primer clic.
+    let vivo = true;
+    const abierta = demoAbierta();
+    if (haySesionDeWallet()) void escucharWallet();
+    else if (abierta)
+      sdk()
+        .then((s) => {
+          if (vivo && ROLES_DEMO.every((r) => s.esSecretoValido(abierta.claves[r]))) return usarRol(abierta, abierta.activo);
+        })
+        .catch(async (e) => {
+          const texto = await textoDeError(e);
+          if (vivo) setError(texto);
+        })
+        .finally(() => vivo && setRetomando(false));
     return () => {
+      vivo = false;
       soltarWallet.current?.();
       soltarWallet.current = undefined;
     };
@@ -182,7 +226,8 @@ export default function App() {
     }
   }
 
-  const alProbar = !yo && !demo && !preparando ? probarSinBilletera : undefined;
+  const ocupado = !!preparando || retomando;
+  const alProbar = !yo && !demo && !ocupado ? () => void probarSinBilletera() : undefined;
 
   return (
     <>
@@ -214,20 +259,37 @@ export default function App() {
           })}
         </nav>
         {demo ? (
-          <button className="secundario" onClick={salirDeLaPrueba}>
-            Salir de la prueba
-          </button>
+          <Menu clase="secundario" apagado={ocupado} boton={<>Prueba <ChevronDown size={17} aria-hidden /></>}>
+            <OpcionMenu
+              icono={<LogOut size={20} aria-hidden />}
+              titulo="Salir"
+              nota="Las cuentas quedan en este navegador para volver."
+              alElegir={() => void salirDeLaPrueba(false)}
+            />
+            <OpcionMenu
+              icono={<RotateCcw size={20} aria-hidden />}
+              titulo="Empezar de cero"
+              nota="Cuentas nuevas con USDC. Las de ahora se pierden."
+              alElegir={() => void probarSinBilletera(true)}
+            />
+            <OpcionMenu
+              icono={<Trash2 size={20} aria-hidden />}
+              titulo="Salir y borrar las cuentas"
+              nota="Borra las claves de prueba de este navegador."
+              alElegir={() => void salirDeLaPrueba(true)}
+            />
+          </Menu>
         ) : yo ? (
-          <Menu clase="secundario" boton={<>{corta(yo)} <ChevronDown size={17} aria-hidden /></>}>
+          <Menu clase="secundario" apagado={ocupado} boton={<>{corta(yo)} <ChevronDown size={17} aria-hidden /></>}>
             <OpcionMenu icono={<LogOut size={20} aria-hidden />} titulo="Desconectar la billetera" alElegir={botonWallet} />
           </Menu>
         ) : (
-          <Menu boton={preparando ? "Preparando…" : "Entrar"}>
+          <Menu apagado={ocupado} boton={preparando ? "Preparando…" : retomando ? "Entrando…" : "Entrar"}>
             <OpcionMenu
               icono={<FlaskConical size={20} aria-hidden />}
               titulo="Probar sin billetera"
               nota="Te armamos cuentas de prueba con USDC. No instalás nada."
-              alElegir={() => void alProbar?.()}
+              alElegir={() => alProbar?.()}
             />
             <OpcionMenu
               icono={<Wallet size={20} aria-hidden />}
@@ -255,6 +317,7 @@ export default function App() {
       {!contrato.contractId && <p className="aviso">El contrato todavía no está desplegado en Testnet.</p>}
 
       <main id="contenido" ref={principal} tabIndex={-1}>
+        <LimiteDeError clave={ruta}>
         <Suspense fallback={<p className="cargando">Cargando…</p>}>
           {yo && ruta !== "como" && ruta !== "blend" && <MiCuenta yo={yo} version={version} alCambiar={refrescar} soloPendientes={ruta === "rendimiento"} />}
           {ruta === "como" && <ComoFunciona alProbar={alProbar} />}
@@ -270,6 +333,7 @@ export default function App() {
             </div>
           )}
         </Suspense>
+        </LimiteDeError>
       </main>
 
       <footer>
