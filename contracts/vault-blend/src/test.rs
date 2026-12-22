@@ -9,7 +9,7 @@ use proptest::prelude::*;
 use soroban_sdk::{
     testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke},
     token::StellarAssetClient,
-    String,
+    MuxedAddress, String,
 };
 
 // Las funciones del pool llegan a 9 argumentos: así las publica Blend.
@@ -419,5 +419,252 @@ proptest! {
             }
         }
         respaldado(&t);
+    }
+}
+
+// ------------------------------------------------------ SEP-41 y SEP-56
+
+/// Cada `preview` da justo lo que pasa, y el redondeo nunca es contra el vault.
+#[test]
+fn las_cuatro_operaciones_de_sep_56_dan_lo_que_dice_su_preview() {
+    let t = setup();
+    pasan(&t, 200);
+    let monto = 100 * USDC + 7;
+    let espera = t.v.preview_deposit(&monto);
+    assert_eq!(t.v.deposit(&monto, &t.beto, &t.ana, &t.ana), espera);
+    assert_eq!(
+        (t.v.balance(&t.ana), t.v.balance(&t.beto)),
+        (0, espera),
+        "las shares son de quien recibe"
+    );
+
+    let antes = t.usdc.balance(&t.ana);
+    let cuesta = t.v.preview_mint(&(33 * USDC + 1));
+    assert_eq!(t.v.mint(&(33 * USDC + 1), &t.ana, &t.ana, &t.ana), cuesta);
+    assert_eq!(t.v.balance(&t.ana), 33 * USDC + 1);
+    assert_eq!(antes - t.usdc.balance(&t.ana), cuesta);
+    assert_eq!(t.v.total_supply(), espera + 33 * USDC + 1);
+    respaldado(&t);
+
+    pasan(&t, 90);
+    let antes = t.usdc.balance(&t.deudor);
+    let quema = t.v.preview_withdraw(&(10 * USDC + 3));
+    assert_eq!(
+        t.v.withdraw(&(10 * USDC + 3), &t.deudor, &t.beto, &t.beto),
+        quema
+    );
+    assert_eq!(t.usdc.balance(&t.deudor) - antes, 10 * USDC + 3);
+    assert_eq!(t.v.balance(&t.beto), espera - quema);
+
+    let queda = t.v.balance(&t.beto);
+    let paga = t.v.preview_redeem(&queda);
+    assert_eq!(t.v.redeem(&queda, &t.beto, &t.beto, &t.beto), paga);
+    assert_eq!(t.v.balance(&t.beto), 0);
+    respaldado(&t);
+
+    // Para arriba lo que paga quien compra o quema, para abajo el resto.
+    assert!(t.v.preview_mint(&7) >= t.v.convert_to_assets(&7));
+    assert!(t.v.preview_withdraw(&7) >= t.v.convert_to_shares(&7));
+    assert_eq!(t.v.query_asset(), t.usdc.address);
+    assert_eq!(t.v.total_assets(), t.v.estado().activos);
+}
+
+/// Las dos caras son el mismo vault: lo que entra por una sale por la otra.
+#[test]
+fn las_shares_son_un_token_que_se_puede_pasar() {
+    let t = setup();
+    let shares = t.v.depositar(&t.ana, &(100 * USDC));
+    assert_eq!((t.v.balance(&t.ana), t.v.decimals()), (shares, 7));
+    t.v.transfer(&t.ana, MuxedAddress::from(t.beto.clone()), &shares);
+    assert_eq!((t.v.balance(&t.ana), t.v.balance(&t.beto)), (0, shares));
+    assert!(t.v.try_retirar(&t.ana, &1).is_err());
+    assert!(t.v.retirar(&t.beto, &shares) >= 100 * USDC - 2);
+    respaldado(&t);
+}
+
+#[test]
+fn con_permiso_se_mueve_lo_de_otro_y_solo_hasta_ahi() {
+    let t = setup();
+    let shares = t.v.depositar(&t.ana, &(100 * USDC));
+    let sin_permiso = Error::SinPermiso.into();
+    assert_eq!(
+        t.v.try_redeem(&1_000, &t.beto, &t.ana, &t.beto),
+        Err(Ok(sin_permiso))
+    );
+    assert_eq!(
+        t.v.try_transfer_from(&t.beto, &t.ana, &t.beto, &1),
+        Err(Ok(sin_permiso))
+    );
+
+    let vence = t.env.ledger().sequence() + 100;
+    t.v.approve(&t.ana, &t.beto, &(shares / 2), &vence);
+    t.v.redeem(&(shares / 4), &t.beto, &t.ana, &t.beto);
+    t.v.transfer_from(&t.beto, &t.ana, &t.beto, &1_000);
+    assert_eq!(
+        t.v.allowance(&t.ana, &t.beto),
+        shares / 2 - shares / 4 - 1_000
+    );
+    assert_eq!(
+        t.v.try_withdraw(&(60 * USDC), &t.beto, &t.ana, &t.beto),
+        Err(Ok(sin_permiso))
+    );
+    // Vencido, no vale más. Y no se puede dar uno que ya nació vencido.
+    t.env.ledger().with_mut(|l| l.sequence_number = vence + 1);
+    assert_eq!(t.v.allowance(&t.ana, &t.beto), 0);
+    assert_eq!(
+        t.v.try_approve(&t.ana, &t.beto, &1, &vence),
+        Err(Ok(Error::VencimientoInvalido.into()))
+    );
+    respaldado(&t);
+}
+
+/// Depositar plata de otro pide su `approve` en el token.
+#[test]
+fn un_operador_deposita_solo_lo_que_le_aprobaron() {
+    let t = setup();
+    assert!(t.v.try_deposit(&USDC, &t.beto, &t.ana, &t.beto).is_err());
+    let vence = t.env.ledger().sequence() + 100;
+    t.usdc.approve(&t.ana, &t.beto, &USDC, &vence);
+    let shares = t.v.deposit(&USDC, &t.beto, &t.ana, &t.beto);
+    assert_eq!(t.v.balance(&t.beto), shares);
+    assert!(t.v.try_deposit(&USDC, &t.beto, &t.ana, &t.beto).is_err());
+}
+
+/// Sin la firma de quien opera no se mueve nada, por ninguna de las puertas.
+#[test]
+fn sin_firma_no_se_mueve_nada() {
+    let t = setup();
+    let n = t.v.depositar(&t.ana, &(100 * USDC));
+    let (a, b) = (&t.ana, &t.beto);
+    t.env.set_auths(&[]);
+    assert!(t.v.try_deposit(&USDC, b, a, a).is_err());
+    assert!(t.v.try_mint(&USDC, b, a, a).is_err());
+    assert!(t.v.try_withdraw(&USDC, b, a, a).is_err());
+    assert!(t.v.try_redeem(&n, b, a, a).is_err());
+    assert!(t
+        .v
+        .try_transfer(a, MuxedAddress::from(b.clone()), &n)
+        .is_err());
+    assert!(t.v.try_transfer_from(b, a, b, &n).is_err());
+    assert!(t.v.try_approve(a, b, &n, &1_000).is_err());
+    assert!(t.v.try_burn(a, &n).is_err());
+    assert!(t.v.try_burn_from(b, a, &n).is_err());
+    assert_eq!(t.v.balance(a), n);
+}
+
+/// Un monto negativo no puede sumarle shares a nadie.
+#[test]
+fn los_montos_negativos_no_van() {
+    let t = setup();
+    t.v.depositar(&t.ana, &(100 * USDC));
+    let (a, b) = (&t.ana, &t.beto);
+    let malo = Err(Ok(Error::MontoInvalido.into()));
+    assert_eq!(
+        t.v.try_transfer(a, MuxedAddress::from(b.clone()), &-1),
+        malo
+    );
+    assert_eq!(t.v.try_transfer_from(b, a, b, &-1), malo);
+    assert_eq!(t.v.try_burn(a, &-1), malo);
+    assert_eq!(t.v.try_burn_from(b, a, &-1), malo);
+    assert_eq!(t.v.try_approve(a, b, &-1, &1_000), malo);
+    for n in [0, -1] {
+        assert!(t.v.try_deposit(&n, a, a, a).is_err());
+        assert!(t.v.try_mint(&n, a, a, a).is_err());
+        assert!(t.v.try_withdraw(&n, a, a, a).is_err());
+        assert!(t.v.try_redeem(&n, a, a, a).is_err());
+    }
+}
+
+/// Quemar no cobra: lo que valían esas shares queda adentro y no es de nadie.
+#[test]
+fn quemar_no_paga_ni_le_saca_nada_a_los_demas() {
+    let t = setup();
+    let ana = t.v.depositar(&t.ana, &(100 * USDC));
+    let beto = t.v.depositar(&t.beto, &(100 * USDC));
+    let saldo = t.usdc.balance(&t.ana);
+    t.v.burn(&t.ana, &ana);
+    assert_eq!(t.usdc.balance(&t.ana), saldo);
+    assert_eq!(t.v.total_supply(), beto);
+    assert!(t.v.retirar(&t.beto, &beto) >= 100 * USDC - 2);
+    respaldado(&t);
+}
+
+/// Los `max` dicen la verdad: ese monto entra o sale, y uno más no.
+#[test]
+fn los_maximos_siguen_el_estado_de_blend() {
+    let t = setup();
+    t.v.depositar(&t.ana, &(10_000 * USDC));
+    assert!(t.v.max_deposit(&t.ana) > 1_000_000 * USDC);
+    assert!(t.v.max_mint(&t.ana) > 1_000_000 * USDC);
+    assert_eq!(t.v.max_redeem(&t.ana), t.v.balance(&t.ana));
+    assert_eq!(t.v.max_withdraw(&t.beto), 0);
+
+    // El deudor pone otro token de garantía y saca casi todo lo libre.
+    let otro = t
+        .env
+        .register_stellar_asset_contract_v2(Address::generate(&t.env))
+        .address();
+    StellarAssetClient::new(&t.env, &otro).mint(&t.deudor, &(50_000 * USDC));
+    t.pool.queue_set_reserve(&otro, &reserva());
+    // Y al USDC se le pone un tope de 20.100.
+    let mut tope = reserva();
+    tope.supply_cap = 20_100 * USDC;
+    t.pool.queue_set_reserve(&t.usdc.address, &tope);
+    pasan(&t, 8);
+    t.pool.set_reserve(&otro);
+    t.pool.set_reserve(&t.usdc.address);
+
+    let entra = t.v.max_deposit(&t.beto);
+    assert!(entra > 90 * USDC && entra <= 100 * USDC, "{entra}");
+    assert!(t
+        .v
+        .try_deposit(&(entra + 10), &t.beto, &t.beto, &t.beto)
+        .is_err());
+    t.v.deposit(&entra, &t.beto, &t.beto, &t.beto);
+
+    pedir_al_pool(&t, &otro, 2, 50_000 * USDC);
+    en_blend(&t, 4, 13_500 * USDC);
+    let sale = t.v.max_withdraw(&t.ana);
+    assert!(sale > 0 && sale < 2_000 * USDC, "{sale}");
+    assert!(t
+        .v
+        .try_withdraw(&(sale + 10), &t.ana, &t.ana, &t.ana)
+        .is_err());
+    let shares = t.v.max_redeem(&t.ana);
+    assert!(shares < t.v.balance(&t.ana));
+    t.v.withdraw(&sale, &t.ana, &t.ana, &t.ana);
+    respaldado(&t);
+
+    t.pool.set_status(&4);
+    assert_eq!((t.v.max_deposit(&t.ana), t.v.max_mint(&t.ana)), (0, 0));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 40, failure_persistence: None, ..ProptestConfig::default() })]
+
+    /// Lo mismo que arriba, mezclando las dos caras y pasándose shares.
+    #[test]
+    fn mezclando_todo_el_respaldo_tampoco_queda_corto(
+        pasos in prop::collection::vec((0u8..7, any::<bool>(), 1i128..500 * USDC, 0u64..90), 1..14)
+    ) {
+        let t = setup();
+        let mut precio = t.v.precio_por_share();
+        for (que, es_ana, n, dias) in pasos {
+            let (a, b) = if es_ana { (&t.ana, &t.beto) } else { (&t.beto, &t.ana) };
+            let hay = n.min(t.v.balance(a));
+            match que {
+                0 => { t.v.depositar(a, &n); }
+                1 => { t.v.deposit(&n, b, a, a); }
+                2 => { t.v.mint(&n, b, a, a); }
+                3 => { let _ = t.v.try_withdraw(&t.v.convert_to_assets(&hay), b, a, a); }
+                4 => { let _ = t.v.try_redeem(&hay, b, a, a); }
+                5 => t.v.transfer(a, MuxedAddress::from(b.clone()), &hay),
+                _ => pasan(&t, dias),
+            }
+            respaldado(&t);
+            prop_assert_eq!(t.v.total_supply(), t.v.balance(&t.ana) + t.v.balance(&t.beto));
+            prop_assert!(t.v.precio_por_share() >= precio);
+            precio = t.v.precio_por_share();
+        }
     }
 }
