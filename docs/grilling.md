@@ -4,7 +4,7 @@ Preguntas duras para antes del pitch, cada una con la mirada de quien la haría.
 solo de los archivos del repo: `README.md`, `docs/competencia.md`, `docs/costa-rica.md`,
 `docs/testnet.md`, `contracts/garantia/src/lib.rs`, `scripts/testnet.sh` y `frontend/src`. Cómo
 usarlo: leé una pregunta, contestala en voz alta sin mirar y después compará. Las marcadas con ⚠️
-no tienen respuesta resuelta (actualizado el 7/12/2026 después de la auditoría, ver
+no tienen respuesta resuelta (actualizado el 21/12/2026 con los contratos de la v3.0.0, ver
 `docs/auditoria.md`): o no lo sabemos, o no está investigado, o el código no lo cubre. No
 las escondas en el pitch: decí que están abiertas y cuál es el próximo paso. Al final hay una lista
 de acciones para cerrarlas.
@@ -13,16 +13,16 @@ de acciones para cerrarlas.
 
 | Bloque | Quién pregunta | Preguntas | ⚠️ |
 | :-- | :-- | --: | --: |
-| 1 | Jurado del bootcamp | 10 | 2 |
+| 1 | Jurado del bootcamp | 10 | 1 |
 | 2 | Inquilino en Costa Rica | 10 | 2 |
-| 3 | Dueño o propietario | 10 | 3 |
+| 3 | Dueño o propietario | 10 | 4 |
 | 4 | Corredor o inmobiliaria | 10 | 4 |
-| 5 | Abogado costarricense | 10 | 6 |
+| 5 | Abogado costarricense | 10 | 7 |
 | 6 | Auditor de seguridad | 10 | 5 |
 | 7 | Inversor o SCF | 10 | 6 |
 | 8 | Producto y UX | 10 | 4 |
 | 9 | Escala, mainnet y operación | 10 | 9 |
-| | **Total** | **90** | **41** |
+| | **Total** | **90** | **42** |
 
 ## 1. Jurado del bootcamp
 
@@ -33,19 +33,19 @@ Respuesta: Las cuatro. Cobrar con `approve` + `transfer_from` (`crear` y `deposi
 Respuesta: En `docs/testnet.md`: la inmobiliaria aprueba por cuatro tarifas y cada `crear` las cobra; el inquilino aprueba por el monto y `depositar` lo cobra. En `lib.rs`, `crear` y `depositar` llaman a `transfer_from` del token. Cada paso tiene su link a Stellar Expert.
 
 **3. ¿Qué test prueba que nadie mueve plata sin permiso?**
-Respuesta: Los tests firman solo con la cuenta del intruso (`mock_auths`) y comprueban que falla y que no se movió nada. Por ejemplo `un_intruso_no_puede_mover_la_garantia`, `un_intruso_no_puede_usar_el_approve_del_inquilino`, `nadie_acuna_recibos_por_fuera_del_contrato` y `ni_el_propietario_ni_el_mediador_hacen_de_arbitro` (README, "Seguridad"). Hay 46 tests de contrato en total.
+Respuesta: Los tests firman solo con la cuenta del intruso (`mock_auths`) y comprueban que falla y que no se movió nada. Por ejemplo `un_intruso_no_puede_mover_la_garantia`, `un_intruso_no_puede_usar_el_approve_del_inquilino`, `nadie_acuna_recibos_por_fuera_del_contrato` y `ni_el_propietario_ni_el_mediador_hacen_de_arbitro`. Hay 108 tests de contratos, 55 de ellos en la garantía.
 
 **4. ¿Y en Testnet? ¿Puedo ver el intento rechazado en Stellar Expert?** ⚠️
 Respuesta: `scripts/testnet.sh` repite tres intentos contra la red (el inquilino transfiere su recibo, el conciliador libera, el propietario lauda) y `docs/testnet.md` los anota como "Rechazado". Pero no tienen link: una llamada rechazada no deja transacción para mostrar. Hay que mostrarlo en vivo o con la salida del script.
 
 **5. ¿Cómo sigo la plata sin conectar una wallet?**
-Respuesta: La sección Transparencia lee el saldo de USDC del contrato, los `totales`, los recibos en circulación y cada movimiento con link a Stellar Expert. Los movimientos salen de los eventos del RPC, que guarda unos 7 días; para lo anterior la web enlaza el explorador, porque la API de Stellar Expert rechaza pedidos desde una página web (README, "Transparencia").
+Respuesta: La sección Transparencia lee el saldo del contrato, los `totales`, los recibos en circulación y cada movimiento con su enlace. La historia completa sale de la API de Stellar Expert y los últimos días, del RPC. Si una fuente falla, usa la otra y lo avisa.
 
 **6. ¿Está desplegado?**
-Respuesta: Sí, en Testnet: contrato `CCPK…Q4OV` y recibo rDEPO `CBRH…UKBX`, los dos con link en el README. La web está en GitHub Pages.
+Respuesta: Sí, en Testnet: garantía `CCOR…AZCH` y recibo rDEPO `CCCD…ZDR5`, los dos verificados en Stellar Expert. La web está en GitHub Pages.
 
 **7. ¿Cuadran las cuentas después de los casos de prueba?**
-Respuesta: Sí. Entraron 2.500 USDC; volvieron 2.170 a inquilinos y 330 a propietarios (150 del acta, 100 del laudo y 80 del acuerdo). Saldo 0 y recibos en circulación 0. Las tarifas, 120 USDC, fueron a la tesorería (`docs/testnet.md`).
+Respuesta: Sí. En los cuatro casos entraron 2.500 USDC; 330 fueron a propietarios (150 del acta, 100 del laudo y 80 del acuerdo) y el resto a inquilinos, con lo que rindió el vault. Queda abierta una garantía de 500 USDC, y los recibos en circulación son esos mismos 500. Las tarifas, 150 USDC, fueron a la tesorería (`docs/testnet.md`).
 
 **8. ¿Cubren los cuatro caminos de cierre en la red?**
 Respuesta: Sí. Caso 1 cierra por acta de conciliación, caso 2 por laudo, caso 3 por acuerdo de las partes y caso 4 por `devolver_sin_reclamo`, ejecutado por un tercero (`docs/testnet.md`).
@@ -53,8 +53,8 @@ Respuesta: Sí. Caso 1 cierra por acta de conciliación, caso 2 por laudo, caso 
 **9. ¿Cómo lo pruebo sin instalar nada?**
 Respuesta: Con "Probar sin billetera": la web crea cuatro cuentas de Testnet en el navegador, las activa con Friendbot, les agrega la línea de confianza y les compra USDC de prueba (`demo.ts`, `USDC_DEMO`). Con plazos en minutos, un caso entero se recorre en un rato.
 
-**10. ¿Cómo sé que el wasm desplegado es este código?** ⚠️
-Respuesta: Todavía no se puede. El build verificado (SEP-55) tiene el workflow listo, pero falta publicar la etiqueta y desplegar el wasm del release (`docs/competencia.md`).
+**10. ¿Cómo sé que el wasm desplegado es este código?**
+Respuesta: Los contratos de la v3.0.0 figuran verificados en Stellar Expert (SEP-55): el `.wasm` lo compiló GitHub Actions desde este repo, con atestación. Los dos de la tarea de la semana 5, el vault y su inversor, no tienen ese sello.
 
 ## 2. Inquilino en Costa Rica
 
@@ -62,7 +62,7 @@ Respuesta: Todavía no se puede. El build verificado (SEP-55) tiene el workflow 
 Respuesta: El contrato, no el propietario ni la inmobiliaria. No tiene `admin` ni `upgrade`, y la configuración se fija al desplegar (`__constructor` en `lib.rs`). Solo sale por las reglas que firmaron todos.
 
 **12. Si no hay daños, ¿la plata vuelve sola?**
-Respuesta: Casi. Pasado el fin y el plazo de reclamo (15 días por defecto en la web) cualquiera puede ejecutar `devolver_sin_reclamo`, pero alguien tiene que tocar el botón. No hay un proceso automático que lo ejecute. Por eso el README y la web ahora dicen "cualquiera la devuelve", incluso el inquilino.
+Respuesta: Casi. Pasado el fin y el plazo de reclamo (15 días por defecto en la web) cualquiera puede ejecutar `devolver_sin_reclamo`, incluso el inquilino, pero alguien tiene que tocar el botón. Ojo: el contrato mira la fecha, no si la vivienda se entregó.
 
 **13. ¿Me pueden cobrar la pintura o el desgaste normal?**
 Respuesta: El reclamo solo acepta cuatro rubros: renta impaga, servicios, daños y limpieza, cada uno con la huella de su prueba (`reclamar`, enum `Concepto`). Los daños se miden contra el acta de entrada que firmaste al depositar. El contrato no puede juzgar si una foto prueba algo: si no estás de acuerdo, disputás y decide un tercero.
@@ -91,7 +91,7 @@ Respuesta: No está resuelto. Los pagos van a la dirección del inquilino y `ret
 ## 3. Dueño o propietario
 
 **21. Si la plata no está en mi bolsillo, ¿qué gano yo?**
-Respuesta: Cobrar un daño real con prueba sin pelear meses, y mostrarle al inquilino que el depósito existe y está a salvo. Si el inquilino no responde, el reclamo queda firme y se cobra solo (`ejecutar_reclamo_firme`).
+Respuesta: Mostrarle al inquilino que el depósito existe y está a salvo, y cobrar sin juicio si acepta el reclamo o no responde (`ejecutar_reclamo_firme`). A cambio suelta la plata, que hoy le da liquidez y poder para negociar. Si eso le conviene no está probado.
 
 **22. ¿Puedo cobrar una renta que no me pagaron durante el contrato?**
 Respuesta: Sí, con el rubro `RentaImpaga`, pero solo después del fin del alquiler y dentro del plazo de reclamo (`reclamar` rechaza con `AntesDelFin`). Y nunca más que el saldo guardado (`ReclamoExcedeSaldo`).
@@ -105,11 +105,11 @@ Respuesta: El contrato solo reparte lo guardado: el reclamo no puede pasar del s
 **25. ¿Puedo pedir dos meses de depósito?** ⚠️
 Respuesta: El contrato no limita el monto; la web sugiere un mes y avisa si el depósito lo supera (`Crear.tsx`). El expediente 25.288 propone un tope de un mes. Si el tope va en el contrato o solo en la web es una pregunta abierta (`docs/costa-rica.md`, punto 8).
 
-**26. ¿El inquilino me puede trabar con una disputa?**
-Respuesta: No indefinidamente: cada estado tiene una salida por defecto. Con los plazos de la web (15 de reclamo, 10 de respuesta, 30 de conciliación y 60 de arbitraje), lo más largo son 115 días desde el fin. El riesgo para el dueño es que, si el árbitro no decide, todo vuelve al inquilino.
+**26. ¿El inquilino me puede trabar con una disputa?** ⚠️
+Respuesta: No indefinidamente: cada estado tiene una salida por defecto. Con los plazos de la web (15 de reclamo, 10 de respuesta, 30 de conciliación y 60 de arbitraje), lo más largo son 115 días desde el fin. Pero hay un incentivo malo: si nadie paga al árbitro y no decide, todo vuelve al inquilino. Disputar sin razón le puede salir gratis.
 
 **27. ¿Qué pasa si el alquiler termina antes o se prorroga?** ⚠️
-Respuesta: No está resuelto. No hay fin anticipado ni prórroga. Si se prorroga y nadie reclama, el plazo corre desde el `fin` original y el depósito vuelve antes; si termina antes, la inmobiliaria solo puede `liberar` todo o esperar al fin para reclamar.
+Respuesta: Las dos partes pueden cambiar la fecha con sus dos firmas (`proponer_fin` y `aceptar_fin`). Lo que falta: si el propietario no avisa tres meses antes, la ley prorroga el alquiler tres años (Ley 7527, art. 71) y el contrato no se entera. Si nadie firma la fecha nueva, el depósito vuelve con el inquilino adentro.
 
 **28. ¿Cobro en dólares?**
 Respuesta: Sí, en USDC. La ley permite pactar el alquiler en dólares (Ley 7527, arts. 57 y 67), y un depósito en USDC protege a quien cobra en dólares (`docs/competencia.md`).
@@ -123,10 +123,10 @@ Respuesta: Sí. Marcás "Soy el propietario y alquilo directo" y hacés de admin
 ## 4. Corredor o inmobiliaria
 
 **31. ¿Cuánto cuesta la tarifa?** ⚠️
-Respuesta: En Testnet son 30 USDC por garantía (`scripts/testnet.sh`), y el contrato acepta hasta 1.000 (`MAX_TARIFA`). El precio real no está definido.
+Respuesta: En Testnet son 30 USDC por garantía, y el contrato acepta hasta 1.000 (`MAX_TARIFA`). El precio real no está validado. Trustless Work cobra 0,3 % por liberación: USD 3 en un depósito de 1.000.
 
 **32. ¿Por qué pagaría yo, si hoy el depósito me queda a mí?** ⚠️
-Respuesta: La tesis es que les sirve para mostrar que el depósito existe y está a salvo, y para cobrar con prueba. El README lo dice claro: que paguen por eso todavía hay que validarlo con conversaciones reales.
+Respuesta: No lo sabemos, y es la pregunta más importante. Los motivos posibles son conseguir inquilinos, evitar peleas o que una ley obligue. Si el depósito hoy lo guarda el propietario, la inmobiliaria ni siquiera tiene el problema que le vendemos. Ver `docs/negocio.md`, sección 8.
 
 **33. ¿Sabés cómo trabajamos hoy los corredores con los depósitos?** ⚠️
 Respuesta: No. `docs/costa-rica.md` lo marca sin verificar. La acción pendiente es hablar con dos o tres corredores de Escazú o Santa Ana.
@@ -157,23 +157,23 @@ Respuesta: No está decidido. Construir sobre Trustless Work daría afinidad con
 **41. ¿Qué dice la ley sobre el depósito?**
 Respuesta: El art. 59 de la Ley 7527 dice que las garantías responden por los alquileres y las demás obligaciones. No fija en qué plazo se devuelve ni qué se puede descontar (`docs/costa-rica.md`).
 
-**42. ¿Los 15 días son ley?** ⚠️
-Respuesta: No. Son lo que propone el expediente 25.288 (arts. 59 bis y 59 ter), presentado el 12/11/2025. No encontramos avance en comisión ni dictamen: su estado está sin verificar. En la web son un valor por defecto que se puede cambiar.
+**42. ¿Los 15 días son ley?**
+Respuesta: No. La ley no fija plazo y el articulado presentado del expediente 25.288 tampoco: los 15 días están en su exposición de motivos y en la prensa. En la web son un valor por defecto nuestro, que se puede cambiar.
 
 **43. ¿Hay tope legal de depósito?**
 Respuesta: No hay tope general. El tope de una mensualidad del art. 92 es solo para vivienda de carácter social (cap. X, art. 89).
 
 **44. ¿Un conciliador de una Casa de Justicia va a firmar en un contrato de Stellar?** ⚠️
-Respuesta: No lo sabemos. El acuerdo de conciliación tiene autoridad de cosa juzgada (Ley 7727, art. 9), pero eso vale para el acta firmada; el contrato solo guarda su huella con `registrar_acta`. Nadie preguntó todavía a una Casa de Justicia si aceptaría tener una cuenta y firmar.
+Respuesta: No lo sabemos. El acuerdo firmado por las partes, con los requisitos del art. 12, tiene autoridad de cosa juzgada (Ley 7727, art. 9). El contrato solo guarda la huella del acta con `registrar_acta` y no comprueba esas firmas. Nadie preguntó todavía a una Casa de Justicia si aceptaría tener una cuenta y firmar.
 
 **45. ¿Es válida la cláusula arbitral en un contrato de alquiler de vivienda?** ⚠️
-Respuesta: Los arts. 18 y 58 de la Ley 7727 admiten el arbitraje para conflictos patrimoniales, con laudo definitivo e inapelable salvo revisión. Si esa cláusula vale en un contrato de adhesión con el inquilino no está investigado.
+Respuesta: La Ley 7727 admite el arbitraje para conflictos patrimoniales. Si esa cláusula vale en un contrato de adhesión de vivienda, frente a los derechos irrenunciables de la Ley 7527, no está resuelto: lo tiene que definir un abogado.
 
-**46. ¿Cómo garantizan que todo cierre antes del año de prescripción?**
-Respuesta: La web (`Crear.tsx`) y el contrato (`validar`) rechazan plazos de reclamo, respuesta, conciliación y arbitraje que sumen más de un año (art. 120, Ley 7527). El contrato de Testnet ya lo controla.
+**46. ¿Cómo garantizan que todo cierre antes del año de prescripción?** ⚠️
+Respuesta: No lo garantizamos del todo. La web (`Crear.tsx`) y el contrato (`validar`) no dejan que los plazos sumen más de un año desde el fin. Pero el art. 120 cuenta el año desde cada hecho: una renta impaga del primer año puede prescribir antes de que se habilite `reclamar`.
 
 **47. ¿El inquilino renuncia a ir a juicio?** ⚠️
-Respuesta: El README dice que no: el inquilino puede ir igual a la vía judicial. Pero también dice que el laudo es inapelable. Cómo conviven las dos cosas cuando hay cláusula arbitral no está analizado.
+Respuesta: No está analizado cómo conviven la cláusula arbitral y la vía judicial. El laudo es definitivo: solo caben nulidad y revisión, que son irrenunciables (Ley 7727, arts. 58 y 64).
 
 **48. ¿Una huella SHA-256 vale como prueba?** ⚠️
 Respuesta: La huella solo prueba que el archivo no cambió desde que se registró; no prueba quién lo hizo ni que diga la verdad. Los archivos los guardan las partes, no DepoVuelve. Su valor ante un juez en Costa Rica está sin investigar.
@@ -181,8 +181,8 @@ Respuesta: La huella solo prueba que el archivo no cambió desde que se registr�
 **49. ¿Un depósito en USDC cuenta como "dólares" para la ley?** ⚠️
 Respuesta: No está analizado. La ley permite pactar en dólares (arts. 57 y 67), pero según el BCCR las cripto no son moneda de curso legal y usarlas es "bajo su propio riesgo". Falta una opinión legal sobre si USDC entra en esa regla.
 
-**50. Si se aprueba el 25.288, ¿qué cambia?**
-Respuesta: Retener el depósito sin causa pasaría a ser retención indebida (art. 223 del Código Penal), con aviso previo del Ministerio Público. Con DepoVuelve el propietario no puede retener: lo no reclamado vuelve en el acto y, sin reclamo, vuelve todo.
+**50. Si se aprueba el 25.288, ¿qué cambia?** ⚠️
+Respuesta: Retener el depósito sin causa pasaría a ser retención indebida (art. 223 del Código Penal). A favor: acá lo no reclamado vuelve en el acto. En contra: el art. 59 bis dice que «únicamente» se descuentan daños comprobados, así que habría que revisar los rubros de renta, servicios y limpieza.
 
 ## 6. Auditor de seguridad
 
@@ -190,10 +190,10 @@ Respuesta: Retener el depósito sin causa pasaría a ser retención indebida (ar
 Respuesta: Cada función exige la firma de su rol: `administra` en `crear`, `cancelar`, `liberar` y `reclamar`; el inquilino en `depositar`, `aceptar_reclamo` y `disputar`; el mediador en `registrar_acta` y `sin_acuerdo`; el árbitro en `laudar`. Las salidas por plazo vencido las puede ejecutar cualquiera, pero solo pagan a las partes.
 
 **52. ¿Hay admin, upgrade o pausa?**
-Respuesta: No. El contrato no tiene `admin` ni `upgrade` y su `Config` es fija. La contracara: un bug no se arregla; hay que desplegar otro contrato, como ya pasó el 7/12 con el reclamo por rubro.
+Respuesta: No. El contrato no tiene `admin` ni `upgrade` y su `Config` es fija. La contracara: un error no se arregla, hay que desplegar otro contrato, como ya pasó varias veces en Testnet.
 
 **53. ¿Lo auditó alguien externo?** ⚠️
-Respuesta: No hubo una firma auditora. Hubo una revisión propia (`docs/auditoria.md`): los hallazgos de la auditoría de Runtime Verification a Trustless Work, una revisión con las guías de seguridad de Stellar y OpenZeppelin, y Lighthouse. Se corrigió lo que tenía arreglo acotado; hay 46 tests y los intentos rechazados en Testnet.
+Respuesta: No hubo una firma auditora. Hay revisiones propias (`docs/auditoria.md`), con asistencia de IA, publicadas con sus hallazgos, 108 tests y los intentos rechazados en Testnet.
 
 **54. ¿Hay algún estado donde la plata quede trabada?** ⚠️
 Respuesta: Con depósito, no: cada estado tiene una salida por plazo (`devolver_sin_reclamo`, `ejecutar_reclamo_firme`, `pasar_a_arbitraje`, `liquidar_sin_laudo`). Pero en `Creada` solo `administra` puede `cancelar`: si pierde la clave, la tarifa queda en el contrato para siempre.
@@ -202,10 +202,10 @@ Respuesta: Con depósito, no: cada estado tiene una salida por plazo (`devolver_
 Respuesta: `pagar` usa `try_transfer`; si falla, el monto queda a nombre de la cuenta y se cobra con `retirar`. Así un pago nunca traba un cierre. `retirar` borra el saldo antes de transferir, y el estado se guarda antes de pagar en `cerrar`.
 
 **56. ¿Quién fija los plazos y cuál es el mínimo?**
-Respuesta: Los fija la administradora en `crear` y el inquilino los acepta al depositar, porque `depositar` exige los mismos términos (`TerminosDistintos`). El mínimo lo fija el despliegue: 60 segundos en Testnet. Existe `MIN_PLAZO_PRODUCCION` de 3 días, pero el contrato no lo exige: hay que desplegar mainnet con ese valor.
+Respuesta: Los fija la administradora en `crear` y el inquilino los acepta al depositar, porque `depositar` exige los mismos términos (`TerminosDistintos`). La web se los muestra antes de firmar y avisa si tiene menos de 3 días para responder. El mínimo lo fija el despliegue: 60 segundos en Testnet; en mainnet serían 3 días (`MIN_PLAZO_PRODUCCION`), pero el contrato no lo exige.
 
 **57. ¿La bóveda de rendimiento es segura?** ⚠️
-Respuesta: Se fija al desplegar y no se cambia, así que una bóveda con fallas pierde plata de todos. La pérdida la absorbe el inquilino; el propietario cobra primero (`cerrar` usa `al_propietario.min(real)`). En Testnet la bóveda es el vault propio de la semana 5, a través del contrato `puente`, que no tiene admin ni pausa: el admin del vault solo puede sumar interés. El adaptador a Blend para mainnet no está escrito.
+Respuesta: Cada garantía elige si invierte. Si invierte y la bóveda falla, la pérdida la absorbe el inquilino; el propietario cobra primero. Lo que no se invierte no se toca. En Testnet la bóveda es el vault de la semana 5, a través del `puente`. Hay otro vault que presta en Blend, pero los alquileres no van ahí: antes hay que resolver qué pasa si no hay plata libre (R-01 en `docs/auditoria.md`).
 
 **58. ¿Qué impide que el conciliador o el árbitro se queden del lado de uno?**
 Respuesta: Nada en la cadena más allá del tope: reparten entre 0 y lo reclamado, sin la firma de las partes en `registrar_acta` ni en `laudar`. La defensa es que los eligen las partes al firmar y que su decisión queda pública con la huella del acta o del laudo.
@@ -214,7 +214,7 @@ Respuesta: Nada en la cadena más allá del tope: reparten entre 0 y lo reclamad
 Respuesta: Sí. El historial va por dirección: un inquilino con mal historial abre otra cuenta, y alguien con varias cuentas puede crear garantías entre ellas, pagando la tarifa, para fabricarse un historial limpio. El contrato ya no deja ensuciar el historial de un tercero (solo anota a quien firmó), pero fabricarse uno propio sigue siendo posible.
 
 **60. ¿Qué pasa con el almacenamiento en un alquiler de tres años?** ⚠️
-Respuesta: Cada `guardar` revisa el TTL y, si quedan menos de 30 días, lo lleva al máximo. Además, `extender` y `extender_historial` los puede llamar cualquiera. Pero nadie los llama solo, y no está comprobado que el TTL máximo de la red alcance para un alquiler largo sin que alguien lo renueve.
+Respuesta: Cada operación revisa el TTL y, si quedan menos de 30 días, lo lleva al máximo, que ronda los 180. Un alquiler dura más, así que alguien tiene que llamar a `extender`. Si no, el dato se archiva: no se pierde, pero hay que pagar para restaurarlo.
 
 ## 7. Inversor o SCF
 
@@ -225,13 +225,13 @@ Respuesta: 374.709 viviendas alquiladas en 2026, el 19,3 % del total (CRHoy con 
 Respuesta: No hay datos. La Nación dice que el depósito "suele ser motivo de conflicto", y que exista el expediente 25.288 muestra el problema, pero no lo mide.
 
 **63. ¿Quién más hace esto?**
-Respuesta: Trustless Work (caso "Security Deposits") y SafeTrust en Costa Rica, BeTrusty en Argentina, Mica en México, y prototipos como Blendlord, Pledge y Caushun (`docs/competencia.md`). Ninguno sigue la Ley 7527 ni la 7727, y los de Costa Rica apuntan a reservas y alquiler vacacional.
+Respuesta: Trustless Work (caso "Security Deposits") y SafeTrust en Costa Rica, BeTrusty en Argentina, Mica en México, y prototipos como Blendlord, Pledge y Caushun (`docs/competencia.md`). No encontramos otro pensado para las leyes 7527 y 7727.
 
 **64. ¿Qué le impide a Trustless Work copiarlo mañana?** ⚠️
 Respuesta: Nada técnico. La diferencia son las reglas por defecto de la ley costarricense y que decide un tercero, no la plataforma. Que eso sea una ventaja que dure no está probado.
 
 **65. ¿Cómo gana plata?** ⚠️
-Respuesta: Con una tarifa fija por garantía que paga la inmobiliaria y va a la tesorería. El rendimiento es del inquilino, no del negocio. No hay precio validado, costos ni proyección.
+Respuesta: Con una tarifa fija que paga la inmobiliaria. Las cuentas están en `docs/negocio.md`, y con la tarifa sola no cierran: USD 30 en un contrato de tres años son unos USD 9 por año. Haría falta un cobro que se repita.
 
 **66. ¿Por qué Stellar?**
 Respuesta: USDC de Circle vía su Stellar Asset Contract, contratos Soroban, Stellar Expert para que cualquiera vea la plata, y un ecosistema de escrow que nació en Costa Rica (Trustless Work). También hay wallets listas con Stellar Wallets Kit.
@@ -243,10 +243,10 @@ Respuesta: Ninguna fuera de Testnet: cuatro casos propios y la web. No hubo conv
 Respuesta: Facundo Ayala, en el Pura Vida Bootcamp (firma del README). Los archivos no dicen nada más sobre equipo, socios ni dedicación.
 
 **69. ¿Por qué Costa Rica?**
-Respuesta: Porque la ley no fija plazo ni descuentos, hay un proyecto de ley que pide 15 días y el bootcamp apunta a Costa Rica. El contrato vino del pivote desde Argentina sin cambios de fondo: cambian los valores por defecto y el usuario (`docs/costa-rica.md`, punto 7).
+Respuesta: Porque la ley no fija plazo ni descuentos, hay un proyecto de ley para castigar a quien retiene el depósito y el bootcamp apunta a Costa Rica. El contrato vino del pivote desde Argentina sin cambios de fondo: cambian los valores por defecto y el usuario (`docs/costa-rica.md`, punto 7).
 
 **70. ¿El rendimiento es el gancho?**
-Respuesta: No. La bóveda es opcional, y en Testnet el rendimiento es simulado: lo pone el admin del vault. Blendlord y Pledge ya prueban el depósito que rinde; no es la diferencia de DepoVuelve.
+Respuesta: No. La bóveda es opcional, y en Testnet el rendimiento de los alquileres es simulado: lo pone el admin del vault. Blendlord y Pledge ya prueban el depósito que rinde; no es la diferencia de DepoVuelve.
 
 ## 8. Producto y UX
 
@@ -266,13 +266,13 @@ Respuesta: Sí. Crear y Cómo funciona dicen que quien gana en colones puede rec
 Respuesta: Fuera de DepoVuelve, con exchanges que trabajan con SINPE como Lulubit o Bitso. No hay un ancla de colones en Stellar. Selva trabaja con Circle y SINPE, pero falta confirmar si usa Stellar.
 
 **76. ¿Cuántos pasos tiene el inquilino para depositar?**
-Respuesta: Tener cuenta, aceptar USDC (línea de confianza), conseguir USDC, comprobar el acta de entrada, aprobar el monto y depositar. Son dos firmas en el contrato más la preparación de la cuenta.
+Respuesta: Tener cuenta, aceptar USDC, conseguir USDC, revisar los términos, comprobar el contrato y el acta, aprobar el monto y depositar. Son dos firmas en el contrato más la preparación de la cuenta.
 
 **77. ¿Cómo comprueba el inquilino que el acta es la que firmó?**
-Respuesta: Sube el archivo y la web calcula su huella en el navegador y la compara con la de los términos (`Garantias.tsx`). El archivo no se sube a ningún lado; si lo pierde, la huella no le sirve de nada.
+Respuesta: Sube el archivo y la web calcula su huella en el navegador y la compara con la de los términos (`Garantias.tsx`). También comprueba el contrato de alquiler. Si no coincide, no lo deja depositar. El archivo no se sube a ningún lado.
 
 **78. ¿Cómo le llega la garantía al inquilino?**
-Respuesta: A mano: la web le dice a la inmobiliaria "pasale el número al inquilino", y él la busca en Garantías.
+Respuesta: A mano: la inmobiliaria le pasa el número y su dirección, y él la busca en Garantías. Antes de depositar compara esa dirección, porque el contrato no se la hace firmar (N-01 en `docs/auditoria.md`).
 
 **79. Si el público son extranjeros, ¿la web está en inglés?** ⚠️
 Respuesta: No. Toda la web está en español (`lang="es-CR"`). Para nómadas digitales que no hablan español no hay versión.
@@ -283,19 +283,19 @@ Respuesta: No. No hay pruebas con usuarios ni conversaciones registradas en el r
 ## 9. Escala, mainnet y operación
 
 **81. ¿Cómo funciona el USDC de Circle en mainnet?** ⚠️
-Respuesta: Sin investigar. El stack usa USDC por su Stellar Asset Contract, pero qué poderes tiene el emisor sobre los saldos del contrato (por ejemplo, congelarlos) no está estudiado.
+Respuesta: Circle puede congelar una cuenta o un contrato. Si congelara el contrato, se frenarían todas las garantías juntas. Contra eso no hay defensa en el código.
 
 **82. ¿Hay KYC de las partes?** ⚠️
 Respuesta: Sin investigar. El contrato no guarda datos personales y los archivos no dicen si hace falta KYC ni quién lo haría.
 
 **83. ¿DepoVuelve tiene que inscribirse ante la SUGEF?** ⚠️
-Respuesta: Sin investigar. La Ley 10961 obliga a los proveedores de activos virtuales a inscribirse desde el 19/9/2026. El repo sostiene que el contrato no tiene custodio humano y que la conversión la hace un proveedor inscrito, pero no hay opinión legal sobre si cobrar tarifas en USDC cambia eso.
+Respuesta: No está resuelto. La Ley 10961 alcanza a quien, como negocio, hace transferencias, custodia o administración de activos virtuales por cualquier medio. No tenemos las claves de la plata, pero cobramos una tarifa y operamos la web. Es la primera pregunta para un abogado.
 
 **84. ¿Quién es el conciliador en la práctica?** ⚠️
-Respuesta: La idea es una Casa de Justicia (hay 15 y son gratuitas) o un centro de conciliación. Si alguno tendría una cuenta de Stellar y firmaría las actas no está validado.
+Respuesta: La idea es una Casa de Justicia, que es gratuita, o un centro de conciliación. Si alguno tendría una cuenta de Stellar y firmaría las actas no está validado.
 
 **85. ¿Quién es el árbitro y cuánto cobra?** ⚠️
-Respuesta: Sin investigar. Los archivos dicen que lo pactan las partes, pero no nombran centros de arbitraje ni costos.
+Respuesta: Lo pactan las partes. Un centro de San José cobra desde USD 1.750 (tarifas CCA 2026), más que un depósito común. Hace falta un árbitro de equidad de tarifa baja, que todavía no buscamos.
 
 **86. ¿Cuánto cuesta cada transacción en mainnet?** ⚠️
 Respuesta: Sin investigar. Los archivos no tienen comisiones de red ni costos de almacenamiento por garantía.
@@ -304,24 +304,24 @@ Respuesta: Sin investigar. Los archivos no tienen comisiones de red ni costos de
 Respuesta: Cualquiera puede, pero nadie lo hace solo. No hay un proceso que llame a `devolver_sin_reclamo`, `liquidar_sin_laudo` o `extender` cuando vencen los plazos.
 
 **88. ¿Qué falta para desplegar en mainnet?** ⚠️
-Respuesta: Desplegar con `min_plazo` de 3 días, definir tarifa y tesorería, publicar el build verificado (SEP-55) y un `stellar.toml`, que necesita dominio propio porque GitHub Pages no sirve la raíz. Los scripts de hoy son solo para Testnet.
+Respuesta: Un dictamen legal, una auditoría externa, desplegar con `min_plazo` de 3 días, resolver N-01 y N-02 y definir tarifa y tesorería. Los scripts de hoy son solo para Testnet.
 
 **89. ¿Qué pasa con los impuestos de la tarifa y del rendimiento?** ⚠️
 Respuesta: Sin investigar. No hay nada sobre impuestos en los archivos.
 
 **90. ¿Aguanta muchas garantías?**
-Respuesta: Un solo contrato guarda todas, con ids de 1 a `cantidad`, y cada garantía tiene su propia entrada. Para la historia de movimientos de más de 7 días la web depende de Stellar Expert, porque el RPC no guarda más.
+Respuesta: Un solo contrato guarda todas, con ids de 1 a `cantidad`, y cada garantía tiene su propia entrada. La web lee de a 40 y muestra hasta 1.000 movimientos de la historia.
 
 ## Lo que hay que resolver antes del pitch
 
 | Grupo | Preguntas | Acción concreta |
 | :-- | :-- | :-- |
-| Validación con el mercado | 31, 32, 33, 61, 62, 65, 67, 80 | Hablar con dos o tres corredores de Escazú o Santa Ana y dos inquilinos extranjeros esta semana. Preguntar cómo manejan hoy el depósito y cuánto pagarían. Anotar las respuestas en `docs/costa-rica.md`. |
-| Ley y prueba | 42, 45, 47, 48, 49 | Pedir una consulta corta a un abogado costarricense o a un consultorio jurídico con cinco preguntas: estado del 25.288, cláusula arbitral en contrato de adhesión, arbitraje frente a vía judicial, valor de la huella como prueba y si USDC cuenta como dólares. |
-| Conciliador y árbitro reales | 44, 84, 85 | Llamar a una Casa de Justicia y a un centro de arbitraje. Preguntar si firmarían el acta con una cuenta y cuánto cuesta un arbitraje por un depósito. Si no, en el pitch decir "conciliador privado" en vez de Casa de Justicia. |
+| Validación con el mercado | 31, 32, 33, 61, 62, 65, 67, 80 | Diez llamadas a inmobiliarias: quién tuvo el último depósito y qué pasó. Después, dos inquilinos extranjeros. Las señales de que no funciona están en `docs/negocio.md`, sección 8. |
+| Ley y prueba | 45, 46, 47, 48, 49, 50 | Pedir una consulta corta a un abogado costarricense o a un consultorio jurídico con cinco preguntas: si hay que inscribirse ante la SUGEF, cláusula arbitral en contrato de adhesión, arbitraje frente a vía judicial, valor de la huella como prueba y si USDC cuenta como dólares. |
+| Conciliador y árbitro reales | 26, 44, 84, 85 | Llamar a una Casa de Justicia y a un centro de arbitraje. Preguntar si firmarían el acta con una cuenta y si hay arbitraje de equidad por menos de USD 50. Si no, en el pitch decir "conciliador privado" en vez de Casa de Justicia. |
 | Regulación y mainnet | 81, 82, 83, 86, 89 | En el pitch decir "Testnet; regulación sin investigar". Después, armar una lista con Ley 10961, KYC, impuestos y poderes del emisor de USDC, y consultarla antes de mainnet. |
-| Huecos del contrato | 23, 27, 54, 59 | Decidir en `docs/diseno.md`: que el propietario pueda reclamar si la administradora no lo hace, fin anticipado y prórroga con dos firmas y cómo leer el historial (una cuenta nueva no prueba nada). |
+| Huecos del contrato | 23, 27, 54, 59 | Decidir en `docs/diseno.md`: que el propietario pueda reclamar si la administradora no lo hace, qué hacer con la prórroga automática de la ley y cómo leer el historial (una cuenta nueva no prueba nada). |
 | Operación automática | 14, 60, 87 | Para mainnet, un proceso que ejecute los plazos vencidos y renueve el almacenamiento, y avisos al inquilino cuando le reclaman. |
-| Confianza técnica | 4, 10, 53, 57, 88 | Publicar la etiqueta y desplegar el wasm verificado (SEP-55). Mostrar en vivo un intento rechazado. Decir que no hay auditoría y que la bóveda no se usa hasta tener una. |
+| Confianza técnica | 4, 53, 57, 88 | Mostrar en vivo un intento rechazado. Decir que no hay auditoría y que la bóveda no se usa con plata real hasta tener una. |
 | Producto para el público real | 20, 71, 75, 79 | Decir en el pitch que la entrada sin wallet y en inglés es el próximo paso; evaluar passkeys (como Pledge) y una rampa con SINPE ya confirmada sobre Stellar. |
 | Estrategia y equipo | 25, 40, 64, 68 | Decidir el tope de un mes (contrato o web) y la relación con Trustless Work antes de presentar, y tener una frase sobre el equipo y la dedicación. |

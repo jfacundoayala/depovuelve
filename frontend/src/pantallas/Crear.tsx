@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { StrKey } from "@stellar/stellar-sdk/base";
 import {
   accion,
+  aNumero,
   aUnidad,
   duracion,
   EXPLORADOR,
@@ -10,11 +11,14 @@ import {
   huella,
   lectura,
   mensajeDeError,
+  plazoEnPalabras,
   usdc,
+  usdcExacto,
   type Config,
   type Terminos,
 } from "../stellar";
 import { HistorialDe } from "../ui/Historial";
+import { MensajeError } from "../ui/MensajeError";
 import { documentoDeEjemplo, type RolDemo } from "../dominio/demo";
 import { enColones, notaCambio, tipoDeCambio, type TipoDeCambio } from "../dominio/cambio";
 
@@ -27,8 +31,8 @@ type Plazos = { fin: string; reclamo: string; respuesta: string; mediacion: stri
 const PRESETS: Record<Unidad, Plazos> = {
   // Para recorrer un caso entero en un rato.
   minutos: { fin: "10", reclamo: "5", respuesta: "5", mediacion: "5", arbitraje: "5" },
-  // Un contrato de tres años (plazo mínimo de la Ley 7527) y la devolución en
-  // 15 días que propone el expediente 25.288.
+  // Un contrato de tres años (plazo mínimo de la Ley 7527). Los 15 días para
+  // reclamar los elegimos nosotros: ninguna ley fija un plazo de devolución.
   dias: { fin: "1095", reclamo: "15", respuesta: "10", mediacion: "30", arbitraje: "60" },
 };
 const esCuenta = (a: string) => StrKey.isValidEd25519PublicKey(a.trim());
@@ -85,6 +89,8 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
 
   const montoLeido = aUnidad(monto);
   const alquilerLeido = aUnidad(alquiler);
+  const segRespuesta = Math.round(aNumero(respuesta) * SEG[unidad]);
+  const respuestaCorta = segRespuesta > 0 && segRespuesta < 3 * SEG.dias && unidad === "dias" ? segRespuesta : undefined;
   const masDeUnMes = !!montoLeido && !!alquilerLeido && montoLeido > alquilerLeido;
 
   useEffect(() => {
@@ -130,7 +136,7 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
       return "Inquilino, conciliador y árbitro tienen que ser cuentas distintas entre sí y de la inmobiliaria y el propietario.";
     const m = aUnidad(monto);
     if (!m || m <= 0n) return "El monto no es válido.";
-    const seg = (x: string) => Math.round(Number(x.replace(",", ".")) * SEG[unidad]);
+    const seg = (x: string) => Math.round(aNumero(x) * SEG[unidad]);
     const plazos = [reclamo, respuesta, mediacion, arbitraje].map(seg);
     if (plazos.some((p) => !Number.isFinite(p) || p <= 0)) return "Revisá los plazos.";
     if (minPlazo && plazos.some((p) => p < minPlazo)) return `Cada plazo tiene que ser de al menos ${duracion(minPlazo)}.`;
@@ -224,7 +230,7 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
           "Árbitro",
           arbitro,
           setArbitro,
-          "Decide solo si la conciliación termina sin acuerdo. Lo pactan las partes en el contrato; su laudo es inapelable (Ley 7727, art. 58).",
+          "Decide solo si la conciliación termina sin acuerdo. Lo pactan las partes en el contrato; contra su laudo solo caben los recursos de nulidad y de revisión (Ley 7727, arts. 58 y 64).",
         )}
         <div className="grilla">
           <label>
@@ -232,7 +238,7 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
             <input value={alquiler} onChange={(e) => setAlquiler(e.target.value)} inputMode="decimal" />
             {tc && alquilerLeido && (
               <small>
-                {enColones(alquilerLeido, tc)}, {notaCambio(tc)}
+                {usdcExacto(alquilerLeido)} USDC, {enColones(alquilerLeido, tc)}, {notaCambio(tc)}
               </small>
             )}
           </label>
@@ -241,7 +247,7 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
             <input value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="decimal" />
             {tc && montoLeido && (
               <small>
-                {enColones(montoLeido, tc)}, {notaCambio(tc)}
+                {usdcExacto(montoLeido)} USDC, {enColones(montoLeido, tc)}, {notaCambio(tc)}
               </small>
             )}
           </label>
@@ -308,9 +314,14 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
               <input value={arbitraje} onChange={(e) => setArbitraje(e.target.value)} inputMode="decimal" />
             </label>
           </div>
+          {respuestaCorta && (
+            <p className="nota">
+              Le das {plazoEnPalabras(respuestaCorta)} al inquilino para responder un reclamo. En un alquiler real, dale al menos 3 días.
+            </p>
+          )}
           <small>
-            En días: devolución en 15 días si nadie reclama, y toda disputa cerrada antes de un año, porque las acciones
-            del alquiler prescriben en un año (art. 120, Ley 7527).
+            En días: vuelve todo si en 15 días nadie reclama. Los plazos de la disputa no pueden sumar más de un año, que es
+            lo que tardan en prescribir las acciones del alquiler (art. 120, Ley 7527).
             {minPlazo !== undefined && ` Este despliegue exige al menos ${duracion(minPlazo)} por plazo.`}
           </small>
         </fieldset>
@@ -354,14 +365,15 @@ export function Crear({ yo, alCrear, cuentasDemo }: { yo?: string; alCrear: () =
             {ocupado ? "Firmando…" : tarifa > 0n ? "2. Crear garantía" : "Crear garantía"}
           </button>
         </div>
-        {error && <p className="error" role="alert">{error}</p>}
+        <MensajeError texto={error} />
         {hecho && (
           <p className="ok" role="status">
             Garantía N.º {hecho.id} creada.{" "}
             <a href={`${EXPLORADOR}/tx/${hecho.hash}`} target="_blank" rel="noreferrer">
               Ver la transacción
             </a>
-            . Pasale el número al inquilino para que deposite desde <a href="#/garantias">Garantías</a>.
+            . Pasale al inquilino el número y tu dirección, que va a comparar antes de depositar desde{" "}
+            <a href="#/garantias">Garantías</a>.
           </p>
         )}
       </form>

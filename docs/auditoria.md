@@ -22,7 +22,7 @@ contrato:
 | A01 (alta): quien resuelve la disputa puede pasar otra dirección para cobrar la tarifa | No aplica: la tesorería es fija desde el constructor y no es un parámetro |
 | A02 (alta): no hay tope a las tarifas | Hay tope: `MAX_TARIFA`, 1.000 USDC, controlado en el constructor |
 | A06 (alta): montos `i128` sin chequeo de signo | Cada monto se controla: `monto > 0` al crear, rubros `> 0`, repartos entre 0 y lo reclamado |
-| B09 (info): no maneja el archivo del almacenamiento | Cada escritura extiende el TTL al máximo y `extender` y `extender_historial` son públicas |
+| B09 (info): no maneja el archivo del almacenamiento | Cada escritura renueva el TTL al máximo si le quedan menos de 30 días, y `extender` y `extender_historial`, que hacen lo mismo, son públicas |
 | B10 (info): se puede saltear una fase | Cada función exige su estado (`exigir`) y hay tests para cada plazo antes y después |
 
 Otros temas que aparecen seguido en el corpus y revisamos: TTL de claves de configuración
@@ -148,7 +148,7 @@ asistencia de IA y pruebas aparte de cada sospecha. No es una auditoría externa
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
-| Media | **V-01.** Con muy pocas unidades de share en circulación, depositar y retirar en ronda inflaba el precio por redondeo. En la prueba, con 58 vueltas, quien depositaba después 3.000 USDC perdía 174,48 | **Corregido:** cada cuenta tiene 0 shares o al menos 1 (`MenosDelMinimo`). Tests `nadie_infla_el_precio_con_restos_de_shares` y, para que el mínimo de uno no trabe a otro, `los_restos_de_uno_no_traban_el_retiro_de_otro` en los dos contratos |
+| Media | **V-01.** Con muy pocas unidades de share en circulación, depositar y retirar en ronda inflaba el precio por redondeo. En la prueba, con 58 vueltas, quien depositaba después 3.000 USDC perdía 174,48. Con una más, según una simulación posterior, perdía todo | **Corregido:** cada cuenta tiene 0 shares o al menos 1 (`MenosDelMinimo`). Tests `nadie_infla_el_precio_con_restos_de_shares` y, para que el mínimo de uno no trabe a otro, `los_restos_de_uno_no_traban_el_retiro_de_otro` en los dos contratos |
 | Baja | **V-02.** El test del intruso en `accrue` fallaba también por la transferencia, así que no probaba solo el permiso | **Corregido:** se agregó el caso en que el admin autorizó la transferencia pero no `accrue` |
 | Baja | **V-03.** `scripts/vault.sh` daba por bueno cualquier fallo como rechazo | **Corregido:** comprueba el motivo |
 | Baja | **V-04.** La web no decía cuánto USDC le cuesta al admin cada `accrue` | **Corregido:** lo muestra antes de firmar |
@@ -217,7 +217,7 @@ de la v2.0.0 y en los que la siguen.
 | :-- | :-- | :-- |
 | Baja | **P-01.** `retirar` a otra cuenta falla si la cuenta original no tiene línea de confianza de USDC: el token corta con error en vez de responder que no está autorizada | **Corregido:** si el token no puede confirmar el permiso, responde `CuentaCongelada`. Se cobra en la misma cuenta al recrear la línea |
 | Baja | **P-02.** `MAX_DURACION` cuenta 10 años desde cada cambio de fecha, no desde que se creó la garantía. Con prórrogas sucesivas se puede pasar | **Corregido:** la garantía guarda cuándo se creó y el tope se cuenta desde ahí |
-| Baja | **P-03.** Una propuesta de fecha no se puede cancelar, y `fin_propuesto` la sigue mostrando después del cierre | **Corregido en parte:** al cerrar se borra. Mientras está abierta no se cancela: se reemplaza con otra |
+| Baja | **P-03.** Una propuesta de fecha no se puede cancelar, y `fin_propuesto` la sigue mostrando después del cierre | **Corregido:** al cerrar se borra y, desde la v3.0.0, `cancelar_fin` la da de baja |
 | Baja | **P-04.** `validar` rechaza al puente como parte de una garantía, pero no al vault que está detrás. Lo que se le pagara al vault quedaría ahí | **Corregido:** `validar` rechaza también el vault que está detrás del puente |
 | Info | **P-05.** `extender` no renueva el recibo, el puente ni el vault | Sin cambio: lo archivado se restaura pagando la renta |
 | Info | **P-06.** El redondeo del vault puede dejar la devolución 0,0000001 USDC abajo si no hubo rendimiento | Sin cambio: el vault redondea a su favor para que nadie cobre plata ajena |
@@ -274,7 +274,7 @@ Revisión propia, con asistencia de IA, de `contracts/vault-blend`. Eran 13 test
 | Info | **B-05.** El pool de Blend tiene su propio administrador y su oráculo | Fuera de este repo: hay que elegir bien el pool, que queda fijo al desplegar |
 
 La cuenta del interés que muestra la web se comparó con la red el 21/12/2026: 10,62 % anual calculado y
-10,62 % medido entre dos lecturas separadas por 45 segundos.
+10,62 % medido entre dos lecturas separadas por 45 segundos. Es interés simple, en la red de prueba.
 
 ## 12. Librerías, accesibilidad y SEP-56 (21/12/2026)
 
@@ -319,3 +319,46 @@ cómo robar ni trabar plata. Dejó tres puntos:
 | Media, a futuro | **R-01.** Un reclamo parcial devuelve en el acto lo no reclamado. Si el depósito estuviera en Blend y el pool no tuviera plata libre, el reclamo se revierte entero, y si sigue así hasta que vence el plazo, el propietario pierde el derecho a reclamar | Hoy no puede pasar: los alquileres no van a Blend. Hay que resolverlo **antes** de conectarlos, por ejemplo guardando el reclamo aunque la devolución quede pendiente |
 | Baja | **R-02.** El vault de Blend ahora emite `deposit` y `withdraw`, como pide SEP-56, en lugar de `vault_deposito` y `vault_retiro` | A propósito. Quien lea los eventos viejos tiene que cambiar los nombres |
 | Baja | **R-03.** Si Blend rechaza, el inversor lo informa como `VaultNoResponde` y no como `VaultRechazo`, porque no conoce el código 206 | Aceptado: la operación se revierte igual, y el inversor sigue siendo el de la tarea |
+
+## 13. Segunda auditoría (21/12/2026)
+
+Con la v3.0.0 ya desplegada, tres revisores de IA que no habían escrito el código miraron por separado los contratos,
+la web y los documentos. Sigue siendo una revisión propia, no la de una firma. En los contratos no apareció ninguna
+forma de robar ni de trabar la plata de otro.
+
+### Contratos: anotado para la próxima versión
+
+Arreglarlos obliga a desplegar de nuevo, así que por ahora se avisan.
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Baja | **N-01.** El inquilino firma los términos, pero la cuenta que administra no está entre ellos. Alguien podría crear una garantía igual con otra administradora y pasarle ese número | **Avisado en la web:** antes de depositar muestra esa dirección entera y pide compararla. En el contrato, `depositar` tendría que recibirla |
+| Baja | **N-02.** `extender` no renueva nada si quedan más de 30 días, así que nadie puede renovar por adelantado | Pendiente: usar un umbral más alto. La sección 1 decía otra cosa y está corregida |
+| Info | **N-03.** Se puede cargar el token como propietario, y ese pago quedaría en el token | Error de quien carga los datos, que el inquilino ve |
+| Info | **N-04.** `retirar` acepta como destino un contrato del propio sistema | Solo perjudica a quien lo elige |
+| Info | **N-05.** El USDC que alguien mande suelto al puente se lo lleva el próximo que opera | No es plata de ninguna garantía |
+| Info | **N-06.** Si el emisor quitara USDC del contrato, faltaría para los últimos en cobrar | Propio de un token con esos poderes. No verificamos qué permisos tiene activos el emisor |
+| Info | **N-07.** `min_plazo` admite al desplegar valores que dejan el contrato inútil | Lo elige quien despliega |
+| Info | **N-08.** El vault de Blend acepta como destino al propio vault, y ese USDC queda trabado | Solo perjudica a quien lo elige |
+| Info | **N-09.** Las shares del vault de Blend no miran si una cuenta está congelada por el emisor | El cobro en USDC sí lo controla el token |
+
+### Web: corregido
+
+| | Hallazgo | Estado |
+| :-- | :-- | :-- |
+| Alta | **W-05.** Un punto decimal se borraba: `1.5` se leía como 15 | **Corregido:** el punto es de miles solo si agrupa de a tres, lo dudoso se rechaza y el botón muestra el monto que se firma |
+| Alta | **W-06.** El inquilino depositaba sin ver los plazos, la huella del contrato ni las direcciones enteras | **Corregido:** ve todo antes de firmar, y un aviso si tiene menos de 3 días para responder. Si un documento no coincide, no puede depositar |
+| Media | **W-07.** Los errores del USDC se explicaban con la tabla de la garantía, que usa los mismos números | **Corregido:** se mira qué contrato dio el error |
+| Media | **W-08.** Una transacción lenta se informaba como fallida, y se podía repetir un pago | **Corregido:** espera hasta que entra, falla o vence. Si no se sabe, lo dice y da el enlace |
+| Media | **W-09.** Se pedían más de 100 datos para armar los enlaces de la historia | **Corregido:** el enlace sale del número de operación, sin pedidos extra |
+| Media | **W-10.** Si Horizon no respondía, la web decía que la cuenta no existía | **Corregido:** avisa del corte y deja probar de nuevo |
+| Media | **W-11.** Solo se veían las últimas 40 garantías | **Corregido:** se pueden buscar las anteriores |
+| Media | **W-12.** Los procesos de GitHub usaban código externo sin versión fija, y el que corre `npm` podía publicar | **Corregido:** todo fijado por huella, y solo el último paso publica |
+| Baja | **W-13.** Doce detalles: configuración fallida que quedaba guardada, garantía vencida que ofrecía depositar, lista que no se actualizaba sola, pérdidas que no se mostraban, pruebas repetidas, política de contenido y textos | **Corregidos** |
+| Media | **W-14.** Con dos garantías sin depositar, el permiso de USDC gastado en una seguía figurando en la otra: el paso 1 quedaba apagado y el depósito fallaba hasta recargar | **Corregido:** el permiso se relee en cada actualización |
+
+### Documentos: corregido
+
+Los 15 días no están en el articulado del 25.288; el laudo admite nulidad y revisión; faltaban la prórroga automática de la
+Ley 7527 y el costo del arbitraje; y no está resuelto si DepoVuelve debe inscribirse ante la SUGEF. Todo está en
+[costa-rica.md](costa-rica.md) y en el [plan de negocio](negocio.md), que ahora tiene costos.

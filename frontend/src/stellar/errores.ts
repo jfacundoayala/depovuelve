@@ -1,4 +1,6 @@
 // Los errores de los contratos y de la billetera, en palabras.
+import { ErrorDeContrato, NoEntro, SinConfirmar } from "./envio";
+import { USDC_BLEND_ID, USDC_ID } from "./config";
 
 const ERRORES: Record<number, string> = {
   1: "El monto no es válido.",
@@ -41,7 +43,25 @@ const ERRORES: Record<number, string> = {
   208: "Ese permiso vence en una fecha que ya pasó.",
 };
 
+/**
+ * Los errores del token USDC usan los mismos números que los de la garantía,
+ * con otro significado: hay que mirar qué contrato lo dio.
+ */
+const ERRORES_TOKEN: Record<number, string> = {
+  6: "La cuenta que tiene que recibir el USDC no existe en Testnet.",
+  8: "El monto no puede ser negativo.",
+  9: "Falta aprobar al contrato por el monto, o el permiso venció (paso 1).",
+  10: "No te alcanza el saldo de USDC.",
+  11: "El emisor del USDC tiene congelada esa cuenta.",
+  13: "La cuenta todavía no acepta USDC.",
+};
+
+const esToken = (id?: string) => id === USDC_ID || id === USDC_BLEND_ID;
+
 export function mensajeDeError(e: unknown): string {
+  if (e instanceof SinConfirmar)
+    return `No pudimos confirmar si la transacción entró. No la repitas todavía: puede haberse hecho. Fijate cómo terminó: ${e.hash}`;
+  if (e instanceof NoEntro) return e.message;
   const texto =
     e instanceof Error
       ? e.message
@@ -50,12 +70,21 @@ export function mensajeDeError(e: unknown): string {
         : String(e);
   if (!texto || texto === "[object Object]") return "La wallet no respondió. Revisá que esté desbloqueada.";
   const m = texto.match(/Error\(Contract, #(\d+)\)/);
-  if (m && ERRORES[Number(m[1])]) return ERRORES[Number(m[1])];
+  if (m) {
+    const n = Number(m[1]);
+    // Desde 101 los números son de los vaults, aunque el error haya nacido en el token.
+    const tabla = n < 100 && e instanceof ErrorDeContrato && esToken(e.origen) ? ERRORES_TOKEN : ERRORES;
+    return tabla[n] ?? `El contrato rechazó la operación (error ${m[1]}). Tu plata no se movió.`;
+  }
+  if (/failed to fetch|networkerror|network error|load failed|timeout|ECONN|\b50[234]\b/i.test(texto))
+    return "No pudimos conectarnos con la red de Stellar. Revisá tu conexión y probá de nuevo.";
   if (/reject|declin|cancel|denied/i.test(texto)) return "Cancelaste la firma en la wallet.";
-  if (/trustline|Error\(Contract, #13\)/i.test(texto)) return "Tu cuenta todavía no acepta USDC.";
-  if (/balance|underfunded|insufficient|resulting balance/i.test(texto)) return "No te alcanza el saldo.";
+  if (/trustline/i.test(texto)) return "Tu cuenta todavía no acepta USDC.";
+  if (/balance|underfunded|insufficient/i.test(texto)) return "No te alcanza el saldo.";
   if (/allowance/i.test(texto)) return "Falta aprobar al contrato por el monto (paso 1).";
   if (/not found|404/i.test(texto) && /account/i.test(texto))
     return "Tu cuenta no existe en Testnet. Activala con Friendbot primero.";
+  // Los mensajes propios ya están escritos para la persona.
+  if (/^(La red|La transacción|Horizon|Friendbot|Stellar Expert|El DEX) /.test(texto)) return texto;
   return "Algo salió mal. " + texto.slice(0, 160);
 }

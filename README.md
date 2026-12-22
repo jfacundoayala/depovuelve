@@ -99,13 +99,13 @@ Qué cambiaría con un protocolo real detrás, en [docs/teoria.md](docs/teoria.m
 - **APY estimado:** toma cada `accrue` como un mes y repite ese ritmo un año, `precio^(12 / accrues) - 1`. Con `accrue(5)` da 79,59 %. Es un supuesto para la simulación, no un rendimiento observado.
 - **Sin auditoría externa.** Hay una [revisión propia](docs/auditoria.md) y un [modelo de amenazas](docs/amenazas.md).
 
-## El mismo vault, con interés de verdad
+## El mismo vault, con interés de un mercado
 
-Hay un segundo vault, [`vault-blend`](contracts/vault-blend/src/lib.rs), que presta los USDC en [Blend](https://www.blend.capital/), un mercado de préstamos de Stellar. No tiene admin ni `accrue`: el interés lo pagan los que piden prestado, y la share sube sola. El contrato inversor es el mismo, sin cambiarle una línea.
+Hay un segundo vault, [`vault-blend`](contracts/vault-blend/src/lib.rs), que presta los USDC en [Blend](https://www.blend.capital/), un mercado de préstamos de Stellar. No tiene admin ni `accrue`: el interés lo pagan los que piden prestado, y la share sube sola. Corre en Testnet, con el USDC de prueba de Blend, que no es el de Circle ni vale plata. El contrato inversor es el mismo, sin cambiarle una línea.
 
 <p align="center"><img src="docs/img/blend.png" alt="Pantalla de Blend: el precio de una share con diez decimales, el interés anual de hoy y cuánto hay depositado en el pool" width="100%" /></p>
 
-**[Verlo en vivo](https://jfacundoayala.github.io/depovuelve/#/blend).** El interés cambia con los préstamos: el 21/12/2026 lo medimos en 10,62 % anual, comparando dos lecturas de la red.
+**[Verlo en vivo](https://jfacundoayala.github.io/depovuelve/#/blend).** El interés cambia con los préstamos: el 21/12/2026 dio 10,62 % anual simple, extrapolado de dos lecturas separadas por 45 segundos. No dice cuánto rendiría en la red principal.
 
 | | |
 | :-- | :-- |
@@ -151,7 +151,7 @@ bash scripts/blend.sh desplegar    # el vault que presta en Blend y su inversor
 
 ## La garantía del alquiler
 
-El proyecto del que sale el vault, hecho en la semana 4: el depósito de un alquiler en Costa Rica, guardado en un contrato. El inquilino deposita en el contrato y el dinero solo sale por las reglas que firmaron todos: si nadie reclama en 15 días, vuelve entero. Para descontar algo hay que reclamarlo por rubro, con prueba.
+El proyecto del que sale el vault, hecho en la semana 4: el depósito de un alquiler en Costa Rica, guardado en un contrato. El inquilino deposita en el contrato y el dinero solo sale por las reglas que firmaron todos: si nadie reclama en el plazo firmado, 15 días por defecto, vuelve entero. Para descontar algo hay que reclamarlo por rubro, con prueba.
 
 <p align="center"><img src="docs/img/transparencia.png" alt="Página Transparencia: saldo del contrato, totales y control de que las cuentas cierran" width="100%" /></p>
 

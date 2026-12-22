@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   contrato:
-    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@6b16426dd3a61715ddddf83a2df322a6371fe071 # v28.1.0
     with:
       release_name: ${{ inputs.release_name }}
       release_description: "Release de ${{ inputs.paquete }}"
@@ -61,4 +61,4 @@ jobs:
             '{repository:$repository, commitHash:$commitHash, jobId:$jobId, runId:$runId, contractHash:$contractHash, packageName:$packageName}')
           echo "$JSON"
           curl -sS -X POST "https://api.stellar.expert/explorer/testnet/contract-validation/match" \
-            -H "Content-Type: application/json" -d "$JSON" --max-time 30 || true
+            -H "Content-Type: application/json" -d "$JSON" --max-time 30 || echo "::warning::stellar.expert no recibió el aviso: correr «Avisar a Testnet» a mano"
