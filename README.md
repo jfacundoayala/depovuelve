@@ -113,7 +113,7 @@ Hay un segundo vault, [`vault-blend`](contracts/vault-blend/src/lib.rs), que pre
 | Su inversor | [`CCKNBUISV3E63EKW3FJBV4M6BBHZAGS34EZ2K2EM4HGO6X6PO64NB4EW`](https://stellar.expert/explorer/testnet/contract/CCKNBUISV3E63EKW3FJBV4M6BBHZAGS34EZ2K2EM4HGO6X6PO64NB4EW) |
 | Pool de Blend | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
 
-El vault y su inversor figuran verificados en Stellar Expert: su `.wasm`, el archivo compilado que corre en la red, lo compiló GitHub Actions desde este repo. Los 22 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet.
+El vault y su inversor figuran verificados en Stellar Expert: su `.wasm`, el archivo compilado que corre en la red, lo compiló GitHub Actions desde este repo. Los 27 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet.
 
 Sigue los dos estándares de Stellar para esto: las shares son un token [SEP-41](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md) y el vault habla [SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md), así que otra app lo puede usar sin código a medida. En la web se puede retirar todo o una parte.
 
@@ -159,7 +159,7 @@ La web, con Node.js 22:
 cd frontend && npm install && npm run dev
 ```
 
-Los 113 tests de los contratos, con Docker. Seis arman decenas o cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
+Los 136 tests de los contratos, con Docker. Seis arman decenas o cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
 
 ```bash
 bash scripts/contratos.sh test
