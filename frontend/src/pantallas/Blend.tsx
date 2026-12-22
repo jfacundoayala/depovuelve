@@ -2,20 +2,22 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BLEND, blend, reparto100, sharesA, sharesParaCobrar, valorA, type EstadoBlend, type Pool } from "../dominio/blend";
 import { centavos, type Posicion } from "../dominio/vault";
 import { Ciudad } from "../ui/Ciudad";
-import { PrecioVivo, usePool, useTasaViva } from "../ui/PrecioVivo";
+import { ConTasa, PrecioVivo, tasaAhora, usePool } from "../ui/PrecioVivo";
+import { Filas } from "../ui/Filas";
 import { MensajeError } from "../ui/MensajeError";
 import { ListaPestanas, Panel, Pestana, Pestanas } from "../ui/pestanas";
-import { EXPLORADOR, aUnidad, corta, mensajeDeError, usdc } from "../stellar";
+import { EXPLORADOR, aUnidad, alcanzanXlm, corta, cuenta, enPrueba, mensajeDeError, porciento, usdc } from "../stellar";
 
 type Props = { yo?: string; version: number; alCambiar: () => void; alProbar?: () => void };
-type Mio = { posicion: Posicion; saldo: bigint };
+/** `de`: la cuenta de la que son esos números. */
+type Mio = { de: string; posicion: Posicion; saldo: bigint };
 
 /** Lo que se compra de una vez para probar: el USDC de Blend es escaso en el DEX. */
 const COMPRA = "10";
 const CADA_MS = 15_000;
 
+const enXlm = (n: number) => Math.round(n).toLocaleString("es-AR");
 const n2 = (n: number) => n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const porciento = (n: number) => `${n2(n * 100)} %`;
 
 const DIFERENCIAS = [
   ["Quién paga el interés", "El admin", "Los que piden prestado en Blend"],
@@ -32,17 +34,11 @@ const RIESGOS = [
   ["Alguien quiere tomar el control", "El vault no tiene admin. Nadie puede pausarlo, cambiarlo ni mover tus shares. El pool de Blend sí tiene reglas propias."],
 ];
 
-function Filas({ filas }: { filas: [string, string][] }) {
-  return (
-    <dl className="mt-4 block! text-base!">
-      {filas.map(([que, cuanto]) => (
-        <div key={que} className="flex justify-between gap-3 border-t border-linea py-2.5">
-          <dt>{que}</dt>
-          <dd className="font-semibold tabular-nums">{cuanto}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+/** Lo que vale una posición a esa tasa y lo que ganó. Sin tasa, lo último que dijo el contrato. */
+function cuentas(p: Posicion, tasa: number | undefined) {
+  const valor = tasa ? valorA(p.shares, tasa) : p.valor;
+  // El contrato redondea la última cifra a su favor: recién invertido no se lee como una pérdida.
+  return { valor, ganancia: valor > p.invertido ? valor - p.invertido : 0n };
 }
 
 /** De 100 USDC en el pool a lo que cobra quien deposita, con los números de este momento. */
@@ -78,19 +74,29 @@ function Reparto({ pool }: { pool: Pool }) {
 /** El vault con rendimiento real: presta los USDC en Blend y la share sube sola. */
 export function Blend({ yo, version, alCambiar, alProbar }: Props) {
   const pool = usePool(version);
-  const tasa = useTasaViva(pool);
-  const [mio, setMio] = useState<Mio>();
+  const [leido, setLeido] = useState<Mio>();
+  // Al cambiar de cuenta, lo de la anterior no se muestra ni se usa.
+  const mio = leido?.de === yo ? leido : undefined;
   const [estado, setEstado] = useState<EstadoBlend>();
-  const [xlm, setXlm] = useState<number>();
+  /** Lo que cuesta la compra y los XLM que la cuenta puede gastar. Cada dato puede faltar. */
+  const [compra, setCompra] = useState<{ cuesta?: number; libres?: number }>({});
   const [monto, setMonto] = useState(COMPRA);
   const [aCobrar, setACobrar] = useState("");
   const [ocupado, setOcupado] = useState<"comprar" | "invertir" | "retirar">();
   const [error, setError] = useState<string>();
+  /** Aparte de `error`: se borra sola cuando la lectura se recupera. */
+  const [errorLectura, setErrorLectura] = useState<string>();
   const [hecho, setHecho] = useState<{ texto: string; hash: string }>();
 
   const cargar = useCallback(async () => {
     const [estado, posicion, saldo] = await Promise.all([blend.estado(), yo ? blend.posicion(yo) : undefined, yo ? blend.saldo(yo) : 0n]);
-    return { estado, mio: posicion && { posicion, saldo } };
+    return { estado, mio: yo && posicion ? { de: yo, posicion, saldo } : undefined };
+  }, [yo]);
+
+  useEffect(() => {
+    setError(undefined);
+    setErrorLectura(undefined);
+    setHecho(undefined);
   }, [yo]);
 
   useEffect(() => {
@@ -100,9 +106,10 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
         .then((d) => {
           if (!vivo) return;
           setEstado(d.estado);
-          setMio(d.mio);
+          setLeido(d.mio);
+          setErrorLectura(undefined);
         })
-        .catch((e) => vivo && avisar && setError(mensajeDeError(e)));
+        .catch((e) => vivo && avisar && setErrorLectura(mensajeDeError(e)));
     void pedir(true);
     const reloj = setInterval(() => void pedir(false), CADA_MS);
     return () => {
@@ -113,16 +120,19 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
 
   const sinSaldo = mio?.saldo === 0n;
   useEffect(() => {
-    if (!sinSaldo) return;
+    setCompra({});
+    if (!sinSaldo || !yo) return;
     let vivo = true;
-    blend
-      .cotizar(COMPRA)
-      .then((x) => vivo && setXlm(x))
-      .catch(() => undefined);
+    const sumar = (x: { cuesta?: number; libres?: number }) => vivo && setCompra((antes) => ({ ...antes, ...x }));
+    blend.cotizar(COMPRA).then((cuesta) => sumar({ cuesta })).catch(() => undefined);
+    // Una cuenta que todavía no existe recibe XLM de Friendbot al comprar.
+    cuenta(yo).then((c) => sumar({ libres: c.existe ? c.xlmLibre : undefined })).catch(() => undefined);
     return () => {
       vivo = false;
     };
-  }, [sinSaldo]);
+  }, [sinSaldo, yo, version]);
+  const { cuesta, libres } = compra;
+  const faltanXlm = cuesta !== undefined && libres !== undefined && !alcanzanXlm(libres, cuesta);
 
   async function hacer(que: NonNullable<typeof ocupado>, f: () => Promise<{ hash: string }>, texto: string) {
     setOcupado(que);
@@ -141,9 +151,6 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
 
   const p = mio?.posicion;
   const invirtio = !!p && p.shares > 0n;
-  const valor = p ? (tasa ? valorA(p.shares, tasa) : p.valor) : 0n;
-  // El contrato redondea la última cifra a su favor: recién invertido no se lee como una pérdida.
-  const ganancia = p && valor > p.invertido ? valor - p.invertido : 0n;
   const aInvertir = aUnidad(monto);
 
   function invertir(e: FormEvent) {
@@ -155,9 +162,9 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
 
   function retirarParte(e: FormEvent) {
     e.preventDefault();
-    if (!yo || !p || !tasa) return;
+    if (!yo || !p || !pool) return;
     const cuanto = aUnidad(aCobrar);
-    const shares = sharesParaCobrar(cuanto, p.shares, tasa);
+    const shares = sharesParaCobrar(cuanto, p.shares, tasaAhora(pool));
     if (typeof shares === "string") return setError(shares);
     void hacer("retirar", () => blend.retirar(yo, shares), `Retiraste ${usdc(cuanto!)} USDC de Blend.`).then(() => setACobrar(""));
   }
@@ -175,12 +182,18 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
       <button
         type="button"
         className="mt-4 w-full"
-        disabled={!!ocupado}
+        disabled={!!ocupado || faltanXlm}
         onClick={() => yo && void hacer("comprar", () => blend.comprar(yo, COMPRA), `Ya tenés ${COMPRA} USDC de Blend.`)}
       >
         {ocupado === "comprar" ? "Cambiando…" : `Cambiar XLM por ${COMPRA} USDC`}
       </button>
-      {xlm !== undefined && <p className="mt-3 text-[0.95rem] text-suave">Hoy cuesta unos {Math.round(xlm).toLocaleString("es-AR")} XLM.</p>}
+      {cuesta !== undefined && (
+        <p className="mt-3 text-[0.95rem] text-suave">
+          Hoy cuesta unos {enXlm(cuesta)} XLM.
+          {faltanXlm &&
+            ` No te alcanzan: tenés ${enXlm(libres)} libres. ${enPrueba() ? "Para seguir probando, elegí «Empezar de cero» en el menú «Prueba»." : "Sumá XLM de prueba o usá otra cuenta."}`}
+        </p>
+      )}
     </>
   );
 
@@ -194,16 +207,18 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
               {invirtio ? (
                 <>
                   <h1 className="text-xl! font-normal! tracking-normal! text-[#d5e2e4]">Tu plata, prestada en Blend</h1>
-                  <p className="cifra-grande mt-3 -ml-1 text-[clamp(3rem,9vw,6.6rem)]">{usdc(valor, 7)}</p>
+                  <p className="cifra-grande mt-3 -ml-1 text-[clamp(3rem,9vw,6.6rem)]">
+                    <ConTasa pool={pool}>{(tasa) => usdc(cuentas(p, tasa).valor, 7)}</ConTasa>
+                  </p>
                   <p className="mt-5 max-w-[38ch] text-xl text-[#d5e2e4]">
-                    Pusiste {usdc(p.invertido)} USDC y ganaste <strong className="font-semibold text-luz tabular-nums">{usdc(ganancia, 7)}</strong>. Sube solo, sin que nadie toque nada.
+                    Pusiste {usdc(p.invertido)} USDC y ganaste <strong className="font-semibold text-luz tabular-nums"><ConTasa pool={pool}>{(tasa) => usdc(cuentas(p, tasa).ganancia, 7)}</ConTasa></strong>. Sube solo, sin que nadie toque nada.
                   </p>
                 </>
               ) : (
                 <>
                   <h1 className="cifra-grande text-[clamp(2.7rem,5.4vw,4.6rem)]! leading-[1]! tracking-[-0.05em]!">El interés lo paga quien pide prestado</h1>
                   <p className="mt-6 max-w-[46ch] text-xl text-[#d5e2e4]">
-                    Este vault presta tus USDC en Blend, un mercado de préstamos de Stellar. No hay admin ni meses simulados: mirá subir la share.
+                    Este vault presta tus USDC en Blend, un mercado de préstamos de Stellar. Nadie suma el interés a mano: mirá subir la share.
                   </p>
                   <p className="mt-9">
                     <span className="block text-[#d5e2e4]">Una share vale ahora</span>
@@ -223,7 +238,7 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
                   </button>
                 </>
               ) : !mio ? (
-                <p className="min-h-[18rem]">{error ?? "Leyendo tu posición…"}</p>
+                <p className="min-h-[18rem]">{errorLectura ?? "Leyendo tu posición…"}</p>
               ) : (
                 <Pestanas defaultValue="invertir">
                   <ListaPestanas aria-label="Qué querés hacer">
@@ -255,13 +270,18 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
                   <Panel value="retirar">
                     {invirtio ? (
                       <>
-                        <Filas filas={[["Tenés", `${usdc(p.shares, 4)} shares`], ["Valen", `${usdc(valor, 7)} USDC`], ["De ganancia", `${usdc(ganancia, 7)} USDC`]]} />
+                        <ConTasa pool={pool}>
+                          {(tasa) => {
+                            const { valor, ganancia } = cuentas(p, tasa);
+                            return <Filas filas={[["Tenés", `${usdc(p.shares, 4)} shares`], ["Valen", `${usdc(valor, 7)} USDC`], ["De ganancia", `${usdc(ganancia, 7)} USDC`]]} />;
+                          }}
+                        </ConTasa>
                         <form onSubmit={retirarParte}>
                           <label>
                             Sacar una parte, en USDC
                             <input className="font-semibold tabular-nums" value={aCobrar} onChange={(e) => setACobrar(e.target.value)} inputMode="decimal" placeholder="Por ejemplo, 3" />
                           </label>
-                          <button className="mt-3 w-full" disabled={!!ocupado || !aCobrar || !tasa}>
+                          <button className="mt-3 w-full" disabled={!!ocupado || !aCobrar || !pool}>
                             Retirar esa parte
                           </button>
                         </form>
@@ -289,7 +309,7 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
                     </a>
                   </p>
                 )}
-                {(mio || !yo) && <MensajeError texto={error} clase="error mt-4" />}
+                {(mio || !yo) && <MensajeError texto={error ?? errorLectura} clase="error mt-4" />}
               </div>
             </div>
           </div>
