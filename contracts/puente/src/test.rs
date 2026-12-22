@@ -4,7 +4,10 @@ use super::*;
 use depovuelve_vault::{Vault as VaultReal, VaultClient as VaultRealClient};
 use garantia_usdc::{Concepto, GarantiaContract, GarantiaContractClient, Plazos, Rubro, Terminos};
 use soroban_sdk::{
-    testutils::{Address as _, EnvTestConfig, Ledger},
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _, EnvTestConfig, Ledger,
+    },
     token::StellarAssetClient,
     BytesN, Vec,
 };
@@ -19,6 +22,8 @@ const TARIFA: i128 = 30 * USDC;
 const DIA: u64 = 24 * 60 * 60;
 const INICIO: u64 = 1_800_000_000;
 const FIN: u64 = INICIO + 365 * DIA;
+/// Un día en ledgers de ~5 s.
+const DIA_EN_LEDGERS: u32 = 17_280;
 
 /// La garantía, el puente y el vault de verdad, conectados.
 pub(crate) struct T<'a> {
@@ -249,4 +254,132 @@ fn ni_el_puente_ni_el_vault_pueden_ser_parte_de_una_garantia() {
             Err(Ok(garantia_usdc::Error::CuentaInvalida))
         );
     }
+}
+
+/// Deposita en el puente como lo hace la garantía: primero transfiere y después
+/// pide las cuotas.
+fn deposita(t: &T, de: &Address, monto: i128) -> i128 {
+    t.usdc.transfer(de, &t.p.address, &monto);
+    t.p.depositar(de, &monto)
+}
+
+/// Los ledgers que le quedan a las cuotas de una cuenta antes de archivarse.
+fn vida_de_las_cuotas(t: &T, cuenta: &Address) -> u32 {
+    let key = DataKey::Cuotas(cuenta.clone());
+    t.env
+        .as_contract(&t.p.address, || t.env.storage().persistent().get_ttl(&key))
+}
+
+/// Lo mismo para la instancia, donde están el vault y el token.
+fn vida_de_la_instancia(t: &T) -> u32 {
+    t.env
+        .as_contract(&t.p.address, || t.env.storage().instance().get_ttl())
+}
+
+fn tiene_entrada(t: &T, cuenta: &Address) -> bool {
+    let key = DataKey::Cuotas(cuenta.clone());
+    t.env
+        .as_contract(&t.p.address, || t.env.storage().persistent().has(&key))
+}
+
+fn pasan(t: &T, ledgers: u32) {
+    t.env.ledger().with_mut(|l| l.sequence_number += ledgers);
+}
+
+#[test]
+fn depositar_y_retirar_renuevan_las_cuotas_y_la_instancia_solo_si_quedan_menos_de_30_dias() {
+    let t = setup();
+    let max = t.env.storage().max_ttl();
+    // Recién desplegado y sin usar, la instancia ya vive el máximo.
+    assert_eq!(vida_de_la_instancia(&t), max);
+    deposita(&t, &t.inquilino, 100 * USDC);
+    deposita(&t, &t.inmobiliaria, 100 * USDC);
+    assert_eq!(vida_de_las_cuotas(&t, &t.inquilino), max);
+
+    // Con 31 días por delante no hace falta: no se paga una renovación de más.
+    pasan(&t, max - 31 * DIA_EN_LEDGERS);
+    deposita(&t, &t.inquilino, USDC);
+    assert_eq!(vida_de_las_cuotas(&t, &t.inquilino), 31 * DIA_EN_LEDGERS);
+    assert_eq!(vida_de_la_instancia(&t), 31 * DIA_EN_LEDGERS);
+
+    // Con 29, las cuotas de quien deposita y la instancia vuelven al máximo.
+    pasan(&t, 2 * DIA_EN_LEDGERS);
+    deposita(&t, &t.inquilino, USDC);
+    assert_eq!(vida_de_las_cuotas(&t, &t.inquilino), max);
+    assert_eq!(vida_de_la_instancia(&t), max);
+
+    // Las de la otra cuenta siguen como estaban hasta que retira una parte.
+    assert_eq!(vida_de_las_cuotas(&t, &t.inmobiliaria), 29 * DIA_EN_LEDGERS);
+    t.p.retirar(&t.inmobiliaria, &(40 * USDC));
+    assert_eq!(vida_de_las_cuotas(&t, &t.inmobiliaria), max);
+    assert_eq!(t.p.cuotas_de(&t.inmobiliaria), 60 * USDC);
+}
+
+#[test]
+fn al_cerrar_la_ultima_garantia_la_entrada_de_cuotas_se_borra() {
+    let t = setup();
+    let max = t.env.storage().max_ttl();
+    let (a, b) = (activa(&t, MONTO), activa(&t, MONTO));
+    deposita(&t, &t.inmobiliaria, 100 * USDC);
+    pasan(&t, max - 29 * DIA_EN_LEDGERS);
+
+    // Mientras quede una garantía abierta, la entrada sigue.
+    t.g.liberar(&a);
+    assert_eq!(t.p.cuotas_de(&t.g.address), MONTO);
+    assert_eq!(vida_de_las_cuotas(&t, &t.g.address), max);
+
+    // Con la última no queda una entrada en cero pagando alquiler.
+    pasan(&t, max - 29 * DIA_EN_LEDGERS);
+    t.g.liberar(&b);
+    assert!(!tiene_entrada(&t, &t.g.address));
+    // Aunque no quedaron cuotas que renovar, la instancia se renueva igual.
+    assert_eq!(vida_de_la_instancia(&t), max);
+    // Borrar las de la garantía no toca las de otra cuenta.
+    assert!(tiene_entrada(&t, &t.inmobiliaria));
+    assert_eq!(t.p.cuotas_de(&t.inmobiliaria), 100 * USDC);
+}
+
+#[test]
+fn las_cuotas_de_una_cuenta_no_se_pisan_con_las_de_otra() {
+    let t = setup();
+    assert_eq!(deposita(&t, &t.inquilino, 100 * USDC), 100 * USDC);
+    // La share pasa a valer 1,25: los depósitos que siguen reciben menos cuotas.
+    t.v.accrue(&25);
+    assert_eq!(deposita(&t, &t.inmobiliaria, 100 * USDC), 80 * USDC);
+    assert_eq!(t.p.cuotas_de(&t.inquilino), 100 * USDC);
+    assert_eq!(t.p.cuotas_de(&t.inmobiliaria), 80 * USDC);
+
+    // Otro depósito se suma a lo que la cuenta ya tenía, y solo a ella.
+    assert_eq!(deposita(&t, &t.inquilino, 50 * USDC), 40 * USDC);
+    assert_eq!(t.p.cuotas_de(&t.inquilino), 140 * USDC);
+    assert_eq!(t.p.cuotas_de(&t.inmobiliaria), 80 * USDC);
+
+    // Nadie retira más que las suyas, aunque el puente tenga más en el vault.
+    assert_eq!(
+        t.p.try_retirar(&t.inmobiliaria, &(80 * USDC + 1)),
+        Err(Ok(Error::CuotasInvalidas))
+    );
+    assert_eq!(t.p.retirar(&t.inmobiliaria, &(80 * USDC)), 100 * USDC);
+    assert_eq!(t.p.cuotas_de(&t.inmobiliaria), 0);
+    assert_eq!(t.p.cuotas_de(&t.inquilino), 140 * USDC);
+    assert_eq!(t.p.retirar(&t.inquilino, &(140 * USDC)), 175 * USDC);
+    // Salieron todos y la semilla sigue en el vault.
+    assert_eq!(t.v.shares_de(&t.p.address), USDC);
+}
+
+/// Un alquiler largo en el que nadie toca nada: el depósito alcanza para todo
+/// el plazo máximo, y al final la garantía todavía cobra con su rendimiento.
+#[test]
+fn las_cuotas_que_nadie_toca_se_conservan_hasta_el_ultimo_ledger() {
+    let t = setup();
+    let id = activa(&t, MONTO);
+    t.v.accrue(&5);
+
+    pasan(&t, t.env.storage().max_ttl() - 1);
+    assert_eq!(vida_de_las_cuotas(&t, &t.g.address), 1);
+    assert_eq!(vida_de_la_instancia(&t), 1);
+    assert_eq!(t.p.cuotas_de(&t.g.address), MONTO);
+    t.g.liberar(&id);
+    assert_eq!(t.usdc.balance(&t.inquilino), 5_050 * USDC);
+    assert_eq!(t.usdc.balance(&t.p.address), 0);
 }
