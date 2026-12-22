@@ -94,7 +94,7 @@ export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
               </span>
             )}
           </span>
-          <HistorialDe cuenta={yo} titulo="Tu historial" />
+          <HistorialDe cuenta={yo} titulo="Tu historial" version={version} />
           {(datos.usdc ?? 0n) === 0n && (
             <a href="https://faucet.circle.com/" target="_blank" rel="noreferrer">
               Pedir USDC de prueba a Circle (red Stellar)
