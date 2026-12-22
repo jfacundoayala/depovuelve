@@ -2,7 +2,7 @@
 // contrato de siempre; lo que cambia es de dónde sale el interés.
 import { Asset, Contract } from "@stellar/stellar-sdk/base";
 import ids from "../blend.json";
-import { PASSPHRASE, arg, comprarActivo, enviarSoroban, leer, precioEnXlm } from "../stellar";
+import { PASSPHRASE, arg, comprarActivo, enviarSoroban, leer, precioEnXlm, sinLineaEsCero } from "../stellar";
 import type { Posicion } from "./vault";
 
 export const BLEND = ids;
@@ -110,8 +110,7 @@ export const blend = {
   },
   estado: () => leer<EstadoBlend>(BLEND.vault, "estado"),
   posicion: (de: string) => leer<Posicion>(BLEND.inversor, "posicion", arg.direccion(de)),
-  /** Una cuenta que nunca tuvo este USDC no tiene saldo para leer. */
-  saldo: (de: string) => leer<bigint>(TOKEN, "balance", arg.direccion(de)).catch(() => 0n),
+  saldo: (de: string) => leer<bigint>(TOKEN, "balance", arg.direccion(de)).catch(sinLineaEsCero),
   /** Cuántos XLM de prueba cuesta hoy ese USDC en el DEX. */
   cotizar: (monto: string) => precioEnXlm(USDC_BLEND, monto),
   comprar: (quien: string, monto: string) => comprarActivo(quien, USDC_BLEND, monto),
