@@ -55,7 +55,8 @@ export function aMovimiento(
     case "retirado":
       return { ...base, monto: -(datos.monto as bigint), cuenta: datos.destino as string };
     case "pago_retenido":
-      return { ...base, cuenta: nativo(1) as string, motivo: `Retenido ${usdc(datos.monto as bigint)} USDC` };
+      // Desde la v3.1.0 el evento trae el número de garantía antes de la cuenta.
+      return { ...base, garantia, cuenta: (garantia === undefined ? nativo(1) : nativo(2)) as string, motivo: `Retenido ${usdc(datos.monto as bigint)} USDC` };
     case "reclamo": {
       const rubros = rubrosNativos(datos.rubros);
       const detalle = rubros.length
@@ -119,7 +120,7 @@ async function historiaExpert<T>(contrato: string, leerEvento: LeerEvento<T>): P
   const registros: RegistroExpert[] = [];
   let url = `${API_EXPERT}/contract/${contrato}/events?order=desc&limit=${POR_PAGINA}`;
   for (let i = 0; i < PAGINAS_EXPERT; i++) {
-    const r = await fetch(url);
+    const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!r.ok) throw new Error(`Stellar Expert respondió ${r.status}`);
     const j = (await r.json()) as { _links: { next?: { href: string } }; _embedded: { records: RegistroExpert[] } };
     registros.push(...j._embedded.records);
