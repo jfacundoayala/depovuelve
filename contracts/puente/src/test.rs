@@ -96,9 +96,15 @@ fn h(t: &T, n: u8) -> BytesN<32> {
 
 /// Crea una garantía y la deposita: la plata termina en el vault.
 pub(crate) fn activa(t: &T, monto: i128) -> u64 {
+    activa_eligiendo(t, monto, true)
+}
+
+/// Lo mismo, eligiendo si el depósito se invierte o queda en la garantía.
+pub(crate) fn activa_eligiendo(t: &T, monto: i128, invertir: bool) -> u64 {
     let terminos = Terminos {
         propietario: t.propietario.clone(),
         inquilino: t.inquilino.clone(),
+        invertir,
         mediador: t.conciliador.clone(),
         arbitro: t.arbitro.clone(),
         monto,
@@ -224,6 +230,7 @@ fn ni_el_puente_ni_el_vault_pueden_ser_parte_de_una_garantia() {
         let terminos = Terminos {
             propietario: interna.clone(),
             inquilino: t.inquilino.clone(),
+            invertir: true,
             mediador: t.conciliador.clone(),
             arbitro: t.arbitro.clone(),
             monto: MONTO,
