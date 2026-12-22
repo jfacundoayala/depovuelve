@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { blend, conDecimales, tasaEn, type Pool } from "../dominio/blend";
 
 /** Cada cuánto se vuelve a preguntar a la red. Entre medio, se sigue la cuenta de Blend. */
@@ -27,8 +27,15 @@ export function usePool(version = 0): Pool | null | undefined {
 /** Diferencia entre este reloj y el de la red. Se fija una vez: si no, el precio saltaría en cada lectura. */
 let desfase: number | undefined;
 
-/** Lo que vale una share ahora, con 12 decimales. */
-export function useTasaViva(pool: Pool | null | undefined): number | undefined {
+/** Lo que vale una share en este instante, con 12 decimales. */
+export function tasaAhora(pool: Pool): number {
+  const ahora = Date.now() / 1000;
+  desfase ??= ahora - pool.hora;
+  return tasaEn(pool, ahora - desfase);
+}
+
+/** Lo mismo, pero siguiendo. */
+function useTasaViva(pool: Pool | null | undefined): number | undefined {
   const [, latir] = useState(0);
   useEffect(() => {
     if (!pool) return;
@@ -36,10 +43,12 @@ export function useTasaViva(pool: Pool | null | undefined): number | undefined {
     const reloj = setInterval(() => latir((n) => n + 1), calmo ? 5_000 : 80);
     return () => clearInterval(reloj);
   }, [pool]);
-  if (!pool) return undefined;
-  const ahora = Date.now() / 1000;
-  desfase ??= ahora - pool.hora;
-  return tasaEn(pool, ahora - desfase);
+  return pool ? tasaAhora(pool) : undefined;
+}
+
+/** Un número que corre con la tasa. Va aparte para que solo él se redibuje, y no la pantalla entera. */
+export function ConTasa({ pool, children }: { pool: Pool | null | undefined; children: (tasa: number | undefined) => ReactNode }) {
+  return <>{children(useTasaViva(pool))}</>;
 }
 
 /** El precio de una share, subiendo. Un lector de pantalla recibe el valor quieto. */
