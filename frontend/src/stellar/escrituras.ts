@@ -2,7 +2,8 @@
 import { BASE_FEE, Contract, Operation, TransactionBuilder, scValToNative, xdr } from "@stellar/stellar-sdk/base";
 import { arg } from "./argumentos";
 import { firmar } from "./billetera";
-import { CONTRACT_ID, LEDGERS_POR_DIA, PASSPHRASE, USDC, USDC_ID, enviarClasica, server } from "./config";
+import { CONTRACT_ID, LEDGERS_POR_DIA, PASSPHRASE, USDC, USDC_ID, server } from "./config";
+import { VALIDEZ, mandar, preparar } from "./envio";
 import { lectura } from "./lecturas";
 import type { Acuerdo, Garantia, Rubro, Terminos } from "./tipos";
 
@@ -10,16 +11,12 @@ export async function enviarSoroban<T>(origen: string, op: xdr.Operation): Promi
   const c = await server.getAccount(origen);
   const borrador = new TransactionBuilder(c, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(op)
-    .setTimeout(60)
+    .setTimeout(VALIDEZ)
     .build();
-  const tx = await server.prepareTransaction(borrador);
-  const firmada = await firmar(tx.toXDR(), origen);
-  const envio = await server.sendTransaction(TransactionBuilder.fromXDR(firmada, PASSPHRASE));
-  if (envio.status === "ERROR") throw new Error("La red rechazó la transacción.");
-  const final = await server.pollTransaction(envio.hash, { attempts: 30 });
-  if (final.status !== "SUCCESS") throw new Error("La transacción falló en la red.");
+  const tx = await preparar(borrador);
+  const { hash, final } = await mandar(await firmar(tx.toXDR(), origen));
   const valor = final.returnValue ? (scValToNative(final.returnValue) as T) : (undefined as T);
-  return { valor, hash: envio.hash };
+  return { valor, hash };
 }
 
 const llamar = <T = void>(origen: string, metodo: string, ...args: xdr.ScVal[]) =>
@@ -31,10 +28,9 @@ export const accion = {
     const c = await server.getAccount(quien);
     const tx = new TransactionBuilder(c, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
       .addOperation(Operation.changeTrust({ asset: USDC }))
-      .setTimeout(60)
+      .setTimeout(VALIDEZ)
       .build();
-    const firmada = await firmar(tx.toXDR(), quien);
-    return enviarClasica(firmada);
+    return mandar(await firmar(tx.toXDR(), quien));
   },
   /** La inmobiliaria crea la garantía. Antes aprueba al contrato por la tarifa. */
   crear: (administra: string, t: Terminos) =>

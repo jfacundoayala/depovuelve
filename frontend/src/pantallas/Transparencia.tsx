@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   CONTRACT_ID,
   EXPLORADOR,
+  TOPE_EVENTOS,
   USDC_ID,
   corta,
   fecha,
@@ -14,6 +15,7 @@ import {
   type Totales,
 } from "../stellar";
 import { centavos } from "../dominio/vault";
+import { MensajeError } from "../ui/MensajeError";
 
 const TIPOS: Record<string, string> = {
   creada: "Garantía creada",
@@ -60,10 +62,12 @@ export function Transparencia({ version }: { version: number }) {
   const [movs, setMovs] = useState<{ lista: Movimiento[]; desde?: number }>();
   const [soloPlata, setSoloPlata] = useState(true);
   const [error, setError] = useState<string>();
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     if (!CONTRACT_ID) return;
     let vivo = true;
+    setError(undefined);
     Promise.all([
       lectura.saldoUsdc(CONTRACT_ID),
       lectura.totales(),
@@ -88,7 +92,7 @@ export function Transparencia({ version }: { version: number }) {
     return () => {
       vivo = false;
     };
-  }, [version]);
+  }, [version, intento]);
 
   // Lo invertido vive en el vault; lo demás, en el saldo del contrato. Los
   // despliegues que no dejan elegir invierten todo.
@@ -197,7 +201,7 @@ export function Transparencia({ version }: { version: number }) {
           Solo los que mueven plata
         </label>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <MensajeError texto={error} alReintentar={() => setIntento((x) => x + 1)} />
       {!movs && !error && <p>Leyendo los eventos del contrato…</p>}
       {movs && (
         <p className="pie-tabla">
@@ -206,7 +210,12 @@ export function Transparencia({ version }: { version: number }) {
               No se pudo leer la historia completa: se muestran los últimos días, desde el {fecha(movs.desde)}. Todo está en{" "}
             </>
           ) : (
-            <>Toda la historia del contrato, desde su despliegue. Cada fila abre su transacción en </>
+            <>
+              {movs.lista.length >= TOPE_EVENTOS
+                ? `Los últimos ${TOPE_EVENTOS.toLocaleString("es-AR")} movimientos del contrato.`
+                : "Toda la historia del contrato, desde su despliegue."}{" "}
+              Cada fila abre su transacción en{" "}
+            </>
           )}
           <a href={`${EXPLORADOR}/contract/${CONTRACT_ID}`} target="_blank" rel="noreferrer">
             Stellar Expert

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, ExternalLink, TrendingUp } from "lucide-react";
 import { Edificio, MESES, encendidos } from "../ui/Edificio";
+import { MensajeError } from "../ui/MensajeError";
 import { ListaPestanas, Panel, Pestana, Pestanas } from "../ui/pestanas";
 import { Ciudad } from "../ui/Ciudad";
 import { PrecioVivo, usePool } from "../ui/PrecioVivo";
@@ -71,7 +72,7 @@ function BandaBlend() {
     <section className="bg-noche text-white">
       <div className="mx-auto grid max-w-[74rem] items-center gap-x-14 gap-y-9 px-6 py-14 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div>
-          <h2>Y ahora, con interés de verdad</h2>
+          <h2>Y ahora, con interés de un mercado</h2>
           <p className="mt-3 max-w-[52ch] text-lg text-niebla">
             Un segundo vault presta los USDC en Blend. Ahí no hay admin: el interés lo pagan los que piden prestado, y la share sube
             cada segundo.
@@ -290,7 +291,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                   Ver las garantías
                 </a>
               </div>
-              {error && <p className="mt-4 text-[#ffd0c8]">{error}</p>}
+              <MensajeError texto={error} clase="mt-4 text-[#ffd0c8]" />
             </div>
 
             <figure className="mx-auto w-full max-w-[19rem] pt-6 lg:mr-0 lg:max-w-[28rem] lg:pt-10">
@@ -449,7 +450,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
                   </a>
                 </p>
               )}
-              {error && (datos || !yo) && <p className="error mt-4">{error}</p>}
+              {(datos || !yo) && <MensajeError texto={error} clase="error mt-4" />}
             </div>
           </div>
         </div>

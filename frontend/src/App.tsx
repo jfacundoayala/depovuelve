@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { ChevronDown, FlaskConical, LogOut, Wallet } from "lucide-react";
 import { ComoFunciona } from "./pantallas/ComoFunciona";
 import { NOMBRE } from "./marca";
+import { MensajeError } from "./ui/MensajeError";
 import { Menu, OpcionMenu } from "./ui/menu";
 import contrato from "./contrato.json";
 import {
@@ -120,7 +121,10 @@ export default function App() {
     try {
       setPreparando("Preparando la prueba…");
       const s = await sdk();
-      const e: EstadoDemo = parsearDemo(guardado) ?? {
+      const previo = parsearDemo(guardado);
+      // Con la forma correcta pero mal copiada, una clave no abre ninguna cuenta: se crean nuevas.
+      const sirve = !!previo && ROLES_DEMO.every((r) => s.esSecretoValido(previo.claves[r]));
+      const e: EstadoDemo = sirve ? previo : {
         claves: Object.fromEntries(ROLES_DEMO.map((r) => [r, s.nuevoSecreto()])) as Record<RolDemo, string>,
         activo: "inmobiliaria",
       };
@@ -240,14 +244,14 @@ export default function App() {
         <nav className="roles-demo" aria-label="Rol de la prueba">
           <span>Prueba sin billetera, en Testnet. Sos:</span>
           {ROLES_DEMO.map((r) => (
-            <button key={r} className={demo.activo === r ? "" : "secundario"} onClick={() => void usarRol(demo, r)}>
+            <button key={r} aria-pressed={demo.activo === r} className={demo.activo === r ? "" : "secundario"} onClick={() => void usarRol(demo, r)}>
               {NOMBRE_ROL[r]}
             </button>
           ))}
         </nav>
       )}
       {preparando && <p className="aviso" role="status">{preparando} Tarda unos segundos por cuenta.</p>}
-      {error && <p className="aviso error" role="alert">{error}</p>}
+      <MensajeError texto={error} clase="aviso error" />
       {!contrato.contractId && <p className="aviso">El contrato todavía no está desplegado en Testnet.</p>}
 
       <main id="contenido" ref={principal} tabIndex={-1}>

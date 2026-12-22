@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { HistorialDe } from "../ui/Historial";
+import { MensajeError } from "../ui/MensajeError";
 import { accion, cuenta, friendbot, lectura, mensajeDeError, usdc } from "../stellar";
 
 type Datos = { existe: boolean; aceptaUsdc: boolean; xlm: string; usdc?: bigint; retirable?: bigint; recibos?: bigint };
@@ -14,6 +15,7 @@ export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
   const [datos, setDatos] = useState<Datos>();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -26,12 +28,14 @@ export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
             lectura.recibos(yo).catch(() => 0n),
           ])
         : [undefined, undefined, undefined];
-      if (vivo) setDatos({ ...c, usdc: extra[0], retirable: extra[1], recibos: extra[2] });
+      if (!vivo) return;
+      setDatos({ ...c, usdc: extra[0], retirable: extra[1], recibos: extra[2] });
+      setError(undefined);
     })().catch((e) => vivo && setError(mensajeDeError(e)));
     return () => {
       vivo = false;
     };
-  }, [yo, version]);
+  }, [yo, version, intento]);
 
   async function hacer(f: () => Promise<unknown>) {
     setOcupado(true);
@@ -48,7 +52,14 @@ export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
 
   const lista = datos?.existe && datos.aceptaUsdc;
   if (soloPendientes && (!datos || lista) && !error) return null;
-  if (!datos) return <section className="cuenta"><div className="cuenta-adentro">Leyendo tu cuenta…</div></section>;
+  if (!datos)
+    return (
+      <section className="cuenta">
+        <div className="cuenta-adentro">
+          {error ? <MensajeError texto={error} alReintentar={() => setIntento((x) => x + 1)} /> : "Leyendo tu cuenta…"}
+        </div>
+      </section>
+    );
 
   return (
     <section className="cuenta" aria-label="Tu cuenta">
@@ -91,7 +102,7 @@ export function MiCuenta({ yo, version, alCambiar, soloPendientes }: Props) {
           )}
         </>
       )}
-      {error && <span className="error" role="alert">{error}</span>}
+      <MensajeError texto={error} />
       </div>
     </section>
   );
