@@ -265,7 +265,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
         <p className="mt-5 text-[0.95rem] text-niebla">
           {datos && apy === undefined
             ? "El APY aparece cuando el vault rinde por primera vez."
-            : "El APY supone que cada accrue es un mes y que el ritmo sigue igual. Es una simulación, no una promesa."}
+            : "El APY cuenta cada accrue como un año y supone que el ritmo sigue igual. Es una simulación, no una promesa."}
         </p>
       </div>
     </div>
@@ -281,7 +281,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             <div className="self-center pt-12 pb-8 lg:pt-16 lg:pb-14">
               <h1 className="cifra-grande text-[clamp(3rem,6.6vw,5.4rem)]! leading-[0.98]! tracking-[-0.05em]!">Que tu plata no quede a oscuras</h1>
               <p className="mt-6 max-w-[40ch] text-xl text-[#eaf1f2]">
-                Invertís USDC y recibís shares. Cada mes que el vault rinde se enciende un piso, y tus shares valen más.
+                Invertís USDC y recibís shares. Cada mes se enciende un piso y tus shares valen un poco más. El ejemplo usa un 5&nbsp;% por año.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <button className="boton-luz" disabled={!alProbar} onClick={alProbar}>
@@ -309,7 +309,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             <div className="mx-auto flex max-w-[74rem] flex-wrap items-center justify-between gap-x-10 gap-y-3 px-6 py-5">
               <label className="min-w-[min(100%,24rem)] flex-1 text-white">
                 <span className="font-normal">
-                  Tocá un piso o mové los meses. 100 USDC a {ritmo}&nbsp;% por mes: <output className="font-semibold text-luz">{usdc(centavos(serie[mes].valor))}</output>
+                  Tocá un piso o mové los meses. Ejemplo, no una promesa: 100 USDC al {ritmo}&nbsp;% por año son <output className="font-semibold text-luz">{usdc(centavos(serie[mes].valor))}</output>
                 </span>
                 <input type="range" min={0} max={MESES} value={mes} onChange={(e) => elegirMes(Number(e.target.value))} />
               </label>
@@ -335,20 +335,20 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
               </>
             ) : (
               <p className="mt-5 max-w-[38ch] text-lg text-niebla">
-                Invertís USDC y recibís shares. Cada mes que el vault rinde se enciende un piso, y tus shares valen más.
+                Invertís USDC y recibís shares. Cada vez que el vault rinde se enciende un piso, y tus shares valen más.
               </p>
             )}
           </div>
 
           <figure className="order-last mx-auto w-full max-w-[17rem] md:order-none md:max-w-none md:pt-10">
             <figcaption className="mb-3 text-center text-niebla">
-              {accrues === 0 ? "Se enciende un piso por mes" : `${accrues} ${accrues === 1 ? "mes simulado" : "meses simulados"}`}
+              {accrues === 0 ? "Se enciende un piso cada vez que rinde" : `Rindió ${accrues} ${accrues === 1 ? "vez" : "veces"}`}
             </figcaption>
             <Edificio
               noche
               meses={accrues}
               className="w-full"
-              titulo={`Edificio de ${MESES} pisos con ${n} ${n === 1 ? "encendido" : "encendidos"}, uno por cada mes que rindió el vault`}
+              titulo={`Edificio de ${MESES} pisos con ${n} ${n === 1 ? "encendido" : "encendidos"}, uno por cada vez que rindió el vault`}
             />
           </figure>
 
@@ -462,8 +462,8 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
       <section className="franja">
         <h2>Tenés las mismas shares, pero cada una vale más</h2>
         <p className="mt-3 mb-8 max-w-[62ch] text-lg text-suave">
-          Depositás 100 USDC y recibís 100 shares a 1,00. Con un mes al 5 %, cada share vale 1,05 y tu posición, 105. Mové los
-          meses: es la misma cuenta que hace el contrato, sin firmar nada.
+          Depositás 100 USDC y recibís 100 shares a 1,00. Después de <code>accrue(5)</code>, cada share vale 1,05 y tu
+          posición, 105. Acá ese 5 % es lo que rinde en un año: mové los meses, sin firmar nada.
         </p>
         <Simulador serie={serie} mes={mes} alMes={elegirMes} porcentaje={ritmo} alPorcentaje={setRitmo} />
       </section>
@@ -554,7 +554,7 @@ export function Rendimiento({ yo, version, alCambiar, alProbar }: Props) {
             <h3>Qué es real y qué no</h3>
             <p className="mt-2 text-suave">
               Los contratos, las transacciones y el interés son reales en Testnet. El ritmo lo decide el admin: no hay un
-              mercado detrás, y el APY repite ese ritmo un año.
+              mercado detrás, y el APY cuenta cada accrue como un año.
             </p>
           </div>
           {desplegado && (
