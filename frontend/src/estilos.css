@@ -271,3 +271,85 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* crear: inicio */
+@layer components {
+  .crear { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; margin-top: 2rem; }
+  .crear-tramos { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--color-linea); padding: 0 1.2rem; }
+  .tramo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.7rem 0; }
+  .tramo + .tramo { border-top: 1px solid var(--color-linea); }
+  .letra-chica { font-size: 0.82rem; line-height: 1.5; }
+  .crear .monto-grande { font-size: 1.6rem; letter-spacing: -0.03em; line-height: 1.3; font-variant-numeric: tabular-nums; }
+
+  .renglon-plazo { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem max-content; align-items: center; gap: 0.75rem; padding: 0.55rem 0; font-weight: 500; line-height: 1.3; }
+  .renglon-plazo + .renglon-plazo { border-top: 1px solid var(--color-linea); }
+  .renglon-plazo input { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .documento { gap: 0.6rem; padding: 1.1rem; border-radius: 14px; background: var(--color-fondo); box-shadow: inset 0 0 0 1px transparent; }
+  .documento.cargado { background: color-mix(in srgb, var(--color-petroleo) 6%, #fff); box-shadow: inset 0 0 0 1px var(--color-petroleo); }
+  .documento input::file-selector-button { background: #fff; box-shadow: inset 0 0 0 1px #b9c4ca; }
+
+  .crear-firma { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1.5rem 1.2rem; border-radius: 16px; background: var(--color-petroleo-claro); }
+  .crear-firma .acciones button { flex: 1 1 13rem; }
+
+  .resumen { overflow: hidden; border-radius: 16px; padding: 1.4rem; background: #0a2730; color: #fff; }
+  /* El cielo termina donde empieza el suelo, para que no asome un filo contra el panel. */
+  .resumen .casita { border-radius: 0; background: linear-gradient(#0b3a46, #2a6468 calc(100% - 0.6rem), #0a2730 0); }
+  .linea-de-tiempo { margin-top: 0.7rem; }
+  .resumen-paso { position: relative; display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0 0.3rem 1.6rem; font-size: 0.95rem; }
+  .resumen-paso::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0.72rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--color-luz); }
+  .resumen-paso.condicional::before { background: #0a2730; box-shadow: inset 0 0 0 2px var(--color-luz); }
+  .resumen-paso:not(:last-child)::after { content: ""; position: absolute; left: calc(0.35rem - 1px); top: 1.1rem; height: 100%; width: 2px; background: #3d7480; }
+  .resumen-paso .cuanto { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .resumen-paso .sin-definir { font-weight: 400; color: var(--color-niebla); }
+
+  @media (min-width: 40rem) {
+    .crear-tramos { padding: 0 2rem; }
+    .tramo { padding: 2.2rem 0; }
+    .renglon-plazo { grid-template-columns: minmax(0, 1fr) 7rem max-content; }
+    .crear-firma { padding: 1.8rem 2rem; }
+  }
+  @media (min-width: 64rem) {
+    .crear { grid-template-columns: minmax(0, 1fr) 23rem; gap: 1.5rem 2rem; }
+    .crear-resumen { grid-column: 2; grid-row: 1 / span 2; }
+    .crear-resumen .casita { height: 10.5rem; }
+    /* Mide unos 44rem: en una pantalla baja sube y lo que se tapa es el dibujo, no los números. */
+    .crear-resumen > .resumen { position: sticky; top: min(5.5rem, calc(100vh - 45rem)); }
+  }
+}
+/* crear: fin */
+
+/* pantallas: inicio */
+/* La cabecera de noche en las páginas de trabajo: sale del ancho de la página y se pega a la barra. */
+.cabecera-noche { margin: -2.5rem calc(50% - 50vw) 0; }
+/* La barra acompaña solo cuando la toca: con la cuenta o los roles en el medio queda clara. */
+.barra:has(+ main > .pagina:first-child .cabecera-noche) { background: #082b36; border-color: #082b36; color: #fff; }
+.barra:has(+ main > .pagina:first-child .cabecera-noche) nav a { color: var(--color-niebla); }
+.barra:has(+ main > .pagina:first-child .cabecera-noche) nav a:is(:hover, .activa) { color: #fff; }
+.barra:has(+ main > .pagina:first-child .cabecera-noche) button { background: #fff; color: var(--color-tinta); box-shadow: none; }
+.barra:has(+ main > .pagina:first-child .cabecera-noche) button:hover:not(:disabled) { background: #dfe6e9; }
+.barra:has(+ main > .pagina:first-child .cabecera-noche) :focus-visible { outline-color: var(--color-luz); }
+
+/* Las casas de las garantías, sobre la calle */
+.barrio { position: relative; background: linear-gradient(transparent calc(100% - 2rem), #0a2730 0); }
+.con-luz { --pared: #f0e4cd; --techo: #3d7480; --vidrio: var(--color-luz); --puerta: #0e5663; --marco: #0a2730; --llave: var(--color-luz); }
+.sin-luz { --pared: #6d979e; --techo: #477681; --vidrio: #1c4852; --puerta: #2b5a5f; --marco: #6d979e; --llave: #7fa5ac; }
+
+/* La grilla de garantías: en cada fila, las tarjetas miden lo mismo y el pie queda abajo. */
+.tarjetas > .tarjeta > .detalle { margin-top: auto; }
+
+/* Los tres momentos de un alquiler */
+.momento { display: block; width: 100%; aspect-ratio: 360 / 200; border-radius: 16px; }
+.momento-dia { background: linear-gradient(#cfe1e4, #eaf1f1); --cerro: #b4cdd1; --pared: #fff; --techo: #7fa5ac; --vidrio: #c3d3da; --puerta: #5b8c95; --copa: #8fb4b7; --suelo: #a9c3c7; --astro: #f3d394; --marco: #fff; --llave: #fff; }
+.momento-noche { background: linear-gradient(#0b3a46, #2a6468 85%); --cerro: #1f5660; --pared: #f0e4cd; --techo: #0a2730; --vidrio: var(--color-luz); --puerta: #0e5663; --copa: #134049; --suelo: #0a2730; --astro: #f7dda8; --marco: #0a2730; --llave: var(--color-luz); }
+.p-chimenea { fill: var(--techo); } .p-humo { fill: none; stroke: #7fa5ac; stroke-width: 4; stroke-linecap: round; }
+.p-estrellas { stroke: #f7dda8; stroke-width: 2.6; stroke-linecap: round; }
+.p-persona { fill: var(--color-petroleo); } .p-valija { fill: #22303a; stroke: #22303a; stroke-width: 1.6; }
+.p-moneda { fill: var(--color-luz); stroke: #fff; stroke-width: 2.5; } .p-signo { fill: none; stroke: #5c4210; stroke-width: 2; stroke-linecap: round; }
+.p-camino { fill: none; stroke: var(--color-petroleo); stroke-width: 2.6; stroke-dasharray: 1 7; stroke-linecap: round; }
+.p-punta { fill: none; stroke: var(--color-petroleo); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 40rem) {
+  .cabecera-noche { margin-top: -1.8rem; }
+}
+/* pantallas: fin */
