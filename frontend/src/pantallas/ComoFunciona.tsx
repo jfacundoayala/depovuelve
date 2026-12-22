@@ -113,7 +113,7 @@ export function ComoFunciona({ alProbar }: { alProbar?: () => void }) {
             <h2 className="cifra-grande text-[clamp(2.5rem,5.4vw,4.2rem)]! tracking-[-0.045em]!">Y mientras tanto, rinde</h2>
             <p className="mt-5 max-w-[46ch] text-lg text-niebla">
               Un depósito puede quedar quieto años. Si lo eligen al firmar, el contrato lo invierte en el vault mientras dura el alquiler, y lo que
-              rinde o pierde es del inquilino: cada mes se enciende un piso. En Testnet, el rendimiento es simulado.
+              rinde o pierde es del inquilino: cada vez que rinde se enciende un piso. En Testnet, el rendimiento es simulado.
             </p>
             <a className="boton boton-claro mt-8" href="#/rendimiento">
               Ver el vault
