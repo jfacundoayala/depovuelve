@@ -15,6 +15,9 @@ type Props = {
   plazos: PlazosLeidos;
 };
 
+/** Lo mínimo que tiene el árbitro desde que le llega el caso, si su plazo no es más corto. Igual que en el contrato. */
+const VENTANA_ARBITRO = 7 * 86_400;
+
 const sirve = (s: number) => Number.isFinite(s) && s > 0;
 const enPalabras = (s: number) => (sirve(s) ? plazoEnPalabras(s) : "sin definir");
 
@@ -62,7 +65,8 @@ export function ResumenGarantia({ monto, tc, rinde, plazos }: Props) {
         <Paso que="Arbitraje" cuanto={plazos.arbitraje} condicional />
       </ol>
       <p className="mt-3 text-[0.86rem] text-niebla">
-        Los de punto hueco corren solo si hay reclamo. Si el caso llega tarde al árbitro, igual tiene 7 días para decidir.
+        Los de punto hueco corren solo si hay reclamo.
+        {sirve(plazos.arbitraje) && ` Si el caso le llega tarde al árbitro, igual tiene ${plazoEnPalabras(Math.min(plazos.arbitraje, VENTANA_ARBITRO))} para decidir.`}
       </p>
       <p className="mt-4 flex items-baseline justify-between gap-4 border-t border-white/15 pt-3.5 font-semibold">
         <span>Total, como máximo</span>
