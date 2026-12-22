@@ -27,7 +27,10 @@ import {
   type Totales,
 } from "../stellar";
 import { centavos } from "../dominio/vault";
+import { Barrio } from "../ui/Barrio";
+import { CabeceraNoche } from "../ui/CabeceraNoche";
 import { Casita } from "../ui/Casita";
+import { TerrenoLibre } from "../ui/TerrenoLibre";
 import { HistorialDe } from "../ui/Historial";
 import { MensajeError } from "../ui/MensajeError";
 import { documentoDeEjemplo } from "../dominio/demo";
@@ -125,33 +128,28 @@ export function Garantias({ yo, version, alCambiar }: Props) {
 
   return (
     <section>
-      <div className="portada-garantias">
-        <div className="mx-auto grid max-w-[74rem] items-end gap-x-12 gap-y-8 px-6 pt-12 pb-10 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div>
-            <h1 className="cifra-grande text-[clamp(2.6rem,5.4vw,4.2rem)]! tracking-[-0.045em]!">Cada casa, un depósito</h1>
-            <p className="mt-4 max-w-[52ch] text-lg text-[#d5e2e4]">
-              Con la luz prendida, la plata está guardada en el contrato. De día, el alquiler terminó y ya se repartió. Son casos de prueba en Testnet.
-            </p>
-          </div>
-          <a className="boton boton-luz justify-self-start" href="#/crear">
+      <CabeceraNoche
+        meses={2}
+        calle={<Barrio garantias={lista} />}
+        cifras={[
+          ["Guardado ahora", totales ? usdc(totales.en_guarda) : "…"],
+          ["Devuelto a inquilinos", totales ? usdc(centavos(totales.al_inquilino)) : "…"],
+          ["Rindió para inquilinos", totales ? usdc(centavos(totales.rendimiento)) : "…"],
+          ["Garantías creadas", lista ? String(lista[0]?.id ?? 0) : "…"],
+        ]}
+      >
+        <div className="relative mx-auto max-w-[74rem] px-6 pt-12 pb-16 md:pb-20 lg:pt-16">
+          <h1 className="cifra-grande text-[clamp(2.7rem,6vw,5rem)]! leading-[1]! tracking-[-0.05em]!">Cada casa, un depósito</h1>
+          <p className="mt-5 max-w-[50ch] text-xl text-[#d5e2e4]">
+            Con la luz prendida, la plata está guardada en el contrato. De día, el alquiler terminó y ya se repartió. Son casos de prueba en Testnet.
+          </p>
+          <a className="boton boton-luz mt-7" href="#/crear">
             <Plus size={19} aria-hidden /> Crear garantía
           </a>
-          <dl className="grid! grid-cols-2 gap-x-10! gap-y-4! md:col-span-2 md:grid-cols-[repeat(3,auto)] md:justify-start">
-            {([
-              ["Guardado ahora", totales && usdc(totales.en_guarda)],
-              ["Devuelto a inquilinos", totales && usdc(centavos(totales.al_inquilino))],
-              ["Rindió para inquilinos", totales && usdc(centavos(totales.rendimiento))],
-            ] as const).map(([que, cuanto]) => (
-              <div key={que}>
-                <dt className="text-base text-[#d5e2e4]!">{que}</dt>
-                <dd className="text-left! text-3xl font-light">{cuanto ?? "…"}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
-      </div>
+      </CabeceraNoche>
       {yo && (
-        <label className="en-linea mt-3">
+        <label className="en-linea mt-7">
           <input type="checkbox" checked={soloMias} onChange={(e) => setSoloMias(e.target.checked)} />
           Solo donde soy parte
         </label>
@@ -163,10 +161,11 @@ export function Garantias({ yo, version, alCambiar }: Props) {
           No hay garantías {soloMias && yo ? (sinLeer > 0 ? `donde seas parte entre las últimas ${lista!.length}` : "donde seas parte") : "todavía"}. <a href="#/crear">Crear una</a>.
         </p>
       )}
-      <div className="tarjetas">
+      <div className="tarjetas mt-8 items-stretch md:grid-cols-2 min-[66rem]:grid-cols-3">
         {visibles?.map((g) => (
           <Tarjeta key={g.id} g={g} yo={yo} alCambiar={alCambiar} />
         ))}
+        {!!visibles?.length && <TerrenoLibre tarjetas={visibles.length} />}
       </div>
       {sinLeer > 0 && (
         <p className="mt-6">
