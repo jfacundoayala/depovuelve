@@ -106,7 +106,7 @@ Respuesta: El contrato solo reparte lo guardado: el reclamo no puede pasar del s
 Respuesta: El contrato no limita el monto; la web sugiere un mes y avisa si el depósito lo supera (`Crear.tsx`). El expediente 25.288 propone un tope de un mes. Si el tope va en el contrato o solo en la web es una pregunta abierta (`docs/costa-rica.md`, punto 8).
 
 **26. ¿El inquilino me puede trabar con una disputa?** ⚠️
-Respuesta: No indefinidamente: cada estado tiene una salida por defecto. Con los plazos de la web (15 de reclamo, 10 de respuesta, 30 de conciliación y 60 de arbitraje), lo más largo son 115 días desde el fin. Pero hay un incentivo malo: si nadie paga al árbitro y no decide, todo vuelve al inquilino. Disputar sin razón le puede salir gratis.
+Respuesta: No indefinidamente: cada estado tiene una salida por defecto. Con los plazos de la web (15 de reclamo, 10 de respuesta, 30 de conciliación y 60 de arbitraje), lo más largo son 115 días desde el fin, si el caso pasa al árbitro cuando vence la conciliación (cualquiera puede pasarlo; si llega tarde, el árbitro igual tiene 7 días desde ese momento). Pero hay un incentivo malo: si nadie paga al árbitro y no decide, todo vuelve al inquilino. Disputar sin razón le puede salir gratis.
 
 **27. ¿Qué pasa si el alquiler termina antes o se prorroga?** ⚠️
 Respuesta: Las dos partes pueden cambiar la fecha con sus dos firmas (`proponer_fin` y `aceptar_fin`). Lo que falta: si el propietario no avisa tres meses antes, la ley prorroga el alquiler tres años (Ley 7527, art. 71) y el contrato no se entera. Si nadie firma la fecha nueva, el depósito vuelve con el inquilino adentro.
@@ -193,7 +193,7 @@ Respuesta: Cada función exige la firma de su rol: `administra` en `crear`, `can
 Respuesta: No. El contrato no tiene `admin` ni `upgrade` y su `Config` es fija. La contracara: un error no se arregla, hay que desplegar otro contrato, como ya pasó varias veces en Testnet.
 
 **53. ¿Lo auditó alguien externo?** ⚠️
-Respuesta: No hubo una firma auditora. Hay revisiones propias (`docs/auditoria.md`), con asistencia de IA, publicadas con sus hallazgos, 113 tests y los intentos rechazados en Testnet.
+Respuesta: No hubo una firma auditora. Hay revisiones propias (`docs/auditoria.md`), con asistencia de IA, publicadas con sus hallazgos, 136 tests y los intentos rechazados en Testnet.
 
 **54. ¿Hay algún estado donde la plata quede trabada?** ⚠️
 Respuesta: Con depósito, no: cada estado tiene una salida por plazo (`devolver_sin_reclamo`, `ejecutar_reclamo_firme`, `pasar_a_arbitraje`, `liquidar_sin_laudo`). Pero en `Creada` solo `administra` puede `cancelar`: si pierde la clave, la tarifa queda en el contrato para siempre.
