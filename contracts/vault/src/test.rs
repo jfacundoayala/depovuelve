@@ -2,7 +2,10 @@
 
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, MockAuth, MockAuthInvoke},
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _, Ledger as _, MockAuth, MockAuthInvoke,
+    },
     token::StellarAssetClient,
     IntoVal,
 };
@@ -239,4 +242,138 @@ fn nadie_retira_las_shares_de_otro() {
         .try_retirar(&t.ana, &(100 * USDC));
     assert!(r.is_err());
     assert_eq!(t.v.shares_de(&t.ana), 100 * USDC);
+}
+
+/// 30 días en ledgers de ~5 s. Con menos vida que esa, tocar una entrada la
+/// renueva al máximo que da la red (cerca de un año).
+const TREINTA_DIAS: u32 = 30 * 17_280;
+
+fn pasan(t: &T, ledgers: u32) {
+    t.env.ledger().with_mut(|l| l.sequence_number += ledgers);
+}
+
+/// Ledgers de vida que le quedan a la posición de `cuenta`.
+fn vida_de(t: &T, cuenta: &Address) -> u32 {
+    let key = DataKey::Shares(cuenta.clone());
+    t.env
+        .as_contract(&t.v.address, || t.env.storage().persistent().get_ttl(&key))
+}
+
+/// Ledgers de vida que le quedan a la instancia: admin, token y estado.
+fn vida_de_la_instancia(t: &T) -> u32 {
+    t.env
+        .as_contract(&t.v.address, || t.env.storage().instance().get_ttl())
+}
+
+#[test]
+fn depositar_y_retirar_renuevan_la_posicion_solo_si_le_quedan_menos_de_30_dias() {
+    let t = setup();
+    let max = t.env.storage().max_ttl();
+    t.v.depositar(&t.ana, &(100 * USDC));
+    // Una posición nueva arranca con toda la vida que da la red.
+    assert_eq!(vida_de(&t, &t.ana), max);
+
+    // Con 30 días y un ledger por delante, tocarla no la renueva.
+    pasan(&t, max - TREINTA_DIAS - 1);
+    t.v.depositar(&t.ana, &USDC);
+    t.v.retirar(&t.ana, &USDC);
+    assert_eq!(vida_de(&t, &t.ana), TREINTA_DIAS + 1);
+
+    // Apenas baja de los 30 días, un depósito la renueva…
+    pasan(&t, 2);
+    assert_eq!(vida_de(&t, &t.ana), TREINTA_DIAS - 1);
+    t.v.depositar(&t.ana, &USDC);
+    assert_eq!(vida_de(&t, &t.ana), max);
+    // …y un retiro parcial también.
+    pasan(&t, max - TREINTA_DIAS + 1);
+    assert_eq!(vida_de(&t, &t.ana), TREINTA_DIAS - 1);
+    t.v.retirar(&t.ana, &USDC);
+    assert_eq!(vida_de(&t, &t.ana), max);
+}
+
+/// `accrue` no toca ninguna posición, pero igual mantiene vivo el contrato.
+#[test]
+fn depositar_retirar_y_accrue_renuevan_la_instancia_solo_si_le_quedan_menos_de_30_dias() {
+    let t = setup();
+    let max = t.env.storage().max_ttl();
+    t.v.depositar(&t.ana, &(100 * USDC));
+    assert_eq!(vida_de_la_instancia(&t), max);
+
+    pasan(&t, max - TREINTA_DIAS - 1);
+    t.v.depositar(&t.ana, &USDC);
+    t.v.retirar(&t.ana, &USDC);
+    t.v.accrue(&5);
+    assert_eq!(vida_de_la_instancia(&t), TREINTA_DIAS + 1);
+
+    pasan(&t, 2);
+    let operaciones: [&dyn Fn(); 3] = [
+        &|| {
+            t.v.depositar(&t.ana, &USDC);
+        },
+        &|| {
+            t.v.retirar(&t.ana, &USDC);
+        },
+        &|| {
+            t.v.accrue(&5);
+        },
+    ];
+    for operar in operaciones {
+        assert_eq!(vida_de_la_instancia(&t), TREINTA_DIAS - 1);
+        operar();
+        assert_eq!(vida_de_la_instancia(&t), max);
+        pasan(&t, max - TREINTA_DIAS + 1);
+    }
+}
+
+/// El vault no tiene una función para renovar la posición de otro: la de Ana
+/// solo se renueva cuando ella deposita o retira.
+#[test]
+fn la_actividad_de_otros_no_renueva_la_posicion_de_quien_no_opera() {
+    let t = setup();
+    let max = t.env.storage().max_ttl();
+    t.v.depositar(&t.ana, &(100 * USDC));
+    t.v.depositar(&t.beto, &(100 * USDC));
+
+    // Casi un año después, a todo le quedan 100 ledgers.
+    pasan(&t, max - 100);
+    assert_eq!(vida_de(&t, &t.ana), 100);
+    // Beto y el admin operan: se renuevan la instancia y la posición de Beto.
+    t.v.retirar(&t.beto, &(50 * USDC));
+    t.v.accrue(&10);
+    assert_eq!(vida_de_la_instancia(&t), max);
+    assert_eq!(vida_de(&t, &t.beto), max);
+    // La de Ana no: sigue contando desde su depósito.
+    assert_eq!(vida_de(&t, &t.ana), 100);
+
+    // En su último ledger de vida todavía cobra todo, con el rendimiento.
+    pasan(&t, 100);
+    assert_eq!(vida_de(&t, &t.ana), 0);
+    assert_eq!(t.v.retirar(&t.ana, &(100 * USDC)), 110 * USDC);
+    assert_eq!(t.usdc.balance(&t.ana), 10_010 * USDC);
+    solvente(&t);
+}
+
+/// Las shares van en almacenamiento persistente: vencidas se archivan, no se
+/// borran, y la transacción que las usa las restaura (el entorno de prueba lo
+/// emula). En temporal, quien no opera en un año se quedaría sin su plata.
+#[test]
+fn una_posicion_vencida_no_se_pierde_y_todavia_se_puede_retirar() {
+    let t = setup();
+    let max = t.env.storage().max_ttl();
+    t.v.depositar(&t.ana, &(100 * USDC));
+    t.v.depositar(&t.beto, &(100 * USDC));
+    t.v.accrue(&5);
+
+    // Nadie toca el vault hasta que vence todo: las posiciones y la instancia.
+    pasan(&t, max + 1);
+    assert_eq!(t.v.shares_de(&t.ana), 100 * USDC);
+    assert_eq!(t.v.precio_por_share(), 10_500_000);
+    // Un retiro parcial deja la posición otra vez con toda la vida.
+    assert_eq!(t.v.retirar(&t.ana, &(40 * USDC)), 42 * USDC);
+    assert_eq!(vida_de(&t, &t.ana), max);
+    assert_eq!(vida_de_la_instancia(&t), max);
+    // Beto, que tampoco operó, retira todo.
+    assert_eq!(t.v.retirar(&t.beto, &(100 * USDC)), 105 * USDC);
+    assert_eq!(t.v.shares_de(&t.ana), 60 * USDC);
+    solvente(&t);
 }
