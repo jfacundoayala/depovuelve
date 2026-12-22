@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/portada.png" alt="La portada de DepoVuelve: una ciudad al atardecer y un edificio con seis pisos encendidos. 100 USDC pasan a 134,01 en seis meses simulados" width="100%" /></p>
+<p align="center"><img src="docs/img/portada.png" alt="La portada de DepoVuelve: una ciudad al atardecer y un edificio con seis pisos encendidos. 100 USDC pasan a 102,47 en seis meses, con un ejemplo al 5 % por año" width="100%" /></p>
 
 <p align="center">
   <a href="https://github.com/jfacundoayala/depovuelve/actions/workflows/contrato.yml"><img src="https://github.com/jfacundoayala/depovuelve/actions/workflows/contrato.yml/badge.svg" alt="Tests del contrato" /></a>
@@ -38,19 +38,19 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 ## El vault
 
-El edificio muestra cuánto rindió: cada `accrue` enciende un piso, y doce completan el año.
+El edificio muestra cuánto rindió: cada `accrue` enciende un piso. En la portada, sin cuenta, los doce pisos son los meses de un año al 5 %, como ejemplo.
 
-<p align="center"><img src="docs/img/simulador.png" alt="Simulador de la web: 100 shares por 1,3400 son 134,01 USDC después de seis meses al 5 %" width="100%" /></p>
+<p align="center"><img src="docs/img/simulador.png" alt="Simulador de la web: 100 shares por 1,0246 son 102,47 USDC después de seis meses al 5 % por año" width="100%" /></p>
 
 El ejemplo de la consigna, en tres pasos:
 
-<p align="center"><img src="docs/img/ejemplo.png" alt="Depositás 100 y la share vale 1,00. Después de accrue(5) vale 1,05 y tu posición, 105. Con doce meses se enciende todo el edificio." width="100%" /></p>
+<p align="center"><img src="docs/img/ejemplo.png" alt="Depositás 100 y la share vale 1,00. Después de accrue(5) vale 1,05 y tu posición, 105. Con doce accrues se enciende todo el edificio." width="100%" /></p>
 
 ### Video
 
 <p align="center"><a href="docs/vault.mp4"><img src="docs/img/vault.gif" alt="Se invierten 100 USDC, el admin corre accrue(5) en su terminal, se enciende un piso y la posición pasa a 105" width="100%" /></a></p>
 
-**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Las transacciones son reales, en Testnet: son las dos de la tabla. El `accrue` lo corre el admin desde su terminal. Las esperas de la red están aceleradas. La voz es sintética, en español de Costa Rica.
+**[Ver el video completo, 60 segundos](docs/vault.mp4)**. Las transacciones son reales, en Testnet: son las dos de la tabla. El `accrue` lo corre el admin desde su terminal. Las esperas de la red están aceleradas. La voz es sintética, en español de Costa Rica. Se grabó cuando la web contaba cada `accrue` como un mes: el 5 % por mes y los APY que muestra ya no se usan, porque daban un rendimiento irreal.
 
 ### Contratos en Testnet
 
@@ -78,7 +78,7 @@ El admin pone el interés en USDC en la misma llamada. Por eso la ganancia que v
 
 Seis contratos sin `upgrade`, una web estática y ningún servidor propio. En **[docs/arquitectura.md](docs/arquitectura.md)** están los diagramas, las reglas que se prueban, las decisiones con su costo y el camino a mainnet.
 
-<p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault con 100 USDC invertidos: la posición, el edificio con dos pisos encendidos, el formulario para invertir y, abajo, el precio por share y el APY estimado" width="100%" /></p>
+<p align="center"><img src="docs/img/rendimiento.png" alt="Pantalla del vault con 100 USDC invertidos: la posición, el edificio con cinco pisos encendidos, el formulario para invertir y, abajo, el precio por share y el APY estimado" width="100%" /></p>
 
 ### Qué puede salir mal
 
@@ -96,7 +96,7 @@ Qué cambiaría con un protocolo real detrás, en [docs/teoria.md](docs/teoria.m
 
 - **Real:** los contratos, las transacciones y el interés que paga el admin, en USDC de prueba.
 - **Simulado:** el ritmo. Lo decide el admin; no hay un mercado detrás.
-- **APY estimado:** toma cada `accrue` como un mes y repite ese ritmo un año, `precio^(12 / accrues) - 1`. Con `accrue(5)` da 79,59 %. Es un supuesto para la simulación, no un rendimiento observado.
+- **APY estimado:** cuenta cada `accrue` como un año, `precio^(1 / accrues) - 1`. Con `accrue(5)` da 5 %. Es un supuesto para la simulación, no un rendimiento observado.
 - **Sin auditoría externa.** Hay una [revisión propia](docs/auditoria.md) y un [modelo de amenazas](docs/amenazas.md).
 
 ## El mismo vault, con interés de un mercado
