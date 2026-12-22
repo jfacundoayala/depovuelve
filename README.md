@@ -15,13 +15,13 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 ## Para verlo en dos minutos
 
-¿Solo tenés uno? Está el **[video de 60 segundos](docs/vault.mp4)**.
+¿Solo tenés uno? Está el **[video de 60 segundos](docs/vault.mp4)**. Muestra un 5 % por mes que la web ya no usa: hoy el ejemplo es 5 % por año.
 
 ¿Querés la historia entera? Está el **[video de dos minutos](docs/depovuelve.mp4)**: el problema del depósito, la garantía y el interés real en Blend. Y la **[presentación](docs/presentacion.pdf)**, de diez diapositivas ([PowerPoint](docs/presentacion.pptx), con notas).
 
-1. Abrí la [web](https://jfacundoayala.github.io/depovuelve/) y mové los meses del simulador: es la cuenta del contrato, sin firmar nada.
-2. Tocá «Probar sin billetera», invertí 100 USDC y mirá tu posición. Son transacciones reales en Testnet.
-3. En [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) está cada movimiento de las garantías, con su link a Stellar Expert.
+1. Abrí la [web](https://jfacundoayala.github.io/depovuelve/) y mové los meses del simulador, sin firmar nada. La cuenta la hace el navegador: reparte un 5 % por año mes a mes. El contrato no sabe de meses; a los doce, el resultado es el mismo que con `accrue(5)`.
+2. Tocá «Probar sin billetera», invertí 100 USDC y mirá tu posición. Son transacciones reales en Testnet. No la vas a ver subir en el momento, porque `accrue` lo corre solo el admin: una que sí subió está en el paso 4, y en la [pantalla de Blend](https://jfacundoayala.github.io/depovuelve/#/blend) la share sube sola.
+3. En [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) está cada movimiento de las garantías, con su enlace a Stellar Expert.
 4. Comprobalo en la red: [una inversión de 100 USDC](https://stellar.expert/explorer/testnet/tx/5dc2c9b457977d7a22843c3f4f7f224fb2a91dfe29f452c6da900771461f3ff7) y [el `accrue(5)`](https://stellar.expert/explorer/testnet/tx/536fc07b241ef69c440cf69a8f9885dd8689899f8bb8e323991ab5d9076b0b97) que la llevó a 105.
 5. La teoría, con las cuentas y los riesgos, está en **[docs/teoria.md](docs/teoria.md)**.
 
@@ -30,7 +30,7 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 | Pide | Está en |
 | :-- | :-- |
 | Vault con depósito, retiro, shares, precio y `accrue` solo del admin | [`contracts/vault`](contracts/vault/src/lib.rs) |
-| Otro contrato que invierte, con `#[contractclient]` y `try_` | [`contracts/inversor`](contracts/inversor/src/lib.rs) |
+| Otro contrato que invierte, con `#[contractclient]` y `try_` (si el vault falla, devuelve un error en vez de cortar) | [`contracts/inversor`](contracts/inversor/src/lib.rs) |
 | Test: invertís, corre `accrue` y la posición sube | [`invierte_corre_accrue_y_la_posicion_sube`](contracts/inversor/src/test.rs) |
 | Test: algo falla | [`si_el_vault_falla_la_plata_no_se_mueve`](contracts/inversor/src/test.rs) |
 | Invertir y ver posición, precio y APY | [`Rendimiento.tsx`](frontend/src/pantallas/Rendimiento.tsx) |
@@ -38,7 +38,7 @@ Un vault en Stellar: invertís USDC, recibís shares y, cada vez que el vault ri
 
 ## El vault
 
-El edificio muestra cuánto rindió: cada `accrue` enciende un piso. En la portada, sin cuenta, los doce pisos son los meses de un año al 5 %, como ejemplo.
+Con una cuenta conectada, el edificio muestra cuántas veces rindió el vault: cada `accrue` enciende un piso, y el APY lo cuenta como un año. En la portada, sin cuenta, los doce pisos son los meses del ejemplo: un año al 5 %.
 
 <p align="center"><img src="docs/img/simulador.png" alt="Simulador de la web: 100 shares por 1,0246 son 102,47 USDC después de seis meses al 5 % por año" width="100%" /></p>
 
@@ -96,7 +96,7 @@ Qué cambiaría con un protocolo real detrás, en [docs/teoria.md](docs/teoria.m
 
 - **Real:** los contratos, las transacciones y el interés que paga el admin, en USDC de prueba.
 - **Simulado:** el ritmo. Lo decide el admin; no hay un mercado detrás.
-- **APY estimado:** cuenta cada `accrue` como un año, `precio^(1 / accrues) - 1`. Con `accrue(5)` da 5 %. Es un supuesto para la simulación, no un rendimiento observado.
+- **APY estimado:** cuenta cada `accrue` como un año, `precio^(1 / accrues) - 1`. Con un solo `accrue(5)` da 5 %. En la [captura de arriba](#arquitectura) da 2,58 % porque el vault ya llevaba cinco `accrue` y la share valía 1,1359: `1,1359^(1/5) - 1`. Es un supuesto para la simulación, no un rendimiento observado.
 - **Sin auditoría externa.** Hay una [revisión propia](docs/auditoria.md) y un [modelo de amenazas](docs/amenazas.md).
 
 ## El mismo vault, con interés de un mercado
@@ -113,45 +113,15 @@ Hay un segundo vault, [`vault-blend`](contracts/vault-blend/src/lib.rs), que pre
 | Su inversor | [`CCKNBUISV3E63EKW3FJBV4M6BBHZAGS34EZ2K2EM4HGO6X6PO64NB4EW`](https://stellar.expert/explorer/testnet/contract/CCKNBUISV3E63EKW3FJBV4M6BBHZAGS34EZ2K2EM4HGO6X6PO64NB4EW) |
 | Pool de Blend | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
 
-El vault y su inversor figuran verificados en Stellar Expert: su `.wasm` lo compiló GitHub Actions desde este repo. Los 22 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet.
+El vault y su inversor figuran verificados en Stellar Expert: su `.wasm`, el archivo compilado que corre en la red, lo compiló GitHub Actions desde este repo. Los 22 tests corren contra el contrato real de Blend, el mismo `.wasm` que está en Testnet.
 
 Sigue los dos estándares de Stellar para esto: las shares son un token [SEP-41](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md) y el vault habla [SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md), así que otra app lo puede usar sin código a medida. En la web se puede retirar todo o una parte.
 
 Lo que se suma son riesgos: si casi todo está prestado hay que esperar para retirar, y si Blend sufre una pérdida la share baja. Por eso los depósitos de alquiler siguen en el otro vault.
 
-## Cómo correrlo
-
-La web, con Node.js 22:
-
-```bash
-cd frontend && npm install && npm run dev
-```
-
-Los 108 tests de los contratos, con Docker. Seis arman cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
-
-```bash
-bash scripts/contratos.sh test
-```
-
-Un control de los contratos publicados: que las cuentas cierren entre ellos y cuántos días de renta les quedan:
-
-```bash
-cd frontend && npm run salud
-```
-
-Tu propio vault en Testnet, con Docker y el [CLI de Stellar](https://developers.stellar.org/docs/tools/cli):
-
-```bash
-bash scripts/contratos.sh build    # compila los wasm
-bash scripts/vault.sh cuentas      # cuentas de prueba con USDC
-bash scripts/vault.sh desplegar    # vault e inversor
-bash scripts/vault.sh recorrido    # invierte 100, corre accrue(5) y muestra la posición
-bash scripts/blend.sh desplegar    # el vault que presta en Blend y su inversor
-```
-
 ## La garantía del alquiler
 
-El proyecto del que sale el vault, hecho en la semana 4: el depósito de un alquiler en Costa Rica, guardado en un contrato. El inquilino deposita en el contrato y el dinero solo sale por las reglas que firmaron todos: si nadie reclama en el plazo firmado, 15 días por defecto, vuelve entero. Para descontar algo hay que reclamarlo por rubro, con prueba.
+El proyecto del que sale el vault, hecho en la semana 4: el depósito de un alquiler en Costa Rica, guardado en un contrato. El inquilino deposita en el contrato y el dinero solo sale por las reglas que firmaron la inmobiliaria y el inquilino: si nadie reclama en el plazo firmado, 15 días por defecto, vuelve entero. Para descontar algo hay que reclamarlo por rubro, con prueba.
 
 <p align="center"><img src="docs/img/transparencia.png" alt="Página Transparencia: saldo del contrato, totales y control de que las cuentas cierran" width="100%" /></p>
 
@@ -175,7 +145,43 @@ Cada garantía dice si el depósito rinde en el vault o queda quieto en el contr
 
 ### Los datos también pagan alquiler
 
-En Stellar, lo que guarda un contrato paga renta por el tiempo que vive (su TTL). Si nadie la renueva, el dato se archiva: no se pierde, pero hay que pagar para restaurarlo. El máximo ronda los 180 días y un alquiler dura más. Por eso cada operación revisa los datos que toca y, si les quedan menos de 30 días, los renueva al máximo. Entre medio, cualquiera puede llamar a `extender` para hacer lo mismo con una garantía, sin mover plata.
+En Stellar, lo que guarda un contrato paga renta por el tiempo que vive (su TTL, el plazo que le queda antes de archivarse). Si nadie la renueva, el dato se archiva: no se pierde, pero hay que pagar para restaurarlo. El máximo ronda los 180 días y un alquiler dura más. Por eso cada operación revisa los datos que toca y, si les quedan menos de 30 días, los renueva al máximo. Entre medio, cualquiera puede llamar a `extender` para hacer lo mismo con una garantía, sin mover plata.
+
+## Cómo correrlo
+
+La web, con Node.js 22:
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+Los 113 tests de los contratos, con Docker. Seis arman decenas o cientos de secuencias al azar para romper las [reglas del sistema](docs/arquitectura.md#lo-que-tiene-que-valer-siempre):
+
+```bash
+bash scripts/contratos.sh test
+```
+
+Los tests de la web:
+
+```bash
+cd frontend && npm test
+```
+
+Un control de los contratos publicados: que las cuentas cierren entre ellos y cuántos días de renta les quedan:
+
+```bash
+cd frontend && npm run salud
+```
+
+Tu propio vault en Testnet, con Docker y el [CLI de Stellar](https://developers.stellar.org/docs/tools/cli):
+
+```bash
+bash scripts/contratos.sh build    # compila los wasm
+bash scripts/vault.sh cuentas      # cuentas de prueba con USDC
+bash scripts/vault.sh desplegar    # vault e inversor
+bash scripts/vault.sh recorrido    # invierte 100, corre accrue(5) y muestra la posición
+bash scripts/blend.sh desplegar    # el vault que presta en Blend y su inversor
+```
 
 ## Estructura
 
