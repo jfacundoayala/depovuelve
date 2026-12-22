@@ -1,9 +1,10 @@
 //! Los tests corren contra el contrato real del pool de Blend v2 (el mismo wasm
 //! que está en Testnet). Solo se simulan el oráculo de precios y el seguro del
-//! pool (backstop), que acá no hacen nada.
+//! pool (backstop), que acá no hacen nada: recién en los tests de pérdida el
+//! oráculo baja un precio y el seguro se queda sin fondos.
 
 use super::*;
-use depovuelve_inversor::{Inversor, InversorClient};
+use depovuelve_inversor::{Inversor, InversorClient, Posicion};
 use depovuelve_puente::{Puente, PuenteClient};
 use proptest::prelude::*;
 use soroban_sdk::{
@@ -19,7 +20,7 @@ mod blend {
 }
 
 mod simulados {
-    use soroban_sdk::{contract, contractimpl, contracttype, Address, Env, Symbol};
+    use soroban_sdk::{contract, contractimpl, contracttype, symbol_short, Address, Env, Symbol};
 
     #[contracttype]
     pub enum Activo {
@@ -31,7 +32,7 @@ mod simulados {
         pub price: i128,
         pub timestamp: u64,
     }
-    /// Todo vale 1 dólar.
+    /// Todo vale 1 dólar, salvo el token al que un test le guarde otro precio.
     #[contract]
     pub struct Oraculo;
     #[contractimpl]
@@ -39,9 +40,13 @@ mod simulados {
         pub fn decimals(_env: Env) -> u32 {
             7
         }
-        pub fn lastprice(env: Env, _asset: Activo) -> Option<PriceData> {
+        pub fn lastprice(env: Env, asset: Activo) -> Option<PriceData> {
+            let price = match asset {
+                Activo::Stellar(token) => env.storage().instance().get(&token),
+                Activo::Other(_) => None,
+            };
             Some(PriceData {
-                price: 10_000_000,
+                price: price.unwrap_or(10_000_000),
                 timestamp: env.ledger().timestamp(),
             })
         }
@@ -56,13 +61,19 @@ mod simulados {
         pub tokens: i128,
         pub usdc: i128,
     }
-    /// Un seguro con fondos de sobra, para que el pool quede activo.
+    /// Un seguro con fondos de sobra, para que el pool quede activo. Queda sin
+    /// nada cuando un test le guarda `VACIO`.
     #[contract]
     pub struct Seguro;
+    pub const VACIO: Symbol = symbol_short!("vacio");
     #[contractimpl]
     impl Seguro {
-        pub fn pool_data(_env: Env, _pool: Address) -> PoolBackstopData {
-            let mucho = 1_000_000 * 10_000_000;
+        pub fn pool_data(env: Env, _pool: Address) -> PoolBackstopData {
+            let mucho = if env.storage().instance().has(&VACIO) {
+                0
+            } else {
+                1_000_000 * 10_000_000
+            };
             PoolBackstopData {
                 blnd: mucho,
                 q4w_pct: 0,
@@ -87,6 +98,8 @@ struct T<'a> {
     beto: Address,
     /// Deposita 10.000 en Blend y toma prestados 5.000: es quien paga el interés.
     deudor: Address,
+    /// El seguro simulado del pool: a él le queda la deuda que nadie paga.
+    seguro: Address,
 }
 
 fn setup<'a>() -> T<'a> {
@@ -113,7 +126,7 @@ fn setup<'a>() -> T<'a> {
             1_000_000u32,
             8u32,
             0i128,
-            seguro,
+            seguro.clone(),
             Address::generate(&env),
         ),
     );
@@ -131,6 +144,7 @@ fn setup<'a>() -> T<'a> {
         ana,
         beto,
         deudor,
+        seguro,
     };
     en_blend(&t, 2, 10_000 * USDC);
     en_blend(&t, 4, 5_000 * USDC);
@@ -162,13 +176,18 @@ fn en_blend(t: &T, tipo: u32, monto: i128) {
 }
 
 fn pedir_al_pool(t: &T, token: &Address, tipo: u32, monto: i128) {
+    pedir_como(t, &t.deudor, token, tipo, monto);
+}
+
+/// Un pedido al pool de cualquier cuenta. Con 6 se cobra una liquidación: ahí
+/// `sobre` es la cuenta liquidada y `monto`, el porcentaje.
+fn pedir_como(t: &T, quien: &Address, sobre: &Address, tipo: u32, monto: i128) {
     let pedido = blend::Request {
         request_type: tipo,
-        address: token.clone(),
+        address: sobre.clone(),
         amount: monto,
     };
-    t.pool
-        .submit(&t.deudor, &t.deudor, &t.deudor, &vec![&t.env, pedido]);
+    t.pool.submit(quien, quien, quien, &vec![&t.env, pedido]);
 }
 
 fn pasan(t: &T, dias: u64) {
@@ -179,6 +198,9 @@ fn pasan(t: &T, dias: u64) {
 fn respaldado(t: &T) {
     let e = t.v.estado();
     assert!(e.respaldo >= e.shares, "{e:?}");
+    // El respaldo que informa es el que el pool dice que tiene.
+    let en_blend = t.pool.get_positions(&t.v.address).supply.get(0);
+    assert_eq!(e.respaldo, en_blend.unwrap_or(0));
     assert_eq!(t.usdc.balance(&t.v.address), 0);
 }
 
@@ -676,4 +698,300 @@ proptest! {
             precio = t.v.precio_por_share();
         }
     }
+}
+
+// ------------------------------------------------------ Cuando Blend pierde
+
+const SIN_NADA: Estado = Estado {
+    activos: 0,
+    shares: 0,
+    respaldo: 0,
+};
+
+/// Suma al pool un segundo token, que sirve de garantía. Blend hace esperar 7
+/// días para aceptarlo: el deudor devuelve antes y vuelve a tomar después, así
+/// en esos días no corre interés. La share sigue valiendo 1 justo y los números
+/// de estos tests salen exactos.
+fn con_otro_token(t: &T) -> Address {
+    let otro = t
+        .env
+        .register_stellar_asset_contract_v2(Address::generate(&t.env))
+        .address();
+    en_blend(t, 5, 5_000 * USDC);
+    t.pool.queue_set_reserve(&otro, &reserva());
+    pasan(t, 8);
+    t.pool.set_reserve(&otro);
+    en_blend(t, 4, 5_000 * USDC);
+    assert_eq!(t.v.precio_por_share(), 10_000_000);
+    otro
+}
+
+/// Una pérdida de verdad: la hace el código de Blend, no el test. Un moroso pone
+/// el otro token de garantía y toma `deuda` USDC. Ese token pasa a valer casi
+/// nada y lo liquidan tan tarde que quien liquida se queda la garantía sin pagar
+/// la deuda. La deuda pasa al seguro del pool y el seguro, vacío, no la cubre:
+/// Blend la reparte entre todos los que depositaron bajando `b_rate`.
+fn queda_incobrable(t: &T, otro: &Address, deuda: i128) {
+    let [moroso, liquidador] = core::array::from_fn(|_| Address::generate(&t.env));
+    StellarAssetClient::new(&t.env, otro).mint(&moroso, &(50_000 * USDC));
+    pedir_como(t, &moroso, otro, 2, 50_000 * USDC);
+    pedir_como(t, &moroso, &t.usdc.address, 4, deuda);
+
+    // El oráculo simulado: el otro token baja de 1 dólar a 0,001.
+    let oraculo = t.pool.get_config().oracle;
+    t.env.as_contract(&oraculo, || {
+        t.env.storage().instance().set(otro, &10_000i128)
+    });
+    t.pool.new_auction(
+        &0,
+        &moroso,
+        &vec![&t.env, t.usdc.address.clone()],
+        &vec![&t.env, otro.clone()],
+        &100,
+    );
+    // Pasados 400 ledgers, la subasta entrega toda la garantía a cambio de nada.
+    t.env.ledger().with_mut(|l| l.sequence_number += 401);
+    pedir_como(t, &liquidador, &moroso, 6, 100);
+    let debe = |quien: &Address| t.pool.get_positions(quien).liabilities.get(0);
+    assert_eq!((debe(&moroso), debe(&t.seguro)), (None, Some(deuda)));
+
+    t.env.as_contract(&t.seguro, || {
+        t.env.storage().instance().set(&simulados::VACIO, &true)
+    });
+    t.pool.bad_debt(&t.seguro);
+    assert_eq!(debe(&t.seguro), None);
+}
+
+/// El otro riesgo que no se puede sacar: si Blend pierde, la share vale menos.
+#[test]
+fn si_blend_pierde_el_precio_baja_y_quien_retira_cobra_lo_que_vale_y_no_mas() {
+    let t = setup();
+    let otro = con_otro_token(&t);
+    let shares = t.v.depositar(&t.ana, &(6_000 * USDC));
+    assert_eq!((shares, t.v.valor(&shares)), (6_000 * USDC, 6_000 * USDC));
+
+    // De los 16.000 que hay en el pool, 4.000 no vuelven: cada share vale 0,75.
+    queda_incobrable(&t, &otro, 4_000 * USDC);
+    assert_eq!(t.v.precio_por_share(), 7_500_000);
+    assert_eq!(t.v.valor(&shares), 4_500 * USDC);
+    assert_eq!(t.v.shares_de(&t.ana), shares);
+    assert_eq!(
+        t.v.estado(),
+        Estado {
+            activos: 4_500 * USDC,
+            shares,
+            respaldo: shares,
+        }
+    );
+    assert_eq!(t.v.total_assets(), 4_500 * USDC);
+    assert_eq!(t.v.preview_redeem(&shares), 4_500 * USDC);
+    assert_eq!(t.v.max_withdraw(&t.ana), 4_500 * USDC);
+
+    // Una unidad más de lo que vale ya no sale: no le alcanzan las shares.
+    assert_eq!(
+        t.v.try_withdraw(&(4_500 * USDC + 1), &t.ana, &t.ana, &t.ana),
+        Err(Ok(Error::SharesInsuficientes.into()))
+    );
+    // Y una share sola vale menos que una unidad: no se quema a cambio de nada.
+    assert_eq!(t.v.try_retirar(&t.ana, &1), Err(Ok(Error::MontoInvalido)));
+    assert_eq!(t.v.shares_de(&t.ana), shares);
+
+    let en_pool = t.usdc.balance(&t.pool.address);
+    assert_eq!(t.v.retirar(&t.ana, &shares), 4_500 * USDC);
+    assert_eq!(t.usdc.balance(&t.ana), 18_500 * USDC);
+    assert_eq!(en_pool - t.usdc.balance(&t.pool.address), 4_500 * USDC);
+    assert_eq!(t.v.estado(), SIN_NADA);
+    respaldado(&t);
+}
+
+#[test]
+fn dos_inversores_comparten_la_perdida_en_proporcion_y_el_ultimo_tambien_sale() {
+    let t = setup();
+    let otro = con_otro_token(&t);
+    let ana = t.v.depositar(&t.ana, &(1_000 * USDC));
+    let beto = t.v.depositar(&t.beto, &(2_000 * USDC));
+
+    // De 13.000 se pierden 3.000: la share queda en 10/13, que no da justo.
+    queda_incobrable(&t, &otro, 3_000 * USDC);
+    assert_eq!(t.v.precio_por_share(), 7_692_307);
+    // 769,2307692 y 1.538,4615384: Beto puso el doble y le queda el doble.
+    let (vale_ana, vale_beto) = (7_692_307_692, 15_384_615_384);
+    assert_eq!((t.v.valor(&ana), t.v.valor(&beto)), (vale_ana, vale_beto));
+    let total = Estado {
+        activos: vale_ana + vale_beto,
+        shares: 3_000 * USDC,
+        respaldo: 3_000 * USDC,
+    };
+    assert_eq!(t.v.estado(), total);
+
+    // Sale Ana: a Beto no le cambia nada.
+    let en_pool = t.usdc.balance(&t.pool.address);
+    assert_eq!(t.v.retirar(&t.ana, &ana), vale_ana);
+    assert_eq!(t.usdc.balance(&t.ana), 19_000 * USDC + vale_ana);
+    assert_eq!(t.v.valor(&beto), vale_beto);
+    assert_eq!(
+        t.v.estado(),
+        Estado {
+            activos: vale_beto,
+            shares: beto,
+            respaldo: beto,
+        }
+    );
+
+    // El último también sale, con lo suyo: ni se traba ni se lleva de más.
+    assert_eq!(t.v.retirar(&t.beto, &beto), vale_beto);
+    assert_eq!(t.usdc.balance(&t.beto), 18_000 * USDC + vale_beto);
+    // Del pool salió justo lo que `estado` decía que había.
+    assert_eq!(en_pool - t.usdc.balance(&t.pool.address), total.activos);
+    assert_eq!(t.v.estado(), SIN_NADA);
+    // Lo que tienen otros en el pool no se tocó.
+    assert_eq!(
+        t.pool.get_positions(&t.deudor).collateral.get(0),
+        Some(10_000 * USDC)
+    );
+    respaldado(&t);
+}
+
+/// Pérdida y falta de plata libre a la vez: se espera, pero no se pierde más.
+#[test]
+fn si_tras_la_perdida_blend_no_puede_pagar_el_ultimo_espera_y_cobra_lo_que_vale() {
+    let t = setup();
+    let otro = con_otro_token(&t);
+    let ana = t.v.depositar(&t.ana, &(6_000 * USDC));
+    let beto = t.v.depositar(&t.beto, &(4_000 * USDC));
+
+    // De 20.000 se pierden 12.000: cada share vale 0,40. En el pool quedan 3.000
+    // sueltos; lo demás son los 5.000 que debe el deudor.
+    queda_incobrable(&t, &otro, 12_000 * USDC);
+    assert_eq!(t.v.precio_por_share(), 4_000_000);
+    assert_eq!(t.usdc.balance(&t.pool.address), 3_000 * USDC);
+    assert_eq!(
+        (t.v.max_withdraw(&t.ana), t.v.max_withdraw(&t.beto)),
+        (2_400 * USDC, 1_600 * USDC)
+    );
+    assert_eq!(t.v.retirar(&t.ana, &ana), 2_400 * USDC);
+
+    // A Beto le tocan 1.600 y quedan 600: Blend no paga y a él no se le quema nada.
+    let libre = t.v.max_withdraw(&t.beto);
+    assert!(libre > 599 * USDC && libre < 600 * USDC, "{libre}");
+    assert_eq!(
+        t.v.try_retirar(&t.beto, &beto),
+        Err(Ok(Error::BlendRechazo))
+    );
+    assert_eq!(
+        t.v.try_redeem(&beto, &t.beto, &t.beto, &t.beto),
+        Err(Ok(Error::BlendRechazo.into()))
+    );
+    assert_eq!(
+        (t.v.shares_de(&t.beto), t.usdc.balance(&t.beto)),
+        (beto, 16_000 * USDC)
+    );
+    assert_eq!(
+        t.v.estado(),
+        Estado {
+            activos: 1_600 * USDC,
+            shares: beto,
+            respaldo: beto,
+        }
+    );
+
+    // Lo que hay libre lo saca ya. El resto, cuando el deudor devuelve: en total
+    // cobra sus 1.600, no los 4.000 que puso.
+    let quemadas = t.v.withdraw(&libre, &t.beto, &t.beto, &t.beto);
+    en_blend(&t, 5, 5_000 * USDC);
+    let resto = t.v.retirar(&t.beto, &(beto - quemadas));
+    assert_eq!(libre + resto, 1_600 * USDC);
+    assert_eq!(t.usdc.balance(&t.beto), 17_600 * USDC);
+    assert_eq!(t.v.estado(), SIN_NADA);
+    respaldado(&t);
+}
+
+#[test]
+fn quien_entra_despues_de_la_perdida_no_carga_con_ella() {
+    let t = setup();
+    let otro = con_otro_token(&t);
+    let ana = t.v.depositar(&t.ana, &(6_000 * USDC));
+    queda_incobrable(&t, &otro, 4_000 * USDC);
+
+    // Con la share a 0,75, 3.000 compran 4.000 shares y siguen valiendo 3.000.
+    assert_eq!(t.v.preview_deposit(&(3_000 * USDC)), 4_000 * USDC);
+    let beto = t.v.depositar(&t.beto, &(3_000 * USDC));
+    assert_eq!(beto, 4_000 * USDC);
+    assert_eq!(
+        (t.v.valor(&ana), t.v.valor(&beto)),
+        (4_500 * USDC, 3_000 * USDC)
+    );
+    assert_eq!(
+        t.v.estado(),
+        Estado {
+            activos: 7_500 * USDC,
+            shares: 10_000 * USDC,
+            respaldo: 10_000 * USDC,
+        }
+    );
+    // Comprar shares justas también sale al precio de hoy, para arriba:
+    // 100,0000003 cuestan 75,0000003. A Blend le entra un bToken más que las
+    // shares que se dan: el redondeo queda de respaldo.
+    assert_eq!(
+        t.v.mint(&(100 * USDC + 3), &t.beto, &t.beto, &t.beto),
+        75 * USDC + 3
+    );
+    assert_eq!(
+        t.v.estado(),
+        Estado {
+            activos: 7_575 * USDC + 2,
+            shares: 10_100 * USDC + 3,
+            respaldo: 10_100 * USDC + 4,
+        }
+    );
+
+    // Beto recupera lo que puso, menos una unidad de redondeo. La pérdida es de
+    // quien estaba cuando pasó: Ana.
+    assert_eq!(t.v.retirar(&t.beto, &(4_100 * USDC + 3)), 3_075 * USDC + 2);
+    assert_eq!(t.usdc.balance(&t.beto), 20_000 * USDC - 1);
+    assert_eq!(t.v.retirar(&t.ana, &ana), 4_500 * USDC);
+    assert_eq!(t.usdc.balance(&t.ana), 18_500 * USDC);
+    // No queda ninguna share; el bToken de redondeo sigue en el vault.
+    assert_eq!(
+        t.v.estado(),
+        Estado {
+            activos: 0,
+            shares: 0,
+            respaldo: 1,
+        }
+    );
+    respaldado(&t);
+}
+
+/// El inversor de la tarea, sin tocar una línea, cuenta la pérdida como es.
+#[test]
+fn el_inversor_de_la_tarea_muestra_la_perdida_y_paga_lo_que_quedo() {
+    let t = setup();
+    let otro = con_otro_token(&t);
+    let i = t.env.register(Inversor, (t.v.address.clone(),));
+    let i = InversorClient::new(&t.env, &i);
+    let shares = i.invertir(&t.ana, &(6_000 * USDC));
+    queda_incobrable(&t, &otro, 4_000 * USDC);
+    assert_eq!(
+        i.posicion(&t.ana),
+        Posicion {
+            shares: 6_000 * USDC,
+            precio: 7_500_000,
+            invertido: 6_000 * USDC,
+            valor: 4_500 * USDC,
+            ganancia: -1_500 * USDC,
+        }
+    );
+
+    // Retira la mitad: cobra la mitad de lo que quedó y sigue debajo de lo puesto.
+    assert_eq!(i.retirar(&t.ana, &(shares / 2)), 2_250 * USDC);
+    let p = i.posicion(&t.ana);
+    assert_eq!(
+        (p.invertido, p.valor, p.ganancia),
+        (3_000 * USDC, 2_250 * USDC, -750 * USDC)
+    );
+    assert_eq!(i.retirar(&t.ana, &(shares / 2)), 2_250 * USDC);
+    assert_eq!(t.usdc.balance(&t.ana), 18_500 * USDC);
+    assert_eq!(t.v.estado(), SIN_NADA);
+    respaldado(&t);
 }
