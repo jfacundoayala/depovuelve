@@ -58,6 +58,7 @@ const ERRORES_TOKEN: Record<number, string> = {
 
 const esToken = (id?: string) => id === USDC_ID || id === USDC_BLEND_ID;
 
+/** El error en palabras. Vacío si no hay nada que avisar: la persona cerró el selector de billeteras. */
 export function mensajeDeError(e: unknown): string {
   if (e instanceof SinConfirmar)
     return `No pudimos confirmar si la transacción entró. No la repitas todavía: puede haberse hecho. Fijate cómo terminó: ${e.hash}`;
@@ -69,6 +70,8 @@ export function mensajeDeError(e: unknown): string {
         ? String((e as { message: unknown }).message)
         : String(e);
   if (!texto || texto === "[object Object]") return "La wallet no respondió. Revisá que esté desbloqueada.";
+  if (/closed the modal/i.test(texto)) return "";
+  if (texto.startsWith("No te alcanzan los XLM")) return texto;
   const m = texto.match(/Error\(Contract, #(\d+)\)/);
   if (m) {
     const n = Number(m[1]);
@@ -76,9 +79,9 @@ export function mensajeDeError(e: unknown): string {
     const tabla = n < 100 && e instanceof ErrorDeContrato && esToken(e.origen) ? ERRORES_TOKEN : ERRORES;
     return tabla[n] ?? `El contrato rechazó la operación (error ${m[1]}). Tu plata no se movió.`;
   }
-  if (/failed to fetch|networkerror|network error|load failed|timeout|ECONN|\b50[234]\b/i.test(texto))
+  if (/failed to fetch|networkerror|network error|load failed|timeout|timed out|ECONN|\b50[234]\b/i.test(texto))
     return "No pudimos conectarnos con la red de Stellar. Revisá tu conexión y probá de nuevo.";
-  if (/reject|declin|cancel|denied/i.test(texto)) return "Cancelaste la firma en la wallet.";
+  if (/reject|declin|cancel|denied|(window|popup).*clos|clos.*(window|popup)/i.test(texto)) return "Cancelaste la firma en la wallet.";
   if (/trustline/i.test(texto)) return "Tu cuenta todavía no acepta USDC.";
   if (/balance|underfunded|insufficient/i.test(texto)) return "No te alcanza el saldo.";
   if (/allowance/i.test(texto)) return "Falta aprobar al contrato por el monto (paso 1).";
