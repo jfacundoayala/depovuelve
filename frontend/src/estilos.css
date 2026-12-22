@@ -121,10 +121,6 @@
   .tarjeta.estado-Activa { --tono: var(--color-petroleo); }
   .tarjeta.estado-Reclamada { --tono: var(--color-luz); }
   .tarjeta.estado-EnMediacion, .tarjeta.estado-EnArbitraje { --tono: #c2571f; }
-  .pagina .numero-garantia { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: 0; line-height: inherit; }
-  .antes-de-firmar { gap: 0.8rem; }
-  .antes-de-firmar h3 { font-size: 1.1rem; }
-  .antes-de-firmar .subform { border: 0; padding: 0; }
   .tarjeta header { display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap; }
   .tarjeta button { padding: 0.55rem 0.95rem; font-size: 0.94rem; }
   .chip { font-size: 0.84rem; font-weight: 600; background: var(--color-fondo); border-radius: 7px; padding: 0.12rem 0.55rem; }
@@ -139,8 +135,7 @@
   .detalle[open] summary svg { transform: rotate(45deg); }
   .detalle dl { margin-top: 0.8rem; }
   .plazo { font-size: 0.93rem; background: var(--color-fondo); padding: 0.55rem 0.75rem; border-radius: 10px; }
-  .subform { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; width: 100%; }
-  .subform input { min-width: 0; max-width: 100%; }
+  .subform { display: grid; gap: 0.5rem; width: 100%; }
   .subform + .subform { border-top: 1.5px dashed var(--color-linea); padding-top: 0.8rem; }
   .archivo { gap: 0.25rem; font-weight: 450; }
   .rubro { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid var(--color-linea); }

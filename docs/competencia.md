@@ -9,10 +9,10 @@ Lo que no se pudo confirmar dice **sin verificar**.
 | Proyecto | País | Qué hace | Estado | Fuente |
 | :-- | :-- | :-- | :-- | :-- |
 | **Trustless Work**, caso "Security Deposits" | Costa Rica | Escrow sin custodia con devolución por defecto. La plataforma crea el escrow, marca el fin, ejecuta el pago y **resuelve la disputa** | Infraestructura en vivo; V2 en beta en Testnet | [Trustless Work](https://www.trustlesswork.com/escrow-times/use-case-security-deposits) (verificado) |
-| **SafeTrust** | Costa Rica (org `safetrustcr`) | Escrow P2P para depósitos de reservas: hoteles, alquiler vacacional y "P2P property rentals", sobre la API de Trustless Work | MVP en Testnet, 908 commits, 152 forks (repo de contribuciones abiertas) | [GitHub](https://github.com/safetrustcr/dApp-SafeTrust) (verificado) |
+| **SafeTrust** | Costa Rica (org `safetrustcr`) | Escrow P2P para depósitos de reservas: hoteles, alquiler vacacional y "P2P property rentals", sobre la API de Trustless Work | MVP en Testnet, 883 commits, 150 forks (repo de contribuciones abiertas) | [GitHub](https://github.com/safetrustcr/dApp-SafeTrust) (verificado) |
 | **BeTrusty** | Argentina | Alquileres temporarios amueblados (1 a 12 meses) sin garante, cobro en USD o cripto; integración con Trustless Work para el depósito | En vivo como inmobiliaria: más de 800 propiedades, casi todas en Argentina. Postuló "Rental deposits on Stellar mainnet" al SCF #45 (resultado sin publicar) | [betrusty.io](https://www.betrusty.io/en) (verificado), [repo](https://github.com/BeTrusty/betrustless), Lumen Loop |
-| **Blendlord** | — | Depósito en USDC que rinde en Blend, con cascada de descuentos al cierre. El inquilino elige cuánto invertir, hasta el 80 % | Prototipo, HackMeridian 2026, sin premio | [GitHub](https://github.com/ddortabencomo/yield-bearing-rental-deposit) |
-| **Pledge** | — | Depósito que rinde (Blend/DeFindex), sobre Trustless Work, con passkeys y una regla para Portugal | Prototipo, HackMeridian 2026, sin premio | [GitHub](https://github.com/jzelada97/Pledge) |
+| **Blendlord** | — | Depósito en USDC que rinde en Blend, con cascada de descuentos al cierre | Prototipo, HackMeridian 2026, sin premio | [GitHub](https://github.com/ddortabencomo/yield-bearing-rental-deposit) |
+| **Pledge** | — | Depósito que rinde (Blend/DeFindex), con passkeys para no usar billetera | Prototipo, HackMeridian 2026, sin premio | [GitHub](https://github.com/jzelada97/Pledge) |
 | **Mica** | México | Protección de arrendamiento y cobranza; tiene una API de escrow en Stellar | Negocio en vivo; SCF #16, USD 138.700 | [mica.rent](https://mica.rent), Lumen Loop |
 | **Caushun**, Deposhield, RentVault | Nigeria / genéricos | Depósito en escrow con fotos y arbitraje | Prototipos | `docs/costa-rica.md` |
 
@@ -21,12 +21,11 @@ Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile)
 
 **Lo que dice esto:**
 
-1. El escrow de depósitos **ya no es una idea nueva** en Stellar. Lo que casi no hay es uno pensado
-   para la ley de un país.
+1. El escrow de depósitos **ya no es una idea nueva** en Stellar. Lo que falta es uno que siga
+   la ley de un país.
 2. Los dos proyectos de Costa Rica (Trustless Work y SafeTrust) apuntan a **reservas y alquiler
    vacacional**, no al alquiler de vivienda de la Ley 7527.
-3. En el caso publicado por Trustless Work **la plataforma resuelve la disputa** (no verificamos si se puede
-   asignar a un tercero). Es rápido, pero es juez y
+3. En el modelo de Trustless Work **la plataforma resuelve la disputa**. Es rápido, pero es juez y
    parte si la plataforma es la inmobiliaria. En DepoVuelve decide un tercero que pactan las
    partes, con la conciliación y el arbitraje de la Ley 7727.
 4. El rendimiento sobre el depósito ya lo prueban Blendlord y Pledge. DepoVuelve tiene la bóveda,
@@ -41,7 +40,8 @@ Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile)
    términos, y la web deja que el inquilino compruebe que es la que firmó.
 3. **Historial.** BeTrusty vende "sin garante" gracias a la reputación; un historial de
    devoluciones limpias sirve para el próximo alquiler y para el extranjero sin fiador.
-4. **Build verificado (SEP-55).** Hecho en la v3.0.0: los contratos figuran verificados en Stellar Expert.
+4. **Build verificado (SEP-55).** Está el workflow; se completa al publicar una etiqueta y
+   desplegar el wasm del release.
 
 ## 3. El problema en Costa Rica: lo nuevo
 
@@ -51,10 +51,9 @@ Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile)
 - **El abuso más común**, según NCR Noticias (12/11/2025): cobrar desgaste normal como pintura,
   cobrar recibos que el inquilino ya pagó o no devolver nada, porque el art. 59 dice que la
   garantía responde por "todas las demás obligaciones".
-- **Expediente 25.288:** presentado el 10/11/2025. Propone un tope de un mes y
+- **Expediente 25.288:** presentado el 12/11/2025. Además de los 15 días y el tope de un mes,
   convierte la retención sin causa en retención indebida (art. 223 del Código Penal), con un
-  aviso previo de cinco días hábiles del Ministerio Público. Los 15 días están en la exposición de motivos, no en
-  el articulado. **No encontramos avance en
+  aviso previo de cinco días hábiles del Ministerio Público. **No encontramos avance en
   comisión ni dictamen**: estado sin verificar.
 - **Alquileres en alza:** el Colegio de Ciencias Económicas mide un alza de 3,67 % entre mayo
   de 2023 y mayo de 2026 con inflación negativa ([Delfino, 7/2026](https://delfino.cr/2026/07/colegio-de-ciencias-economicas-senala-aumento-sostenido-en-alquileres-de-vivienda)).
@@ -72,14 +71,13 @@ Estambul), Stellar Rent (reservas tipo Airbnb), AlquilaChain (ideatón de Chile)
 ## 4. Conclusión para el pitch
 
 DepoVuelve no gana por ser "un escrow de depósitos": ya existen Trustless Work, SafeTrust y
-BeTrusty. Gana si es **el depósito de vivienda pensado para la Ley 7527 y la Ley 7727**:
+BeTrusty. Gana si es **el depósito de vivienda que cumple la Ley 7527 y la Ley 7727**:
 
-- devolución si nadie reclama en el plazo firmado, 15 días por defecto;
+- devolución en 15 días si nadie reclama, como pide el 25.288;
 - solo se descuenta lo que se reclama con prueba;
 - un tercero neutral decide, nunca la plataforma;
-- los plazos de la disputa suman como máximo un año;
+- todo termina antes del año de prescripción;
 - y cualquiera puede ver la plata.
 
-El reclamo por rubro y el acta de entrada ya están hechos. Lo que más falta es hablar con inmobiliarias, para saber
-quién guarda hoy el depósito y quién pagaría, y un árbitro que cueste menos que el depósito. En precio no competimos:
-[Trustless Work cobra 0,3 %](https://www.trustlesswork.com/pricing) por liberación, USD 3 en un depósito de 1.000.
+Lo que más falta para sostenerlo: reclamo por rubro, acta de entrada y una conversación real con
+dos o tres corredores de Escazú o Santa Ana para saber quién pagaría la tarifa.

@@ -4,8 +4,6 @@
 # Uso, desde la raíz del repo, con el CLI de Stellar instalado:
 #   bash scripts/vault.sh cuentas      crea las cuentas de prueba y les da USDC
 #   bash scripts/vault.sh desplegar    crea los dos contratos (escribe frontend/src/vault.json)
-#   bash scripts/vault.sh desplegar-release v2.0.0
-#                                      igual, con los wasm del release verificable
 #   bash scripts/vault.sh accrue 5     el vault rinde 5 %; el admin pone el interés
 #   bash scripts/vault.sh ver          muestra el vault y la posición de la cuenta de prueba
 #   bash scripts/vault.sh retirar      la cuenta de prueba retira todo
@@ -23,8 +21,6 @@ CUENTA_ADMIN=gu-desplegador
 CUENTA=gu-inquilino
 IDS="${IDS:-frontend/src/vault.json}"
 UNIDAD=10000000
-WASM_VAULT=wasm/depovuelve_vault.wasm
-WASM_INVERSOR=wasm/depovuelve_inversor.wasm
 
 dir() { stellar keys address "$1"; }
 token() { echo "${TOKEN:-$(stellar contract id asset --asset "USDC:${USDC_EMISOR}" --network "$RED")}"; }
@@ -53,28 +49,13 @@ cuentas() {
 
 desplegar() {
   local vault inversor
-  vault=$(stellar contract deploy --wasm "$WASM_VAULT" --source "$CUENTA_ADMIN" --network "$RED" \
+  vault=$(stellar contract deploy --wasm wasm/depovuelve_vault.wasm --source "$CUENTA_ADMIN" --network "$RED" \
     -- --admin "$(dir "$CUENTA_ADMIN")" --token "$(token)" | tail -1)
-  inversor=$(stellar contract deploy --wasm "$WASM_INVERSOR" --source "$CUENTA_ADMIN" --network "$RED" \
+  inversor=$(stellar contract deploy --wasm wasm/depovuelve_inversor.wasm --source "$CUENTA_ADMIN" --network "$RED" \
     -- --vault "$vault" | tail -1)
   printf '{ "vault": "%s", "inversor": "%s" }\n' "$vault" "$inversor" >"$IDS"
   echo "Vault:    $vault"
   echo "Inversor: $inversor"
-}
-
-# Despliega los wasm del release verificable (SEP-55) de la etiqueta dada.
-desplegar_release() {
-  local etiqueta="${1:?uso: vault.sh desplegar-release <etiqueta>}" carpeta p rel
-  carpeta=$(mktemp -d)
-  for p in depovuelve-vault depovuelve-inversor; do
-    rel=$(gh release list --limit 100 --json tagName --jq ".[].tagName | select(startswith(\"${etiqueta}_${p}_\"))" | head -1)
-    [ -n "$rel" ] || { echo "No hay release de $p para $etiqueta"; exit 1; }
-    gh release download "$rel" --pattern "*.wasm" --output "$carpeta/$p.wasm"
-  done
-  WASM_VAULT="$carpeta/depovuelve-vault.wasm"
-  WASM_INVERSOR="$carpeta/depovuelve-inversor.wasm"
-  sha256sum "$WASM_VAULT" "$WASM_INVERSOR"
-  desplegar
 }
 
 # Una llamada que tiene que fallar, y por el motivo esperado: si falla por otra
@@ -128,7 +109,6 @@ recorrido() {
 }
 
 case "${1:-}" in
-  desplegar-release) desplegar_release "${2:-}" ;;
   cuentas | desplegar | accrue | ver | retirar | recorrido) "$@" ;;
-  *) echo "uso: vault.sh cuentas|desplegar|desplegar-release <etiqueta>|accrue <porcentaje>|ver|retirar|recorrido" >&2; exit 2 ;;
+  *) echo "uso: vault.sh cuentas|desplegar|accrue <porcentaje>|ver|retirar|recorrido" >&2; exit 2 ;;
 esac

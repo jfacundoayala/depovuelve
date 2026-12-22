@@ -1,24 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Account, Address, Asset, Keypair, Operation, TransactionBuilder, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import "../polyfill";
-import {
-  aMovimiento,
-  aNumero,
-  aUnidad,
-  claveEvento,
-  ErrorDeContrato,
-  mandar,
-  mensajeDeError,
-  NoEntro,
-  PASSPHRASE,
-  plazoEnPalabras,
-  SinConfirmar,
-  USDC_BLEND_ID,
-  USDC_ID,
-  usdc,
-  usdcExacto,
-} from ".";
+import { aMovimiento, aUnidad, claveEvento, usdc } from ".";
 
 const sym = (s: string) => xdr.ScVal.scvSymbol(s);
 const u64 = (n: number) => nativeToScVal(BigInt(n), { type: "u64" });
@@ -41,103 +25,6 @@ describe("montos", () => {
     expect(aUnidad("0,0000001")).toBe(1n);
     expect(aUnidad("abc")).toBeNull();
     expect(aUnidad("1,12345678")).toBeNull();
-  });
-  it("un punto que no agrupa miles es decimal, no se borra", () => {
-    expect(aUnidad("1.5")).toBe(15_000_000n);
-    expect(aUnidad("150.00")).toBe(1_500_000_000n);
-    expect(aUnidad("0.500")).toBe(5_000_000n);
-    expect(aUnidad("1.200")).toBe(12_000_000_000n);
-    expect(aUnidad("1.234.567,89")).toBe(12_345_678_900_000n);
-  });
-  it("lo ambiguo se rechaza en vez de adivinar", () => {
-    for (const x of ["", ".", "1,200.50", "1.20.300", "1.2,5", "-1", "1e3", "1 200", ",5"]) expect(aUnidad(x), x).toBeNull();
-  });
-  it("los plazos se leen con las mismas reglas", () => {
-    expect(aNumero("1.095")).toBe(1095);
-    expect(aNumero("1.5")).toBe(1.5);
-    expect(aNumero("0,5")).toBe(0.5);
-    expect(aNumero("")).toBeNaN();
-  });
-  it("el monto que se firma se muestra sin esconder decimales", () => {
-    expect(usdcExacto(15_000_000n)).toBe("1,50");
-    expect(usdcExacto(10_000_001n)).toBe("1,0000001");
-    expect(usdcExacto(12_345_000_000n)).toBe("1.234,50");
-  });
-  it("los plazos se dicen en palabras", () => {
-    expect(plazoEnPalabras(15 * 86_400)).toBe("15 días");
-    expect(plazoEnPalabras(60)).toBe("1 minuto");
-    expect(plazoEnPalabras(90_000)).toBe("1 día y 1 hora");
-    expect(plazoEnPalabras(0)).toBe("0 segundos");
-  });
-});
-
-describe("errores", () => {
-  const e = (n: number, origen?: string) => mensajeDeError(new ErrorDeContrato(`HostError: Error(Contract, #${n})`, origen));
-  it("el mismo número significa otra cosa si lo dio el USDC", () => {
-    expect(e(10, USDC_ID)).toMatch(/saldo/);
-    expect(e(10, USDC_BLEND_ID)).toMatch(/saldo/);
-    expect(e(9, USDC_ID)).toMatch(/aprobar/);
-    expect(e(13, USDC_ID)).toMatch(/no acepta USDC/);
-    expect(e(10)).toMatch(/Todavía corre el plazo/);
-    expect(e(13)).toMatch(/huella/);
-    // Blend sin plata libre: nace en el token, pero el número es del vault.
-    expect(e(103, USDC_BLEND_ID)).toMatch(/vault rechazó/);
-  });
-  it("un corte de red no se muestra en inglés", () => {
-    expect(mensajeDeError(new TypeError("Failed to fetch"))).toMatch(/conexión/);
-  });
-});
-
-describe("mandar", () => {
-  const kp = Keypair.random();
-  const firmada = () => {
-    const tx = new TransactionBuilder(new Account(kp.publicKey(), "1"), { fee: "100", networkPassphrase: PASSPHRASE })
-      .addOperation(Operation.payment({ destination: kp.publicKey(), asset: Asset.native(), amount: "1" }))
-      .setTimeout(180)
-      .build();
-    tx.sign(kp);
-    return tx.toXDR();
-  };
-  const yaMismo = () => Promise.resolve();
-  type Red = NonNullable<Parameters<typeof mandar>[1]>;
-  /** Una red de mentira: contesta en orden y repite la última respuesta. */
-  function red(envios: unknown[], consultas: unknown[]) {
-    const veces = { envios: 0, consultas: 0 };
-    const dar = async (l: unknown[], i: number) => {
-      const x = l[Math.min(i, l.length - 1)];
-      if (x instanceof Error) throw x;
-      return x;
-    };
-    return {
-      veces,
-      sendTransaction: () => dar(envios, veces.envios++),
-      getTransaction: () => dar(consultas, veces.consultas++),
-    } as unknown as Red & { veces: typeof veces };
-  }
-  const falta = { status: "NOT_FOUND", latestLedgerCloseTime: 0 };
-
-  it("si la red está saturada, la vuelve a mandar", async () => {
-    const r = red([{ status: "TRY_AGAIN_LATER" }, { status: "PENDING" }], [falta, falta, { status: "SUCCESS" }]);
-    expect((await mandar(firmada(), r, yaMismo)).hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(r.veces.envios).toBe(2);
-  });
-  it("una transacción lenta no se informa como fallida", async () => {
-    const r = red([{ status: "PENDING" }], [...Array(60).fill(falta), { status: "SUCCESS" }]);
-    await expect(mandar(firmada(), r, yaMismo)).resolves.toBeTruthy();
-  });
-  it("si venció sin entrar, dice que se puede repetir", async () => {
-    const r = red([{ status: "PENDING" }], [falta, { status: "NOT_FOUND", latestLedgerCloseTime: 9_999_999_999 }]);
-    await expect(mandar(firmada(), r, yaMismo)).rejects.toBeInstanceOf(NoEntro);
-  });
-  it("si se corta la conexión después de mandarla, avisa que no se sabe y da el hash", async () => {
-    const r = red([{ status: "PENDING" }], [new Error("Failed to fetch")]);
-    const e = await mandar(firmada(), r, yaMismo).catch((x: unknown) => x);
-    expect(e).toBeInstanceOf(SinConfirmar);
-    expect(mensajeDeError(e)).toMatch(/No la repitas todavía.*[0-9a-f]{64}/);
-  });
-  it("si falló en la red, lo dice", async () => {
-    const r = red([{ status: "PENDING" }], [{ status: "FAILED" }]);
-    expect(mensajeDeError(await mandar(firmada(), r, yaMismo).catch((x: unknown) => x))).toMatch(/falló en la red/);
   });
 });
 

@@ -1,8 +1,7 @@
 # DepoVuelve en Costa Rica: el problema, la ley y el pivote
 
 Investigación del 7/12/2026. Los datos de cada punto tienen su fuente; lo que no se pudo confirmar
-dice **sin verificar**. Revisado el 21/12/2026 contra copias no oficiales de las leyes 7527, 7727 y 10961 y el
-texto presentado del expediente 25.288. No reemplaza a un abogado.
+dice **sin verificar**.
 
 ## 1. El problema en una frase
 
@@ -19,9 +18,8 @@ en qué plazo se devuelve ni qué se puede descontar, y reclamarlo cuesta más q
 | Qué se descuenta | La ley no lo enumera. En la práctica: renta y servicios impagos y daños mayores al desgaste normal | La Nación, 27/10/2025 |
 | Dólares | Se puede pactar en dólares. La renta queda fija todo el contrato (art. 67) y el inquilino puede pagar en colones al tipo de cambio de venta del BCCR (art. 57) | [El Financiero, 18/12/2016](https://www.elfinancierocr.com/economia-y-politica/legales-mitos-y-realidades-de-la-ley-de-arrendamiento-y-sus-refientes-reformas/PQKPFX3NYBETZDS67FSQEHYE24/story/) |
 | Colones | Se reajusta una vez al año por inflación, con tope del 10 % (Ley 9354, de 2016) | [El Financiero, 7/7/2022](https://www.elfinancierocr.com/finanzas/estas-son-las-reglas-para-ajustar-los-alquileres/LVKFM5JTQZCHPKEESKSBD5P4J4/story/) |
-| Plazo para reclamar | Toda acción prescribe en **un año**, contado desde cada hecho o desde que se conoce (art. 120) | Ley 7527 |
-| Lo que viene | El **expediente 25.288** propone agregar los arts. 59 bis y 59 ter: tope de un mes, y retener sin motivo pasaría a ser retención indebida. **El articulado presentado no fija plazo de devolución**: los 15 días naturales aparecen solo en la exposición de motivos y en la prensa. Presentado el 10/11/2025; sin dictamen que hayamos encontrado | [Texto presentado](https://d1qqtien6gys07.cloudfront.net/wp-content/uploads/2025/11/25288.pdf), [Delfino, 12/11/2025](https://delfino.cr/2025/11/fraccion-del-fa-presenta-proyecto-para-asegurar-devolucion-del-deposito-de-alquiler) |
-| Duración y prórroga | Mínimo **tres años** (art. 70). Si el propietario no avisa tres meses antes que no renueva, hay **prórroga tácita por otros tres años** (art. 71) | Ley 7527 |
+| Plazo para reclamar | Toda acción prescribe en **un año** (art. 120, Ley 7527) | Ley 7527 |
+| Lo que viene | El **expediente 25.288** propone agregar los arts. 59 bis y 59 ter: tope de un mes y devolución en **15 días naturales**, y retener sin motivo pasaría a ser retención indebida. Estado actual sin verificar | [Delfino, 12/11/2025](https://delfino.cr/2025/11/fraccion-del-fa-presenta-proyecto-para-asegurar-devolucion-del-deposito-de-alquiler) |
 
 ## 3. Cuánta gente lo vive
 
@@ -43,9 +41,9 @@ en qué plazo se devuelve ni qué se puede descontar, y reclamarlo cuesta más q
 | Vía | Cómo es | Fuente |
 | :-- | :-- | :-- |
 | Hablar con el propietario | Depende de su buena voluntad | — |
-| **Casas de Justicia** (Ministerio de Justicia y Paz) | Conciliación **gratuita**; atienden alquileres. La nota nombra siete sedes y menciona Cartago; el total está **sin verificar** | [Teletica, 10/3/2026](https://www.teletica.com/calle-7/casas-de-justicia-la-alternativa-para-frenar-pleitos-vecinales-antes-de-que-escalen_403787) |
-| Acuerdo de conciliación (Ley 7727, art. 9) | Tiene "autoridad y eficacia de cosa juzgada material" y se ejecuta de inmediato, si cumple los requisitos del art. 12: partes, objeto del conflicto, acuerdos y firmas | [Ley 7727](https://costa-rica.justia.com/nacionales/leyes/ley-7727/gdoc) |
-| Arbitraje (Ley 7727, arts. 18, 58 y 64) | Para conflictos patrimoniales. El laudo es definitivo: solo caben los recursos de nulidad y de revisión, que son irrenunciables. **Es caro:** un centro de San José cobra desde USD 1.750 (300 de admisión, 850 de administración y 600 del árbitro), más que un depósito común | Ley 7727; [tarifas CCA 2026](https://camara-comercio.com/wp-content/uploads/2026/10/00-tarifas-arbitraje-nacional-cca-2026.pdf) |
+| **Casas de Justicia** (Ministerio de Justicia y Paz) | Conciliación **gratuita**; atienden alquileres. Hay 15 en el país | [Teletica, 10/3/2026](https://www.teletica.com/calle-7/casas-de-justicia-la-alternativa-para-frenar-pleitos-vecinales-antes-de-que-escalen_403787) |
+| Acuerdo de conciliación (Ley 7727, art. 9) | Tiene "autoridad y eficacia de cosa juzgada" y se ejecuta de inmediato | [Ley 7727](https://costa-rica.justia.com/nacionales/leyes/ley-7727/gdoc) |
+| Arbitraje (Ley 7727, arts. 18 y 58) | Para conflictos patrimoniales; el laudo es "definitivo, vinculante" e inapelable salvo revisión | Ley 7727 |
 | Juicio | El inquilino va por proceso sumario (CPC, art. 103), con abogado. El monitorio arrendaticio y el desahucio son vías del propietario | [CIJUL, UCR](https://cijulenlinea.ucr.ac.cr/blog/category/devolucion/) |
 
 No encontramos una conciliación previa obligatoria por ley: es optativa.
@@ -70,10 +68,6 @@ proyectos en Stellar sigue la ley ni las instituciones costarricenses.
 - **Ley 10961**: agregó el art. 15 quater a la Ley 7786. Los proveedores de servicios de activos
   virtuales (PSAV) deben inscribirse ante la SUGEF. Publicada el 19/6/2026, vigente desde el
   19/9/2026 ([LexLatin](https://lexlatin.com/opinion/costa-rica-proveedores-activos-virtuales-cambio-ley-10961)).
-  La inscripción no es una autorización para operar.
-- **¿Le toca a DepoVuelve? No está resuelto.** La ley alcanza a quien, como negocio, hace transferencias o
-  custodia, administración o control de activos virtuales por cualquier medio. DepoVuelve no tiene las claves de
-  la plata, pero cobra una tarifa y opera la web. Es la primera pregunta para el abogado.
 - **BCCR**: las criptomonedas no son moneda de curso legal ni de aceptación obligatoria; usarlas no
   está prohibido y es "bajo su propio riesgo" ([La República, 2021](https://www.larepublica.net/noticia/criptomonedas-no-son-prohibidas-pero-si-las-usa-es-bajo-su-propio-riesgo-banco-central)).
 - **No hay ancla de colones activa en Stellar.** Para entrar y salir de colones hay proveedores que
@@ -88,14 +82,13 @@ proyectos en Stellar sigue la ley ni las instituciones costarricenses.
 | :-- | :-- | :-- |
 | Usuario | Inmobiliarias de CABA en dólares | Inquilinos y propietarios que alquilan en dólares: extranjeros y nómadas en Escazú, Santa Ana y Guanacaste primero; inmobiliarias y corredores como canal |
 | Moneda | USDC | USDC, porque la ley permite pactar en dólares y no hay ancla de colones. La web muestra el equivalente en colones al tipo de venta del BCCR (art. 57) |
-| Plazo de devolución | El que se pacte | Por defecto **15 días** desde la fecha de fin, una decisión nuestra dentro de lo que se usa (15 a 30 días). Si nadie reclama, cualquiera lo devuelve |
+| Plazo de devolución | El que se pacte | Por defecto **15 días naturales** desde la entrega, como propone el expediente 25.288. Si nadie reclama, cualquiera lo devuelve |
 | Monto | Libre | Sugerido: **un mes** de alquiler, la práctica y lo que propone el 25.288 |
-| Qué se descuenta | Lo reclamado con prueba | Renta, servicios, daños y limpieza, sin cobrar el desgaste normal. Si el 25.288 se aprueba como está, habría que revisarlo: el art. 59 bis dice que "únicamente" se descuentan daños comprobados |
-| Conciliación | Mediación previa obligatoria (Ley 26.589) | **Conciliación en una Casa de Justicia**, gratuita. El acta firmada por las partes, con los requisitos del art. 12, vale como cosa juzgada (Ley 7727, art. 9). El conciliador registra su huella y el reparto; el contrato no comprueba las firmas de las partes |
-| Sin acuerdo | Árbitro del contrato | Igual: **árbitro**, con laudo sujeto solo a nulidad y revisión (Ley 7727, arts. 58 y 64). Si no decide a tiempo, todo vuelve al inquilino. Falta un árbitro de tarifa baja: uno institucional cuesta más que el depósito |
-| Plazo total | Hasta varios años | Desde el fin, los plazos suman como máximo **un año**, el de prescripción (art. 120). Una deuda de los primeros años puede prescribir antes de que se pueda reclamar |
-| Regulación | RG CNV 1172/2026 | Ley 10961: el contrato no tiene administrador y la conversión a colones la haría un proveedor inscrito. Si DepoVuelve también debe inscribirse no está resuelto |
-| Prórroga | — | El contrato **no conoce la prórroga tácita** (art. 71). Si el alquiler sigue, las dos partes tienen que firmar la fecha nueva; si no, el depósito vuelve con el inquilino adentro |
+| Qué se descuenta | Lo reclamado con prueba | Lo mismo, sin cobrar el desgaste normal |
+| Conciliación | Mediación previa obligatoria (Ley 26.589) | **Conciliación en una Casa de Justicia**, gratuita. El acta vale como cosa juzgada (Ley 7727, art. 9): el conciliador la registra en el contrato |
+| Sin acuerdo | Árbitro del contrato | Igual: **árbitro** con laudo inapelable (Ley 7727, art. 58). Si no decide a tiempo, todo vuelve al inquilino |
+| Plazo total | Hasta varios años | Toda disputa cierra antes de **un año**, el plazo de prescripción (art. 120) |
+| Regulación | RG CNV 1172/2026 | Ley 10961: el contrato no tiene custodio humano y la conversión a colones la hace un proveedor inscrito ante la SUGEF |
 
 **El contrato no cambia de fondo.** La conciliación y el arbitraje de la Ley 7727 encajan con
 `registrar_acta`, `sin_acuerdo` y `laudar`. Lo que cambia son los valores por defecto, los
@@ -108,6 +101,4 @@ textos, el README y quién es el usuario.
    tarifa y las reglas propias.
 2. ¿Quién paga en Costa Rica? No sabemos cómo trabajan los corredores de bienes raíces con los depósitos (**sin verificar**).
    Hay que validarlo con conversaciones reales. La competencia está en `competencia.md`.
-3. ¿DepoVuelve es un proveedor de activos virtuales según la Ley 10961?
-4. ¿Quién arbitra un desacuerdo de USD 300 por menos de USD 50?
-5. ¿Hay que limitar el monto a un mes en el contrato o solo sugerirlo en la web?
+3. ¿Hay que limitar el monto a un mes en el contrato o solo sugerirlo en la web?

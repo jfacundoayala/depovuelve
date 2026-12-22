@@ -71,7 +71,7 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
    Mientras dura el alquiler, las dos partes pueden cambiar la fecha de fin con sus dos firmas (`proponer_fin` y `aceptar_fin`): antes, como salida anticipada, o después, como prórroga. Una propuesta se da de baja con `cancelar_fin`: la retira quien la hizo o la rechaza la otra parte.
 4. **Reclamar o devolver.** Después del fin, `reclamar` pide de 1 a 10 rubros (renta, servicios, daños o limpieza), cada uno con la huella SHA-256 de su prueba, y lo no reclamado vuelve en el acto. Si nadie reclama a tiempo, cualquiera ejecuta `devolver_sin_reclamo` y vuelve el 100 %.
 5. **Responder.** El inquilino llama a `aceptar_reclamo` o a `disputar`. Si calla, cualquiera ejecuta `ejecutar_reclamo_firme`. En cualquier momento de la disputa, `proponer_acuerdo` y `aceptar_acuerdo` cierran con un reparto firmado por las dos partes. Una propuesta vale solo en la etapa en que se hizo: al pasar a conciliación, al árbitro o al cerrar, se borra.
-6. **Conciliación y árbitro** (Ley 7727). El conciliador registra el acta con `registrar_acta` o certifica que no hubo acuerdo con `sin_acuerdo`; si vence la conciliación, `pasar_a_arbitraje`, y el plazo del árbitro corre desde ese vencimiento aunque nadie mueva la garantía a tiempo. El árbitro reparte entre 0 y lo reclamado con `laudar`. Si no decide a tiempo, `liquidar_sin_laudo` devuelve todo al inquilino. Desde el fin, los plazos no pueden sumar más de un año, el de prescripción (art. 120, Ley 7527). En el código, el conciliador se llama `mediador`.
+6. **Conciliación y árbitro** (Ley 7727). El conciliador registra el acta con `registrar_acta` o certifica que no hubo acuerdo con `sin_acuerdo`; si vence la conciliación, `pasar_a_arbitraje`, y el plazo del árbitro corre desde ese vencimiento aunque nadie mueva la garantía a tiempo. El árbitro reparte entre 0 y lo reclamado con `laudar`. Si no decide a tiempo, `liquidar_sin_laudo` devuelve todo al inquilino. Todo cierra antes del año de prescripción (art. 120, Ley 7527). En el código, el conciliador se llama `mediador`.
 7. **Cobrar lo retenido.** Un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) queda a nombre de su dueño y sale con `retirar`, cuando su cuenta vuelve a aceptar USDC. Una cuenta congelada por el emisor solo cobra en ella misma.
 
 ```mermaid
@@ -146,12 +146,11 @@ Friendbot, agrega la línea de confianza de USDC y enlaza el [faucet de Circle](
 ## Estructura
 
 ```
-contracts/garantia       contrato de garantías y sus 55 tests
+contracts/garantia       contrato de garantías y sus 47 tests
 contracts/recibo         token recibo rDEPO (SEP-41, no transferible) y su test
 contracts/vault          vault con shares y accrue, y sus 13 tests
 contracts/inversor       invierte en el vault y lee la posición, y sus 7 tests
-contracts/vault-blend    vault que presta en Blend, y sus 22 tests
-contracts/puente         invierte los depósitos en el vault, y sus 8 tests
+contracts/puente         invierte los depósitos en el vault, y sus 7 tests
 contracts/boveda-prueba  bóveda de rendimiento simulada, solo para tests, y sus 2 tests
 frontend/                web (React, Vite, Stellar Wallets Kit) con la sección Transparencia
 scripts/                 Docker, despliegue y casos en Testnet
@@ -160,10 +159,7 @@ docs/                    diseño, negocio, Costa Rica, competencia, auditoría, 
 
 ## Límites
 
-- **No conoce la prórroga automática de la ley.** Si el propietario no avisa tres meses antes, el alquiler sigue tres años más (Ley 7527, art. 71). El contrato mira solo la fecha: si nadie firma la nueva con `proponer_fin` y `aceptar_fin`, el depósito vuelve y la vivienda queda sin garantía.
-- El arbitraje de un centro cuesta más que un depósito común: desde USD 1.750. Ver el [plan de negocio](negocio.md#5-costos-y-punto-de-equilibrio).
-- El inquilino firma los términos, pero no qué cuenta administra la garantía. La web la muestra entera para compararla. Es el hallazgo N-01 de la [auditoría](auditoria.md#13-segunda-auditoría-21122026).
-- Los límites conocidos del cambio de fecha y del puente están en la [sección 9 de la auditoría](auditoria.md#9-el-puente-y-el-cambio-de-fecha-20122026).
+- Una propuesta de cambio de fecha no se cancela: se reemplaza por otra. Los límites conocidos del cambio de fecha y del puente están en la [sección 9 de la auditoría](auditoria.md#9-el-puente-y-el-cambio-de-fecha-20122026).
 - Por el redondeo del vault, si no hubo rendimiento la devolución puede ser 0,0000001 USDC menor.
 - Solo Testnet. Sin auditoría de una firma externa: hay una revisión propia en [`docs/auditoria.md`](auditoria.md). En mainnet se usaría el USDC de Circle.
 - No ajusta el depósito ni cobra el alquiler.

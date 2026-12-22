@@ -4,7 +4,6 @@ import * as rpc from "@stellar/stellar-sdk/rpc";
 import contrato from "../contrato.json";
 import { arg } from "./argumentos";
 import { CONTRACT_ID, PASSPHRASE, USDC, USDC_ID, horizonGet, server, type CuentaHorizon } from "./config";
-import { ErrorDeContrato, origenDelError } from "./envio";
 import type { Acuerdo, Concepto, Config, Estado, FinPropuesto, Garantia, Historial, Rubro, Totales } from "./tipos";
 
 /** Cuenta que existe en Testnet, solo para simular lecturas. No firma nada. */
@@ -16,7 +15,7 @@ export async function leer<T>(contractId: string, metodo: string, ...args: xdr.S
     .setTimeout(30)
     .build();
   const sim = await server.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) throw new ErrorDeContrato(sim.error, origenDelError(sim));
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
   return scValToNative(sim.result!.retval) as T;
 }
 
@@ -43,12 +42,7 @@ export const lectura = {
   cantidad: async () => Number(await leer<bigint>(CONTRACT_ID, "cantidad")),
   totales: () => leer<Totales>(CONTRACT_ID, "totales"),
   /** Token, tesorería, tarifa, plazo mínimo, recibo y bóveda. No cambia nunca. */
-  config: () =>
-    (configPromesa ??= leer<Config>(CONTRACT_ID, "config").catch((e) => {
-      // Un corte de red no puede dejarla fallada para siempre: la próxima lectura la vuelve a pedir.
-      configPromesa = null;
-      throw e;
-    })),
+  config: () => (configPromesa ??= leer<Config>(CONTRACT_ID, "config")),
   garantia: async (id: number) => normalizar(id, await leer(CONTRACT_ID, "obtener", arg.u64(id))),
   /** La propuesta de acuerdo abierta de una garantía, o null. */
   acuerdo: (id: number) => leer<Acuerdo | null>(CONTRACT_ID, "acuerdo", arg.u64(id)),
@@ -79,9 +73,9 @@ export const lectura = {
   ledger: async () => (await server.getLatestLedger()).sequence,
 };
 
-/** Estado de la cuenta en la red clásica: si existe y si acepta USDC. Si Horizon no responde, falla: no es lo mismo que no existir. */
+/** Estado de la cuenta en la red clásica: si existe y si acepta USDC. */
 export async function cuenta(direccion: string): Promise<{ existe: boolean; aceptaUsdc: boolean; xlm: string }> {
-  const c = await horizonGet<CuentaHorizon>(`/accounts/${encodeURIComponent(direccion)}`);
+  const c = await horizonGet<CuentaHorizon>(`/accounts/${encodeURIComponent(direccion)}`).catch(() => null);
   if (!c) return { existe: false, aceptaUsdc: false, xlm: "0" };
   const aceptaUsdc = c.balances.some((b) => b.asset_code === USDC.code && b.asset_issuer === USDC.issuer);
   const xlm = c.balances.find((b) => b.asset_type === "native")?.balance ?? "0";

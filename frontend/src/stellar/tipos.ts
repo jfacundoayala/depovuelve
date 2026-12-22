@@ -5,8 +5,6 @@ export type Plazos = { reclamo: bigint; respuesta: bigint; mediacion: bigint; ar
 export type Terminos = {
   propietario: string;
   inquilino: string;
-  /** Si el depósito rinde en el vault. Los despliegues anteriores no lo preguntan: con vault, invierten siempre. */
-  invertir?: boolean;
   mediador: string;
   arbitro: string;
   monto: bigint;
@@ -73,6 +71,4 @@ export type Totales = {
   en_guarda: bigint;
   tarifas: bigint;
   rendimiento: bigint;
-  /** Qué parte de `en_guarda` está en el vault. Los despliegues anteriores no lo informan. */
-  invertido?: bigint;
 };

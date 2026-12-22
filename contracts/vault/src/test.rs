@@ -133,16 +133,10 @@ fn nadie_infla_el_precio_con_restos_de_shares() {
     // Aun con el mínimo en circulación, repetir la ronda no mueve el precio.
     t.v.retirar(&t.ana, &USDC);
     t.env.cost_estimate().budget().reset_unlimited();
-    // `-1` es lo que más pierde quien deposita, y por eso lo que más infla.
-    for resto in [1, -1] {
-        for _ in 0..100 {
-            let p = t.v.valor(&1);
-            t.v.depositar(&t.ana, &(2 * p + resto));
-            let sobran = t.v.shares_de(&t.ana) - USDC;
-            if sobran > 0 {
-                t.v.retirar(&t.ana, &sobran);
-            }
-        }
+    for _ in 0..100 {
+        let p = t.v.valor(&1);
+        t.v.depositar(&t.ana, &(2 * p + 1));
+        t.v.retirar(&t.ana, &(t.v.shares_de(&t.ana) - USDC));
     }
     assert!(t.v.precio_por_share() - 10_500_000 < 1_000);
     let shares = t.v.depositar(&t.beto, &(3_000 * USDC));

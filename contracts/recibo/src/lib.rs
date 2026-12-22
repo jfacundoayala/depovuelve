@@ -62,8 +62,6 @@ impl Recibo {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Nombre, &nombre);
         env.storage().instance().set(&DataKey::Simbolo, &simbolo);
-        // Recién desplegado vive pocos días: se renueva antes del primer uso.
-        extender_instancia(&env);
     }
 
     /// El único que puede acuñar y quemar: el contrato de garantías.

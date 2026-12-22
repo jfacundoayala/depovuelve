@@ -13,9 +13,6 @@
 //! - Se deposita sin usar como garantía de un préstamo (`Supply`, no
 //!   `SupplyCollateral`): este contrato nunca puede ser liquidado.
 //!
-//! Las shares son un token SEP-41 y el vault sigue el estándar SEP-56: está en
-//! `estandar.rs`. Las dos caras usan las mismas shares y las mismas cuentas.
-//!
 //! Lo que no puede evitar: si casi todo el pool está prestado, hay que esperar
 //! para retirar, y si Blend sufre una pérdida, el precio puede bajar. Los BLND
 //! que el pool pudiera repartir no se cobran.
@@ -31,15 +28,11 @@ use soroban_sdk::{
 
 /// La tasa de Blend tiene 12 decimales.
 const ESCALA_BLEND: i128 = 1_000_000_000_000;
-/// Blend mide qué parte está prestada con 7 decimales.
-const ESCALA_USO: i128 = 10_000_000;
 /// El precio por share se informa con 7, igual que en el otro vault.
 const DE_12_A_7: i128 = 100_000;
 /// Pedidos del pool: depositar y retirar, sin usarlo como garantía.
 const SUPPLY: u32 = 0;
 const WITHDRAW: u32 = 1;
-/// Con un estado mayor que este, el pool no recibe depósitos.
-const ULTIMO_ESTADO_ABIERTO: u32 = 3;
 /// Se renueva el TTL cuando quedan menos de 30 días (ledgers de ~5 s).
 const TTL_UMBRAL: u32 = 30 * 17_280;
 
@@ -48,7 +41,6 @@ const TTL_UMBRAL: u32 = 30 * 17_280;
 pub trait Pool {
     fn get_reserve(env: Env, asset: Address) -> Reserve;
     fn get_positions(env: Env, address: Address) -> Positions;
-    fn get_config(env: Env) -> PoolConfig;
     fn submit(
         env: Env,
         from: Address,
@@ -56,16 +48,6 @@ pub trait Pool {
         to: Address,
         requests: Vec<Request>,
     ) -> Positions;
-}
-
-#[contracttype]
-#[derive(Clone)]
-pub struct PoolConfig {
-    pub bstop_rate: u32,
-    pub max_positions: u32,
-    pub min_collateral: i128,
-    pub oracle: Address,
-    pub status: u32,
 }
 
 #[contracttype]
@@ -134,10 +116,6 @@ pub enum Error {
     SharesInsuficientes = 202,
     /// Blend no aceptó: el pool está congelado, lleno o sin plata libre.
     BlendRechazo = 206,
-    /// Mover shares de otra cuenta necesita su `approve`, y no alcanza.
-    SinPermiso = 207,
-    /// El permiso vence en un ledger que ya pasó.
-    VencimientoInvalido = 208,
 }
 
 #[contracttype]
@@ -149,8 +127,6 @@ enum DataKey {
     Indice,
     Total,
     Shares(Address),
-    /// De quién son las shares y quién las puede mover.
-    Permiso(Address, Address),
 }
 
 /// Los números del vault.
@@ -165,28 +141,19 @@ pub struct Estado {
     pub respaldo: i128,
 }
 
-/// Los dos eventos de SEP-56, con sus nombres en inglés como pide el estándar.
-#[contractevent(topics = ["deposit"])]
-pub struct Deposit {
+#[contractevent(topics = ["vault_deposito"])]
+pub struct Deposito {
     #[topic]
-    pub operator: Address,
-    #[topic]
-    pub from: Address,
-    #[topic]
-    pub receiver: Address,
-    pub assets: i128,
+    pub de: Address,
+    pub monto: i128,
     pub shares: i128,
 }
 
-#[contractevent(topics = ["withdraw"])]
-pub struct Withdraw {
+#[contractevent(topics = ["vault_retiro"])]
+pub struct Retiro {
     #[topic]
-    pub operator: Address,
-    #[topic]
-    pub receiver: Address,
-    #[topic]
-    pub owner: Address,
-    pub assets: i128,
+    pub a: Address,
+    pub monto: i128,
     pub shares: i128,
 }
 
@@ -206,14 +173,42 @@ impl VaultBlend {
         s.set(&DataKey::Pool, &pool);
         s.set(&DataKey::Token, &token);
         s.set(&DataKey::Indice, &indice);
-        // También renueva la instancia: recién desplegada vive pocos días.
-        guardar_total(&env, 0);
+        s.set(&DataKey::Total, &0i128);
     }
 
     /// Presta `monto` en Blend a nombre del vault y devuelve las shares de `de`.
     pub fn depositar(env: Env, de: Address, monto: i128) -> Result<i128, Error> {
         de.require_auth();
-        meter(&env, &de, &de, &de, monto, None)
+        if monto <= 0 {
+            return Err(Error::MontoInvalido);
+        }
+        let yo = env.current_contract_address();
+        let pool = Self::pool(env.clone());
+        let token = Self::token(env.clone());
+        TokenClient::new(&env, &token).transfer(&de, &yo, &monto);
+
+        let antes = respaldo(&env);
+        // El pool cobra con `transfer`: se le autoriza solo esa, por ese monto. El
+        // permiso vale para la llamada que sigue, así que no va nada en el medio.
+        env.authorize_as_current_contract(vec![
+            &env,
+            InvokerContractAuthEntry::Contract(SubContractInvocation {
+                context: ContractContext {
+                    contract: token,
+                    fn_name: Symbol::new(&env, "transfer"),
+                    args: (yo.clone(), pool, monto).into_val(&env),
+                },
+                sub_invocations: vec![&env],
+            }),
+        ]);
+        let shares = pedir(&env, SUPPLY, monto, &yo)? - antes;
+        if shares <= 0 {
+            return Err(Error::MontoInvalido);
+        }
+        guardar(&env, &de, Self::shares_de(env.clone(), de.clone()) + shares);
+        guardar_total(&env, total(&env) + shares);
+        Deposito { de, monto, shares }.publish(&env);
+        Ok(shares)
     }
 
     /// Quema `cantidad` de shares de `a`. Blend le paga directo lo que valen hoy.
@@ -222,8 +217,25 @@ impl VaultBlend {
         if cantidad <= 0 {
             return Err(Error::MontoInvalido);
         }
+        let propias = Self::shares_de(env.clone(), a.clone());
+        if cantidad > propias {
+            return Err(Error::SharesInsuficientes);
+        }
         let monto = Self::valor(env.clone(), cantidad);
-        sacar(&env, &a, &a, &a, monto, cantidad)?;
+        if monto == 0 {
+            return Err(Error::MontoInvalido);
+        }
+        guardar(&env, &a, propias - cantidad);
+        guardar_total(&env, total(&env) - cantidad);
+        // Blend redondea para arriba los bTokens que quema, pero `monto` ya está
+        // redondeado para abajo: nunca quema más que `cantidad`.
+        pedir(&env, WITHDRAW, monto, &a)?;
+        Retiro {
+            a,
+            monto,
+            shares: cantidad,
+        }
+        .publish(&env);
         Ok(monto)
     }
 
@@ -242,7 +254,7 @@ impl VaultBlend {
 
     /// Cuánto se cobraría hoy por `cantidad` de shares.
     pub fn valor(env: Env, cantidad: i128) -> i128 {
-        a_monto(&env, cantidad, false)
+        cantidad * tasa(&env) / ESCALA_BLEND
     }
 
     pub fn estado(env: Env) -> Estado {
@@ -273,160 +285,6 @@ fn tasa(env: &Env) -> i128 {
         .get_reserve(&VaultBlend::token(env.clone()))
         .data
         .b_rate
-}
-
-/// Cuánto valen `shares`. Para arriba solo cuando lo paga quien compra.
-fn a_monto(env: &Env, shares: i128, arriba: bool) -> i128 {
-    let extra = if arriba { ESCALA_BLEND - 1 } else { 0 };
-    (shares * tasa(env) + extra) / ESCALA_BLEND
-}
-
-/// Cuántas shares son `monto`. Para arriba solo cuando se queman para cobrar.
-fn a_shares(env: &Env, monto: i128, arriba: bool) -> i128 {
-    let tasa = tasa(env);
-    let extra = if arriba { tasa - 1 } else { 0 };
-    (monto * ESCALA_BLEND + extra) / tasa
-}
-
-/// Cuánto más recibe hoy el pool de este token.
-fn lugar(env: &Env) -> i128 {
-    let r = pool(env).get_reserve(&VaultBlend::token(env.clone()));
-    if !r.config.enabled || pool(env).get_config().status > ULTIMO_ESTADO_ABIERTO {
-        return 0;
-    }
-    let hay = (r.data.b_supply * r.data.b_rate + ESCALA_BLEND - 1) / ESCALA_BLEND;
-    // Un tope sin límite (i128::MAX) no entra en las cuentas de conversión.
-    (r.config.supply_cap - hay).clamp(0, i128::MAX / ESCALA_BLEND)
-}
-
-/// Lo que el pool no tiene prestado: es lo máximo que puede pagar ahora.
-fn libre(env: &Env) -> i128 {
-    let d = pool(env).get_reserve(&VaultBlend::token(env.clone())).data;
-    let hay = d.b_supply * d.b_rate / ESCALA_BLEND;
-    let prestado = (d.d_supply * d.d_rate + ESCALA_BLEND - 1) / ESCALA_BLEND;
-    if prestado == 0 {
-        return hay;
-    }
-    // Blend no deja que quede prestado el 100 %, medido con 7 decimales: algo
-    // tiene que sobrar. La unidad extra cubre el redondeo de los bTokens.
-    let minimo = (prestado * ESCALA_USO + ESCALA_USO - 2) / (ESCALA_USO - 1) + 1;
-    (hay - minimo).max(0)
-}
-
-/// Presta `monto` en Blend y le da las shares a `receptor`. La plata la pone
-/// `de`; si firma otro (`operador`), necesita su `approve` en el token. Con
-/// `justas`, entrega esa cantidad y el redondeo queda a favor del vault.
-fn meter(
-    env: &Env,
-    operador: &Address,
-    de: &Address,
-    receptor: &Address,
-    monto: i128,
-    justas: Option<i128>,
-) -> Result<i128, Error> {
-    if monto <= 0 {
-        return Err(Error::MontoInvalido);
-    }
-    let yo = env.current_contract_address();
-    let pool = VaultBlend::pool(env.clone());
-    let token = VaultBlend::token(env.clone());
-    let cliente = TokenClient::new(env, &token);
-    if operador == de {
-        cliente.transfer(de, &yo, &monto);
-    } else {
-        cliente.transfer_from(operador, de, &yo, &monto);
-    }
-
-    let antes = respaldo(env);
-    // El pool cobra con `transfer`: se le autoriza solo esa, por ese monto. El
-    // permiso vale para la llamada que sigue, así que no va nada en el medio.
-    env.authorize_as_current_contract(vec![
-        env,
-        InvokerContractAuthEntry::Contract(SubContractInvocation {
-            context: ContractContext {
-                contract: token,
-                fn_name: Symbol::new(env, "transfer"),
-                args: (yo.clone(), pool, monto).into_val(env),
-            },
-            sub_invocations: vec![env],
-        }),
-    ]);
-    let entraron = pedir(env, SUPPLY, monto, &yo)? - antes;
-    let shares = justas.unwrap_or(entraron);
-    // Nunca se entregan más shares que los bTokens que entraron.
-    if shares <= 0 || shares > entraron {
-        return Err(Error::MontoInvalido);
-    }
-    guardar(
-        env,
-        receptor,
-        VaultBlend::shares_de(env.clone(), receptor.clone()) + shares,
-    );
-    guardar_total(env, total(env) + shares);
-    estandar::Mint {
-        to: receptor.clone(),
-        amount: shares,
-    }
-    .publish(env);
-    Deposit {
-        operator: operador.clone(),
-        from: de.clone(),
-        receiver: receptor.clone(),
-        assets: monto,
-        shares,
-    }
-    .publish(env);
-    Ok(shares)
-}
-
-/// Quema `shares` de `dueno` y Blend le paga `monto` directo a `receptor`. Si
-/// firma otro (`operador`), necesita el `approve` de esas shares.
-fn sacar(
-    env: &Env,
-    operador: &Address,
-    dueno: &Address,
-    receptor: &Address,
-    monto: i128,
-    shares: i128,
-) -> Result<(), Error> {
-    if monto <= 0 || shares <= 0 {
-        return Err(Error::MontoInvalido);
-    }
-    if operador != dueno {
-        estandar::gastar_permiso(env, dueno, operador, shares)?;
-    }
-    restar(env, dueno, shares)?;
-    guardar_total(env, total(env) - shares);
-    // Blend quema los bTokens de `monto`, redondeados para arriba. Como `monto`
-    // nunca pasa lo que valen `shares`, no quema más que esas.
-    pedir(env, WITHDRAW, monto, receptor)?;
-    estandar::Burn {
-        from: dueno.clone(),
-        amount: shares,
-    }
-    .publish(env);
-    Withdraw {
-        operator: operador.clone(),
-        receiver: receptor.clone(),
-        owner: dueno.clone(),
-        assets: monto,
-        shares,
-    }
-    .publish(env);
-    Ok(())
-}
-
-/// Le resta shares a una cuenta, si las tiene.
-fn restar(env: &Env, de: &Address, shares: i128) -> Result<(), Error> {
-    if shares < 0 {
-        return Err(Error::MontoInvalido);
-    }
-    let propias = VaultBlend::shares_de(env.clone(), de.clone());
-    if shares > propias {
-        return Err(Error::SharesInsuficientes);
-    }
-    guardar(env, de, propias - shares);
-    Ok(())
 }
 
 /// Los bTokens que tiene este contrato en una posición del pool.
@@ -477,8 +335,6 @@ fn guardar(env: &Env, cuenta: &Address, shares: i128) {
     s.set(&key, &shares);
     s.extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
 }
-
-mod estandar;
 
 #[cfg(test)]
 extern crate std;

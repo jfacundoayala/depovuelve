@@ -1,7 +1,7 @@
 // La historia de los contratos: junta Stellar Expert (completa) con el RPC (últimos días).
 import { scValToNative, xdr } from "@stellar/stellar-sdk/base";
 import * as rpc from "@stellar/stellar-sdk/rpc";
-import { CONTRACT_ID, EXPLORADOR, server } from "./config";
+import { CONTRACT_ID, EXPLORADOR, HORIZON_URL, server } from "./config";
 import { fecha, usdc } from "./formato";
 import { rubrosNativos } from "./lecturas";
 import type { Concepto } from "./tipos";
@@ -107,28 +107,32 @@ export function claveEvento(id: string): string {
   return `${BigInt(op) >> 12n}-${Number(n)}`;
 }
 
+/** Hash de la transacción de una operación, para enlazarla en Stellar Expert. */
+async function hashDeOperacion(op: string): Promise<string | undefined> {
+  const r = await fetch(`${HORIZON_URL}/operations/${op}`);
+  if (!r.ok) return undefined;
+  return ((await r.json()) as { transaction_hash?: string }).transaction_hash;
+}
+
 type RegistroExpert = { id: string; ts: number; contract: string; topicsXdr: string[]; bodyXdr: string };
 
-const PAGINAS_EXPERT = 5;
-const POR_PAGINA = 200;
-/** Eventos que se piden como mucho a Stellar Expert por contrato. */
-export const TOPE_EVENTOS = PAGINAS_EXPERT * POR_PAGINA;
-
-/** La historia de eventos de un contrato, según Stellar Expert (hasta `TOPE_EVENTOS`). */
+/** La historia completa de eventos de un contrato, según Stellar Expert (hasta 1.000). */
 async function historiaExpert<T>(contrato: string, leerEvento: LeerEvento<T>): Promise<{ clave: string; valor: T }[]> {
   const registros: RegistroExpert[] = [];
-  let url = `${API_EXPERT}/contract/${contrato}/events?order=desc&limit=${POR_PAGINA}`;
-  for (let i = 0; i < PAGINAS_EXPERT; i++) {
+  let url = `${API_EXPERT}/contract/${contrato}/events?order=desc&limit=200`;
+  for (let i = 0; i < 5; i++) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`Stellar Expert respondió ${r.status}`);
     const j = (await r.json()) as { _links: { next?: { href: string } }; _embedded: { records: RegistroExpert[] } };
     registros.push(...j._embedded.records);
-    if (j._embedded.records.length < POR_PAGINA || !j._links.next) break;
+    if (j._embedded.records.length < 200 || !j._links.next) break;
     url = `https://api.stellar.expert${j._links.next.href}`;
   }
+  const ops = [...new Set(registros.map((e) => String(BigInt(e.id.split("-")[0]))))];
+  const hashes = new Map(await Promise.all(ops.map(async (op) => [op, await hashDeOperacion(op).catch(() => undefined)] as const)));
   return registros.map((e) => {
-    // Stellar Expert abre la transacción a partir del número de operación: no hace falta pedir cada hash.
-    const enlace = `${EXPLORADOR}/op/${BigInt(e.id.split("-")[0])}`;
+    const hash = hashes.get(String(BigInt(e.id.split("-")[0])));
+    const enlace = hash ? `${EXPLORADOR}/tx/${hash}` : `${EXPLORADOR}/contract/${contrato}`;
     const topicos = e.topicsXdr.map((t) => xdr.ScVal.fromXDR(t, "base64"));
     return { clave: claveEvento(e.id), valor: leerEvento(e.id, e.ts, topicos, xdr.ScVal.fromXDR(e.bodyXdr, "base64"), enlace) };
   });

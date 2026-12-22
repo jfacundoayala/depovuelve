@@ -1,8 +1,7 @@
 // Quién firma: una billetera (Stellar Wallets Kit, cargado aparte) o, para
 // probar sin instalar nada, una clave de Testnet guardada en el navegador.
-import { Asset, BASE_FEE, Keypair, Operation, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
-import { PASSPHRASE, UNIDAD, USDC, horizonGet, server, type CaminoHorizon } from "./config";
-import { VALIDEZ, mandar } from "./envio";
+import { Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
+import { PASSPHRASE, UNIDAD, USDC, enviarClasica, horizonGet, server, type CaminoHorizon } from "./config";
 import { cuenta, friendbot, lectura } from "./lecturas";
 
 let kitPromesa: Promise<{
@@ -94,8 +93,6 @@ export const enPrueba = () => firmanteLocal !== undefined;
 
 export const direccionDe = (secreto: string) => Keypair.fromSecret(secreto).publicKey();
 
-/** Una clave secreta con su dígito de control correcto. */
-export const esSecretoValido = (s: string) => StrKey.isValidEd25519SecretSeed(s);
 export const nuevoSecreto = () => Keypair.random().secret();
 
 /** El camino más barato del DEX para recibir `monto` de un activo pagando con XLM. */
@@ -138,9 +135,9 @@ export async function comprarActivo(quien: string, activo: Asset, monto: string)
   const tx = new TransactionBuilder(await server.getAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(Operation.changeTrust({ asset: activo }))
     .addOperation(pago)
-    .setTimeout(VALIDEZ)
+    .setTimeout(60)
     .build();
-  return mandar(await firmar(tx.toXDR(), quien));
+  return enviarClasica(await firmar(tx.toXDR(), quien));
 }
 
 /**
@@ -166,9 +163,9 @@ export async function prepararCuentaDemo(secreto: string, usdcQueNecesita?: stri
   if (ops.length === 0) return;
   const tx = new TransactionBuilder(await server.getAccount(quien), { fee: BASE_FEE, networkPassphrase: PASSPHRASE });
   ops.forEach((op) => tx.addOperation(op));
-  const firmada = tx.setTimeout(VALIDEZ).build();
+  const firmada = tx.setTimeout(60).build();
   firmada.sign(kp);
-  await mandar(firmada.toXDR());
+  await enviarClasica(firmada.toXDR());
 }
 
 /** Firma con la clave local, si es de esa cuenta, o con la billetera. */

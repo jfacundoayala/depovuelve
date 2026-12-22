@@ -148,9 +148,6 @@ pub struct Terminos {
     /// Quien cobra lo que se reconozca. Puede ser la misma administradora.
     pub propietario: Address,
     pub inquilino: Address,
-    /// Si el depósito rinde en la bóveda mientras dura el alquiler. Con `false`
-    /// queda quieto en este contrato: sin interés y sin riesgo de la bóveda.
-    pub invertir: bool,
     /// Mediador matriculado elegido al firmar. No decide: registra el acta.
     pub mediador: Address,
     /// Árbitro pactado en la cláusula arbitral. Decide si no hubo acuerdo.
@@ -264,8 +261,6 @@ pub struct Totales {
     pub tarifas: i128,
     /// Interés neto que se llevaron los inquilinos.
     pub rendimiento: i128,
-    /// Qué parte de `en_guarda` está en la bóveda. El resto está en el contrato.
-    pub invertido: i128,
 }
 
 #[contracterror]
@@ -301,8 +296,6 @@ pub enum Error {
     CuentaCongelada = 23,
     /// Falta la configuración del despliegue. No pasa nunca: la fija el constructor.
     SinConfiguracion = 24,
-    /// Se pidió invertir el depósito y este despliegue no tiene bóveda.
-    SinBoveda = 25,
 }
 
 #[contractevent]
@@ -373,15 +366,6 @@ pub struct CambioDeFin {
     #[topic]
     pub por: Address,
     pub fin: u64,
-}
-
-/// Una parte dio de baja la propuesta de otra fecha.
-#[contractevent]
-pub struct FinDescartado {
-    #[topic]
-    pub id: u64,
-    #[topic]
-    pub por: Address,
 }
 
 /// Las dos partes firmaron la fecha de fin nueva.
@@ -499,8 +483,6 @@ impl GarantiaContract {
             boveda,
         };
         env.storage().instance().set(&DataKey::Config, &config);
-        // Recién desplegado vive pocos días: se renueva antes del primer uso.
-        extender_instancia(&env);
     }
 
     pub fn config(env: Env) -> Config {
@@ -630,8 +612,7 @@ impl GarantiaContract {
         let monto = g.terminos.monto;
         usdc.transfer_from(&contrato, &g.terminos.inquilino, &contrato, &monto);
 
-        if g.terminos.invertir {
-            let b = cfg.boveda.as_ref().ok_or(Error::SinBoveda)?;
+        if let Some(b) = &cfg.boveda {
             usdc.transfer(&contrato, b, &monto);
             g.cuotas = BovedaClient::new(&env, b).depositar(&contrato, &monto);
             if g.cuotas <= 0 {
@@ -646,9 +627,6 @@ impl GarantiaContract {
         let mut t = Self::totales(env.clone());
         t.depositado += monto;
         t.en_guarda += monto;
-        if g.terminos.invertir {
-            t.invertido += monto;
-        }
         t.tarifas += g.tarifa;
         guardar_totales(&env, &t);
 
@@ -718,19 +696,6 @@ impl GarantiaContract {
         Ok(())
     }
 
-    /// Da de baja la propuesta de otra fecha: quien la hizo la retira, o la otra
-    /// parte la rechaza. El alquiler sigue terminando cuando decía.
-    pub fn cancelar_fin(env: Env, id: u64, por: Address) -> Result<(), Error> {
-        por.require_auth();
-        let g = cargar(&env, id)?;
-        lado(&g, &por)?;
-        Self::fin_propuesto(env.clone(), id).ok_or(Error::SinAcuerdo)?;
-        env.storage().persistent().remove(&DataKey::Fin(id));
-        extender_instancia(&env);
-        FinDescartado { id, por }.publish(&env);
-        Ok(())
-    }
-
     /// Si nadie reclamó a tiempo, cualquiera devuelve el 100 % al inquilino.
     pub fn devolver_sin_reclamo(env: Env, id: u64) -> Result<(), Error> {
         let mut g = cargar(&env, id)?;
@@ -793,9 +758,6 @@ impl GarantiaContract {
             guardar(&env, id, &g);
             let mut tt = Self::totales(env.clone());
             tt.en_guarda -= capital;
-            if g.terminos.invertir {
-                tt.invertido -= capital;
-            }
             tt.al_inquilino += real;
             tt.rendimiento += rend;
             guardar_totales(&env, &tt);
@@ -1135,9 +1097,6 @@ fn validar(env: &Env, administra: &Address, t: &Terminos) -> Result<(), Error> {
     // Ningún rol puede ser el propio contrato, el recibo o la bóveda: lo que
     // se les pagara quedaría trabado o regalado.
     let cfg = config(env);
-    if t.invertir && cfg.boveda.is_none() {
-        return Err(Error::SinBoveda);
-    }
     let mut internas = Vec::new(env);
     internas.push_back(env.current_contract_address());
     internas.push_back(cfg.recibo.clone());
@@ -1260,15 +1219,13 @@ fn extender_instancia(env: &Env) {
 /// capital. Devuelve lo que se obtuvo de verdad: con bóveda incluye el
 /// interés (o la pérdida) de esa parte.
 ///
-/// Si está invertida, un retiro parcial redondea las cuotas hacia abajo: lo que sigue
+/// Con bóveda, un retiro parcial redondea las cuotas hacia abajo: lo que sigue
 /// guardado conserva siempre al menos su parte de cuotas, y nunca se paga
 /// capital sin cuotas que lo respalden. Si la parte da 0 cuotas, no se toca la
 /// bóveda y esa plata llega al cierre, que reparte todo lo que queda.
 fn sacar(env: &Env, g: &mut Garantia, capital: i128) -> i128 {
     let cfg = config(env);
-    // Si las partes eligieron no invertir, la plata está en este contrato aunque
-    // el despliegue tenga bóveda.
-    let real = match cfg.boveda.as_ref().filter(|_| g.terminos.invertir) {
+    let real = match &cfg.boveda {
         Some(b) => {
             let cuotas = if capital == g.saldo {
                 g.cuotas
@@ -1370,9 +1327,6 @@ fn cerrar(
         .get(&DataKey::Totales)
         .unwrap_or_default();
     t.en_guarda -= capital;
-    if g.terminos.invertir {
-        t.invertido -= capital;
-    }
     t.al_propietario += al_prop;
     t.al_inquilino += al_inq;
     t.rendimiento += rend;

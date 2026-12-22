@@ -12,7 +12,7 @@ on:
         description: "Etiqueta del release, por ejemplo v1.0.0"
         required: true
       paquete:
-        description: "Paquete a avisar (vacío: todos)"
+        description: "Paquete a avisar (vacío: los dos)"
         required: false
         default: ""
       trabajo:
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        paquete: [garantia-usdc, garantia-recibo, depovuelve-puente, depovuelve-vault, depovuelve-inversor, depovuelve-vault-blend]
+        paquete: [garantia-usdc, garantia-recibo]
     steps:
       - name: Saltear si se pidió otro paquete
         if: inputs.paquete != '' && inputs.paquete != matrix.paquete

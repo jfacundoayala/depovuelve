@@ -5,7 +5,7 @@ conciliador; se suman rendimiento, token recibo, acuerdo entre partes y tarifa a
 
 **Actualización del 7/12/2026: DepoVuelve apunta a Costa Rica.** El contrato no cambió. En la
 web, el "mediador" se presenta como **conciliador** (Ley 7727, por ejemplo de una Casa de
-Justicia) y el árbitro dicta un laudo definitivo, salvo nulidad o revisión (Ley 7727, arts. 58 y 64). En el código siguen los
+Justicia) y el árbitro dicta un laudo inapelable (Ley 7727, art. 58). En el código siguen los
 nombres `mediador` y `mediacion`. Ver [costa-rica.md](costa-rica.md).
 
 ## Roles
@@ -18,10 +18,9 @@ nombres `mediador` y `mediacion`. Ver [costa-rica.md](costa-rica.md).
 | Mediador (conciliador) | Conciliador elegido al firmar, por ejemplo de una Casa de Justicia | Registra el reparto del acta de conciliación, con su huella. No decide por su cuenta |
 
 **Corrección importante:** un conciliador no dicta un laudo. La conciliación termina con un
-acta de acuerdo firmada por las partes, que en Costa Rica tiene efecto de cosa juzgada si cumple los
-requisitos de ley (Ley 7727, arts. 9 y 12), o con un acta sin acuerdo. Por eso el mediador no "decide":
-**registra en el contrato el reparto que las partes firmaron ante él**. El contrato guarda la huella del acta, pero
-no comprueba esas firmas. Quien decide es un árbitro o
+acta de acuerdo firmada por las partes, que en Costa Rica tiene efecto de cosa juzgada (Ley 7727,
+art. 9), o con un acta sin acuerdo. Por eso el mediador no "decide":
+**registra en el contrato el reparto que las partes firmaron ante él**. Quien decide es un árbitro o
 un juez.
 
 ## Qué fija el despliegue (inmutable, sin admin)
@@ -107,7 +106,6 @@ stateDiagram-v2
 
 ## Qué queda fuera
 
-- Los depósitos de alquiler en Blend: Testnet no tiene un pool con el USDC de Circle. El segundo vault, `vault-blend`,
-  sí presta ahí, con el USDC de prueba de Blend, y es aparte.
+- Integración real con Blend: Testnet no tiene un pool con el USDC de Circle.
 - Lista de mediadores o árbitros habilitados: requeriría un administrador. Se eligen por contrato.
 - Varios activos: solo USDC.

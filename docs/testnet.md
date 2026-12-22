@@ -1,45 +1,43 @@
 # Casos en Testnet
 
-Contrato: [`CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH`](https://stellar.expert/explorer/testnet/contract/CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH)
+Contrato: [`CC4KEOMDURI4PPZIQ7TZGL64KJM5H2L54QBQDNX2VRJ6GMM43DX3EX7G`](https://stellar.expert/explorer/testnet/contract/CC4KEOMDURI4PPZIQ7TZGL64KJM5H2L54QBQDNX2VRJ6GMM43DX3EX7G)
 
 | Paso | Llamada | Transacción |
 | :-- | :-- | :-- |
-| La inmobiliaria aprueba al contrato por cuatro tarifas | `approve` | [514557c92c…](https://stellar.expert/explorer/testnet/tx/514557c92c04bfa69b72995ab6905fe55681324f8d22e09a18736a5a1dc3052c) |
-| Caso 1 (1.200 USDC): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [ada15074cf…](https://stellar.expert/explorer/testnet/tx/ada15074cf28ea90f48dfd62a320a95079671d45580ede20bf1f2f7111eff7cf) |
-| Caso 1 (1.200 USDC): el inquilino aprueba al contrato por el monto | `approve` | [32c658781c…](https://stellar.expert/explorer/testnet/tx/32c658781cd653f9bb3a51b18ccf333541e4943966072f68f46dcaddcd46a419) |
-| Caso 1 (1.200 USDC): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [adddd4065b…](https://stellar.expert/explorer/testnet/tx/adddd4065b762d47bceb891923020780d01b6622024a98c90fd179e82a4dc7bc) |
-| Caso 2 (600 USDC): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [c97e8212fc…](https://stellar.expert/explorer/testnet/tx/c97e8212fcae64ce7d9f32f35c89118472d3ff36b457d111fbb4164312a38f40) |
-| Caso 2 (600 USDC): el inquilino aprueba al contrato por el monto | `approve` | [e29e6634a8…](https://stellar.expert/explorer/testnet/tx/e29e6634a8600cab7e0edcf858c245ee1ff8c20867d30af56a635dcc697204f9) |
-| Caso 2 (600 USDC): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [15c93194ac…](https://stellar.expert/explorer/testnet/tx/15c93194ac3f2dd306f4f85a9f3f3f74a290ca54a2b7c837d11a895accd195a1) |
-| Caso 3 (400 USDC, sin invertir): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [e3e3767d3f…](https://stellar.expert/explorer/testnet/tx/e3e3767d3f576c62c86a0656da9f26d0837465aaf18f1a59c83422cc946345ee) |
-| Caso 3 (400 USDC, sin invertir): el inquilino aprueba al contrato por el monto | `approve` | [77a39551cd…](https://stellar.expert/explorer/testnet/tx/77a39551cda68fcd9beaafe42b5c593c69837be890c68901be59c14350d1c9cf) |
-| Caso 3 (400 USDC, sin invertir): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [36ea9e1d6e…](https://stellar.expert/explorer/testnet/tx/36ea9e1d6e8880d4867b9d49fad68d897dfc844aa4445b85a9a83dd2dbecd4b9) |
-| Caso 4 (300 USDC): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [4a0691fb0f…](https://stellar.expert/explorer/testnet/tx/4a0691fb0fdd84281b0d4eb30f9403b47901014d4c45e8f21f5918959d254aaf) |
-| Caso 4 (300 USDC): el inquilino aprueba al contrato por el monto | `approve` | [50b04aa612…](https://stellar.expert/explorer/testnet/tx/50b04aa612f833765dda24cff55f9cdbc7cf40c3db182695559e558ec9c026bd) |
-| Caso 4 (300 USDC): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [6692ca121b…](https://stellar.expert/explorer/testnet/tx/6692ca121b3839b9919d94b9b125af7a9d8d8abafe11169d8a44cd79fa67419c) |
-| Caso 4: el inquilino propone una fecha | `proponer_fin` | [8aecb85a5b…](https://stellar.expert/explorer/testnet/tx/8aecb85a5bfccc12c5bff2f9cb1fceca926b4ae23f0cba015131d72bd0d9c35e) |
-| Caso 4: la inmobiliaria la rechaza | `cancelar_fin` | [2b612108f1…](https://stellar.expert/explorer/testnet/tx/2b612108f1df64d591671c6c472fe0206c2001b5692706eafa3239b49328e9ae) |
-| Caso 4: el inquilino propone salir antes | `proponer_fin` | [fbe327d233…](https://stellar.expert/explorer/testnet/tx/fbe327d23376a722c45f2af9593b06dba81771cb49ce53df14c53d8bfb18c478) |
-| Caso 4: la inmobiliaria firma la misma fecha | `aceptar_fin` | [63b416c46c…](https://stellar.expert/explorer/testnet/tx/63b416c46c38919b336778f46e268d2591fea94e7969155c0482443201b66226) |
-| El vault rinde 1 %: los depósitos guardados valen más | `accrue` | [d1f95d5940…](https://stellar.expert/explorer/testnet/tx/d1f95d5940141075f419c61875324b4041b805d10d837efe4be473863d209309) |
+| La inmobiliaria aprueba al contrato por cuatro tarifas | `approve` | [c279c899ab…](https://stellar.expert/explorer/testnet/tx/c279c899ab69a405659c8da508717eac2261b4a0f3cd3af6b07b20c136d87833) |
+| Caso 1 (1.200 USDC): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [c1a7b993e0…](https://stellar.expert/explorer/testnet/tx/c1a7b993e07973d69e608d850ba5ac150bee5b784a7b1c9ee669dee7d0b1a4fa) |
+| Caso 1 (1.200 USDC): el inquilino aprueba al contrato por el monto | `approve` | [d935f6f8a0…](https://stellar.expert/explorer/testnet/tx/d935f6f8a055eabbcdf0520b9512b11edf7dd6fc11a8e43ff6edc2d19739fe2b) |
+| Caso 1 (1.200 USDC): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [90beb644cf…](https://stellar.expert/explorer/testnet/tx/90beb644cffdab3fb427caf2b4f218cb6fa0d36efda47bbf2d540da350577469) |
+| Caso 2 (600 USDC): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [2f5b4661e6…](https://stellar.expert/explorer/testnet/tx/2f5b4661e611002648a2b2fec569738dbd768be1bea685f22ffa4f72209f350c) |
+| Caso 2 (600 USDC): el inquilino aprueba al contrato por el monto | `approve` | [94022d8d53…](https://stellar.expert/explorer/testnet/tx/94022d8d53e2768d8762ad48f82ff182174dd0aca70f625311c38eb242a87dc1) |
+| Caso 2 (600 USDC): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [1e0b8da20e…](https://stellar.expert/explorer/testnet/tx/1e0b8da20e1c46f3eb4cffa0fadbd9d0186d9dfa1a8847d334ae46b23967d10d) |
+| Caso 3 (400 USDC): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [59b827326b…](https://stellar.expert/explorer/testnet/tx/59b827326ba7c7107de0e96f6c403716dbb2090cdf73ac2d31886b9b9f23d426) |
+| Caso 3 (400 USDC): el inquilino aprueba al contrato por el monto | `approve` | [f9591fced8…](https://stellar.expert/explorer/testnet/tx/f9591fced8d0bad20cdf0837e6dd26a18a1d5cc172fbf86615db35c72366b846) |
+| Caso 3 (400 USDC): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [fe4093395b…](https://stellar.expert/explorer/testnet/tx/fe4093395b53206d38bddad57592273d86b3291ad65d6a8cb91fe0dddc6454d1) |
+| Caso 4 (300 USDC): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [9d59bd93e6…](https://stellar.expert/explorer/testnet/tx/9d59bd93e611e1501efac5ce26f772b482bdc794ed0f9c35e7d460d518d3b28d) |
+| Caso 4 (300 USDC): el inquilino aprueba al contrato por el monto | `approve` | [9b9f4ddacb…](https://stellar.expert/explorer/testnet/tx/9b9f4ddacb7e679b4818ee1a7cfcf92d531305a747c691ebaef6a7835557c139) |
+| Caso 4 (300 USDC): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [a93ee17e98…](https://stellar.expert/explorer/testnet/tx/a93ee17e98b1422817ef08f141a056cb63d4981a8531e4a2ff0f88d8f9106141) |
+| Caso 4: el inquilino propone la salida anticipada | `proponer_fin` | [a82700be1b…](https://stellar.expert/explorer/testnet/tx/a82700be1b132824dbebcb16ed37eb2c82499414614e855c6891fa03f320c024) |
+| Caso 4: la inmobiliaria firma la misma fecha | `aceptar_fin` | [eddf41e281…](https://stellar.expert/explorer/testnet/tx/eddf41e281b957a4fb879a36a70418eaa77b128673547373dea2bb2fd934f4fb) |
+| El vault rinde 1 %: los depósitos guardados valen más | `accrue` | [3a599a5e64…](https://stellar.expert/explorer/testnet/tx/3a599a5e6433de96567f4e7e4b876eb41847e4564e30d5e8c5c3dda01a8c9f94) |
 | **Intruso:** el inquilino intenta transferir su recibo | `transfer` | Rechazado |
 | **Intruso:** el conciliador intenta liberar el caso 4 en nombre de la inmobiliaria | `liberar` | Rechazado |
-| Caso 1: reclamo de 300 en tres rubros, renta 200, agua 40 y daños 60 (900 vuelven al instante) | `reclamar` | [3665a195dc…](https://stellar.expert/explorer/testnet/tx/3665a195dcb36636a8bd6b5f0418ba71e9886349ffdb249800027cadba8d9eb7) |
-| Caso 1: el inquilino disputa y empieza la conciliación | `disputar` | [9623ded896…](https://stellar.expert/explorer/testnet/tx/9623ded8960de61abe7f453f359de583e22a639a166bacff7fba2517dbcf85e9) |
-| Caso 1: el conciliador registra el acta: 150 al propietario | `registrar_acta` | [d1d3c75da5…](https://stellar.expert/explorer/testnet/tx/d1d3c75da54c1a56105bcebc84eab02d03756c86d2d9fcfa97ef74349fd97f5c) |
-| Caso 2: reclamo de 400 en dos rubros, daños 300 y limpieza 100 | `reclamar` | [6a7fa7dc66…](https://stellar.expert/explorer/testnet/tx/6a7fa7dc6626568910a5285ec46cd3817382d5ca7e8cdc9dbc5bc38470885296) |
-| Caso 2: el inquilino disputa | `disputar` | [8baebb1451…](https://stellar.expert/explorer/testnet/tx/8baebb1451b6e6e9f7010b4294a461810197ee9c4b678a9cad69f4134d726e74) |
-| Caso 2: el conciliador certifica que no hubo acuerdo: pasa al árbitro | `sin_acuerdo` | [59fb23e4df…](https://stellar.expert/explorer/testnet/tx/59fb23e4df5f90d011be3012086c064266a5448dbc68cd3b593bbd4cc2218d4c) |
+| Caso 1: reclamo de 300 en tres rubros, renta 200, agua 40 y daños 60 (900 vuelven al instante) | `reclamar` | [2ceb4a40df…](https://stellar.expert/explorer/testnet/tx/2ceb4a40df4f47879a91511aafef2e75cad102a15211915873c9e27a6dca5d91) |
+| Caso 1: el inquilino disputa y empieza la conciliación | `disputar` | [7c79f469de…](https://stellar.expert/explorer/testnet/tx/7c79f469def956c15950e7a5a7a6a0768e6c55fcef91d48fa50a85e813965901) |
+| Caso 1: el conciliador registra el acta: 150 al propietario | `registrar_acta` | [02ebe8fae7…](https://stellar.expert/explorer/testnet/tx/02ebe8fae7ce234d75d19e3665bf265764c9a14c5b3b26e1109d15d9fcc5b073) |
+| Caso 2: reclamo de 400 en dos rubros, daños 300 y limpieza 100 | `reclamar` | [26a59c52ca…](https://stellar.expert/explorer/testnet/tx/26a59c52ca0c583136383f42afecb9fe7513342bf6f130965fefab3548d21e11) |
+| Caso 2: el inquilino disputa | `disputar` | [e3eaed2689…](https://stellar.expert/explorer/testnet/tx/e3eaed26890f50179f41651ecd391683b1e957bd5cc5867fe4331b2138594047) |
+| Caso 2: el conciliador certifica que no hubo acuerdo: pasa al árbitro | `sin_acuerdo` | [d62d2177d1…](https://stellar.expert/explorer/testnet/tx/d62d2177d1daad32b73a685a094399f21a8cf040309190af7f02054eb593c4e9) |
 | **Intruso:** el propietario intenta laudar en su favor | `laudar` | Rechazado |
-| Caso 2: el árbitro lauda 100 para el propietario | `laudar` | [2672417aa5…](https://stellar.expert/explorer/testnet/tx/2672417aa5350266b9af21181df9e665cbda783b3919f90f960dcc78789d2cfe) |
-| Caso 3: reclamo de 200 por daños con prueba | `reclamar` | [f3dde9e726…](https://stellar.expert/explorer/testnet/tx/f3dde9e726d886d436b0df47f12b3e6c133b1a68922d4f205136edcbb4d2472c) |
-| Caso 3: el inquilino propone un acuerdo: 80 al propietario | `proponer_acuerdo` | [6c1a2d3549…](https://stellar.expert/explorer/testnet/tx/6c1a2d35497c231994016b16722eb0fefab90e486eb21e44843b94b5254d3f27) |
-| Caso 3: la inmobiliaria acepta el mismo acuerdo | `aceptar_acuerdo` | [811f55c85a…](https://stellar.expert/explorer/testnet/tx/811f55c85ac8729ab2cfe6dc8c814200467f429a19bc0c81d8296377d19970bc) |
-| Caso 4: un tercero que no es parte devuelve el 100 % porque nadie reclamó | `devolver_sin_reclamo` | [04a28386db…](https://stellar.expert/explorer/testnet/tx/04a28386db137bbe58534a2bb1065ba4bfac22351498aa2932694570b7621c10) |
-| La inmobiliaria aprueba al contrato por una tarifa más | `approve` | [53ad0367d3…](https://stellar.expert/explorer/testnet/tx/53ad0367d387c1c431853d970c5671841d38e29b1d93bacb30ee7c96229dad4a) |
-| Garantía abierta (500 USDC, un año): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [d0fc23fb2f…](https://stellar.expert/explorer/testnet/tx/d0fc23fb2f21e351cd727e3b09e581e24b8e9fd876f990e8f92ad879180fa983) |
-| Garantía abierta (500 USDC, un año): el inquilino aprueba al contrato por el monto | `approve` | [d1f72d8e5b…](https://stellar.expert/explorer/testnet/tx/d1f72d8e5beb842b6ddd1cd228c2e09ae9aff6fe77817d40531a009eae7e394e) |
-| Garantía abierta (500 USDC, un año): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [1608d4ad13…](https://stellar.expert/explorer/testnet/tx/1608d4ad13dd47ddb7d26c0c771956f0dc1445f3853c59faa140b1ad1eb9550f) |
+| Caso 2: el árbitro lauda 100 para el propietario | `laudar` | [55d0bf5550…](https://stellar.expert/explorer/testnet/tx/55d0bf55500a36a2595c04e1ba3f691f57ca6e98916cd7deba422f44372a1d19) |
+| Caso 3: reclamo de 200 por daños con prueba | `reclamar` | [8c8ca03915…](https://stellar.expert/explorer/testnet/tx/8c8ca0391589651db1451d431ff9ea5d5dd5cea77ea02c64ec06dcf3956b65f2) |
+| Caso 3: el inquilino propone un acuerdo: 80 al propietario | `proponer_acuerdo` | [ce8f3396bf…](https://stellar.expert/explorer/testnet/tx/ce8f3396bffcb08593b22191faee426803d74d16972fb3f357cb66a58137c4b1) |
+| Caso 3: la inmobiliaria acepta el mismo acuerdo | `aceptar_acuerdo` | [79f20ca888…](https://stellar.expert/explorer/testnet/tx/79f20ca88849f11ef6526d5e7500ed7719c4c69523b9f6e6a5e38b59c6f68daf) |
+| Caso 4: un tercero que no es parte devuelve el 100 % porque nadie reclamó | `devolver_sin_reclamo` | [13f8d733b1…](https://stellar.expert/explorer/testnet/tx/13f8d733b1e27d03599cabfbafc859705a6b987e9e6183555706c0aa0aa6bacc) |
+| La inmobiliaria aprueba al contrato por una tarifa más | `approve` | [2ad2f9a3f9…](https://stellar.expert/explorer/testnet/tx/2ad2f9a3f91022cc8628aa02c7821b79cadab5dc637dad8893743daa6c68defe) |
+| Garantía abierta (500 USDC, un año): la inmobiliaria crea la garantía y paga la tarifa | `crear` | [a8b44ae7b2…](https://stellar.expert/explorer/testnet/tx/a8b44ae7b2bfc96d3e147299a9b64db08d1670b63031314c23902d52291438da) |
+| Garantía abierta (500 USDC, un año): el inquilino aprueba al contrato por el monto | `approve` | [e972c37f21…](https://stellar.expert/explorer/testnet/tx/e972c37f21eb1bac544a23e2fdfed7855e74276d026018101a2b24e191c2b19e) |
+| Garantía abierta (500 USDC, un año): el inquilino deposita (transfer_from) y recibe rDEPO | `depositar` | [f3bab5ba84…](https://stellar.expert/explorer/testnet/tx/f3bab5ba844645a8a282b3af87b5cf6cd54b788813a7009e38536f1718bf5f13) |
 
 ## Historial que dejaron los cuatro cierres
 
@@ -47,4 +45,4 @@ Contrato: [`CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH`](https://s
 - `gu-inmobiliaria`: `{"como_dueno":4,"como_inquilino":0,"con_reclamo":3,"devueltas_completas":0,"disputas":2}`
 - `gu-propietario`: `{"como_dueno":0,"como_inquilino":0,"con_reclamo":0,"devueltas_completas":0,"disputas":0}`
 
-Los casos de los contratos anteriores: [21/12/2026, v2.0.0](testnet-2026-12-21.md), [20/12/2026](testnet-2026-12-20.md) y [9/12/2026](testnet-2026-12-09.md).
+Los casos de los contratos anteriores: [20/12/2026](testnet-2026-12-20.md) y [9/12/2026](testnet-2026-12-09.md).

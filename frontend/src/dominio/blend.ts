@@ -66,24 +66,6 @@ export const valorA = (shares: bigint, tasa: number): bigint => (shares * BigInt
 /** Las shares que da un monto a esa tasa. */
 export const sharesA = (monto: bigint, tasa: number): bigint => (monto * 10n ** 12n) / BigInt(Math.floor(tasa));
 
-/** El inversor no deja una posición de menos de 1 share. */
-const MIN_SHARES = 10_000_000n;
-
-/**
- * Las shares que hay que devolver para cobrar `monto`, redondeadas para arriba
- * para no quedar cortos. Si no se puede, devuelve por qué.
- */
-export function sharesParaCobrar(monto: bigint | null, shares: bigint, tasa: number): bigint | string {
-  if (!monto || monto <= 0n) return "Escribí un monto mayor que cero.";
-  if (monto > valorA(shares, tasa)) return "No tenés tanto invertido.";
-  const t = BigInt(Math.floor(tasa));
-  const justas = (monto * 10n ** 12n + t - 1n) / t;
-  const devuelve = justas < shares ? justas : shares;
-  const queda = shares - devuelve;
-  if (queda > 0n && queda < MIN_SHARES) return "Quedaría menos de 1 share invertida. Sacá un poco menos, o retirá todo.";
-  return devuelve;
-}
-
 /** La tasa con 10 decimales: "1,0813822634". */
 export const conDecimales = (tasa: number): string => {
   const t = BigInt(Math.floor(tasa)) / 100n;

@@ -10,32 +10,13 @@ export function usdc(n: bigint, decimales = 2): string {
   return `${negativo ? "-" : ""}${entero.toLocaleString("es-AR")}${decimales ? "," + frac : ""}`;
 }
 
-/** Como `usdc`, pero sin esconder decimales: para el monto que se está por firmar. */
-export function usdcExacto(n: bigint): string {
-  const [ent, frac] = usdc(n, 7).split(",");
-  return `${ent},${frac.replace(/0{1,5}$/, "")}`;
-}
-
-/**
- * Lo que escribió la persona, con punto decimal, o null si no se entiende.
- * El punto es de miles solo si agrupa de a tres ("1.234" o "1.234,5"); si no,
- * es decimal ("1.5"). Con coma, la coma es siempre el decimal.
- */
-function leerNumero(texto: string): string | null {
-  const t = texto.trim();
-  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) return t.replace(/\./g, "").replace(",", ".");
-  return /^\d+([.,]\d+)?$/.test(t) ? t.replace(",", ".") : null;
-}
-
-/** "1.234,5", "1234,5" o "1.5" → unidad mínima. null si no es un monto válido. */
+/** "1.234,5" o "1234.5" → unidad mínima. null si no es un monto válido. */
 export function aUnidad(texto: string): bigint | null {
-  const [ent, frac = ""] = (leerNumero(texto) ?? "x").split(".");
-  if (!/^\d+$/.test(ent) || frac.length > 7) return null;
+  const limpio = texto.trim().replace(/\./g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,7})?$/.test(limpio)) return null;
+  const [ent, frac = ""] = limpio.split(".");
   return BigInt(ent) * UNIDAD + BigInt(frac.padEnd(7, "0"));
 }
-
-/** Un número común (días, minutos), leído con las mismas reglas que un monto. */
-export const aNumero = (texto: string): number => Number(leerNumero(texto) ?? NaN);
 
 export const corta = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
@@ -49,23 +30,6 @@ export function duracion(segundos: number): string {
   if (h > 0) return `${h} h ${m} min`;
   if (m > 0) return `${m} min ${s.toString().padStart(2, "0")} s`;
   return `${s} s`;
-}
-
-/** Un plazo en palabras, para leerlo antes de firmar: "15 días", "5 minutos". */
-export function plazoEnPalabras(segundos: number): string {
-  const partes: string[] = [];
-  let resto = Math.max(0, Math.floor(segundos));
-  for (const [n, uno, varios] of [
-    [86_400, "día", "días"],
-    [3_600, "hora", "horas"],
-    [60, "minuto", "minutos"],
-    [1, "segundo", "segundos"],
-  ] as const) {
-    const c = Math.floor(resto / n);
-    resto -= c * n;
-    if (c > 0 && partes.length < 2) partes.push(`${c.toLocaleString("es-AR")} ${c === 1 ? uno : varios}`);
-  }
-  return partes.join(" y ") || "0 segundos";
 }
 
 export const fecha = (ts: number | bigint) =>

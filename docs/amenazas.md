@@ -41,7 +41,7 @@ Lo que importa es el USDC guardado y que las reglas de salida se cumplan. La web
 | :-- | :-- | :-- | :-- |
 | **S** Suplantar | Retirar o reclamar en nombre de otro | `require_auth` de la cuenta afectada en cada función que mueve plata. Tests de intruso en los contratos | Si alguien pierde su clave, el contrato no la puede recuperar |
 | **S** | Hacerse pasar por el admin y llamar a `accrue` | `require_auth` del admin fijado al desplegar | El admin es una sola cuenta. Solo puede sumar plata |
-| **T** Alterar | Inflar el precio por share con una donación o con el redondeo | Cuenta interna de activos, mínimo de 1 share por cuenta y redondeo a favor del vault. Pruebas al azar | Diferencias de una o dos unidades mínimas (0,0000001 USDC) por operación, al precio de hoy |
+| **T** Alterar | Inflar el precio por share con una donación o con el redondeo | Cuenta interna de activos, mínimo de 1 share por cuenta y redondeo a favor del vault. Pruebas al azar | Diferencias de una unidad mínima (0,0000001 USDC) por operación |
 | **T** | Un vault que informa montos falsos | El inversor paga según su saldo real, y la garantía usa el USDC que llegó de verdad | Un vault malicioso podría quedarse con lo invertido: queda fijo al desplegar y hay que elegirlo bien |
 | **T** | Una web falsa que cambia los datos de la transacción | La billetera muestra lo que se firma, y los contratos exigen los mismos términos a las dos partes | Quien firma sin leer sigue expuesto |
 | **R** Negar | «Yo no acepté ese reclamo» | Cada paso es una transacción firmada con su evento, y las pruebas dejan su huella SHA-256 | La huella prueba que el archivo es ese, no que lo que dice sea cierto |

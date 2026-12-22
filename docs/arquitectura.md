@@ -41,7 +41,7 @@ No hay servidor propio ni base de datos. La web es estática y todo lo que muest
 | Contrato | Responsabilidad | De quién depende | Quién lo puede cambiar |
 | :-- | :-- | :-- | :-- |
 | [`vault`](../contracts/vault/src/lib.rs) | Lleva activos y shares, y fija el precio | USDC | Nadie. El admin solo puede sumar interés |
-| [`vault-blend`](../contracts/vault-blend/src/lib.rs) | Las mismas funciones, pero presta en Blend. Sin admin. También sigue [SEP-56](../contracts/vault-blend/src/estandar.rs) | Un pool de Blend y su USDC | Nadie |
+| [`vault-blend`](../contracts/vault-blend/src/lib.rs) | Las mismas funciones, pero presta en Blend. Sin admin | Un pool de Blend y su USDC | Nadie |
 | [`inversor`](../contracts/inversor/src/lib.rs) | Invierte por cada persona y muestra su posición | `vault` | Nadie |
 | [`garantia`](../contracts/garantia/src/lib.rs) | Las reglas del depósito de un alquiler | USDC, `recibo` y una bóveda opcional | Nadie |
 | [`puente`](../contracts/puente/src/lib.rs) | Adapta el vault a la interfaz de bóveda que usa la garantía | `vault` | Nadie |
@@ -85,7 +85,6 @@ Son las reglas que sostienen el sistema. Cada una se prueba con secuencias al az
 | Toda garantía cierra, y el propietario no cobra más que lo reconocido | [`puente/invariantes.rs`](../contracts/puente/src/invariantes.rs) | |
 | El puente respalda todas las cuotas de la garantía | ídem | `npm run salud` |
 | Los bTokens que tiene el vault de Blend alcanzan para todas sus shares | [`vault-blend/test.rs`](../contracts/vault-blend/src/test.rs) | `npm run salud` |
-| Lo que no se invirtió está entero en el contrato de la garantía | [`puente/invariantes.rs`](../contracts/puente/src/invariantes.rs) | `npm run salud` |
 | Hay un recibo por cada USDC guardado | Tests de `garantia` | `npm run salud` |
 
 ## La web
@@ -114,29 +113,25 @@ frontend/src/
 | Un vault aparte para Blend, con las mismas funciones | El inversor y el puente sirven para los dos sin cambios, y el de la tarea queda como lo pide la consigna | Dos vaults que mantener |
 | Una share del vault de Blend es un bToken | El precio sale de la tasa del pool: no hay cuenta propia que inflar | No se cobran los BLND que el pool pudiera repartir |
 | Los alquileres no van a Blend | Es plata que tiene que volver en una fecha, y un pool puede no tener liquidez ese día | El rendimiento de los alquileres sigue siendo simulado |
-| Cada garantía elige si se invierte | El riesgo del vault es del inquilino: tiene que poder decir que no | Dos caminos para la plata, y las cuentas tienen que cerrar en los dos |
-| El vault de la tarea no sigue SEP-56, y el de Blend sí | La consigna pide shares, precio y `accrue`. El de Blend es el que tendría sentido usar desde otra app | El de la tarea necesita un adaptador |
+| Interfaz propia y no SEP-56 | La consigna pide shares, precio y `accrue`, y las shares no necesitan transferirse | Otros protocolos no lo pueden usar sin un adaptador |
 
-### El estándar de vaults, SEP-56
+### Qué faltaría para SEP-56
 
-[SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md) es la interfaz estándar de vaults en Soroban, parecida a ERC-4626. El vault de Blend tiene las dos caras, sobre las mismas shares:
+[SEP-56](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0056.md) es la interfaz estándar de vaults en Soroban, parecida a ERC-4626. Este vault ya tiene la misma lógica con otros nombres:
 
-| SEP-56 | Nombre propio, el que usan el inversor y el puente |
+| SEP-56 | Acá |
 | :-- | :-- |
 | `query_asset` | `token` |
 | `total_assets`, `total_supply` | `estado` |
-| `convert_to_assets`, `preview_redeem` | `valor` |
+| `convert_to_assets` | `valor` |
 | `deposit`, `redeem` | `depositar`, `retirar` |
-| `balance`, y las shares como token SEP-41 | `shares_de` |
-| `convert_to_shares`, `mint`, `withdraw`, los `preview_` y los `max_` | Solo en SEP-56 |
-
-- Firma `operator`. Para mover plata de otra cuenta necesita su `approve`: el del token al depositar, el de las shares al retirar.
-- `mint` y `withdraw` redondean para arriba, el resto para abajo: siempre a favor del vault. Cada `preview_` da lo mismo que la operación.
-- `max_deposit` mira si el pool está abierto y su tope. `max_withdraw` y `max_redeem`, cuánta plata tiene libre.
-- Quemar shares con `burn` no paga nada. Para cobrar está `redeem`.
+| `convert_to_shares`, `mint`, `withdraw` y las funciones `max_` y `preview_` | No están |
+| Las shares como token SEP-41 | No: son un saldo interno que no se transfiere |
 
 ## Camino a mainnet
 
 1. Elegir un pool de Blend de la red pública, con un tope por persona y un aviso si queda poca plata libre. En Testnet ya funciona.
-2. Código verificado (SEP-55) también en el vault de la tarea y su inversor, que se desplegaron antes del release v2.0.0. Los demás ya lo tienen.
-3. Auditoría externa y dictamen legal en Costa Rica.
+2. Interfaz SEP-56 y shares SEP-41.
+3. Código verificado (SEP-55) también en el vault de la tarea y su inversor, que se desplegaron antes del release v2.0.0. La garantía, el recibo, el puente, el vault de Blend y su inversor ya lo tienen.
+4. Poder elegir, en cada garantía, si el depósito se invierte o no.
+5. Auditoría externa y dictamen legal en Costa Rica.

@@ -8,7 +8,7 @@
 #                                              igual, con los wasm del release verificable
 #   bash scripts/blend.sh invertir 10          la cuenta de prueba invierte 10 USDC
 #   bash scripts/blend.sh ver                  muestra el vault y la posición
-#   bash scripts/blend.sh retirar [shares]     la cuenta de prueba retira esas shares, o todo
+#   bash scripts/blend.sh retirar              la cuenta de prueba retira todo
 #
 # Antes: bash scripts/contratos.sh build y bash scripts/vault.sh cuentas.
 # Blend usa en Testnet su propio USDC de prueba, distinto del de Circle.
@@ -69,8 +69,8 @@ ver() {
 }
 
 retirar() {
-  local shares="${1:-}"
-  [ -n "$shares" ] || shares=$(llamar "$(id_de inversor)" "$CUENTA" posicion --de "$(dir "$CUENTA")" 2>/dev/null |
+  local shares
+  shares=$(llamar "$(id_de inversor)" "$CUENTA" posicion --de "$(dir "$CUENTA")" 2>/dev/null |
     node -p 'JSON.parse(require("fs").readFileSync(0)).shares')
   llamar "$(id_de inversor)" "$CUENTA" retirar --a "$(dir "$CUENTA")" --shares "$shares"
 }
