@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   accion,
   aUnidad,
@@ -580,6 +580,8 @@ function MontoYDocumento(p: {
 }) {
   const [monto, setMonto] = useState("");
   const [archivo, setArchivo] = useState<File>();
+  /** Mientras se calcula la huella, para que un doble clic no mande dos transacciones. */
+  const [leyendo, setLeyendo] = useState(false);
   const [error, setError] = useState<string>();
   const leido = aUnidad(monto);
   async function enviar() {
@@ -593,7 +595,14 @@ function MontoYDocumento(p: {
     }
     if (!archivo) return setError(`Subí ${p.documento}. Solo se guarda su huella.`);
     setError(undefined);
-    p.alEnviar(m, await huella(archivo));
+    setLeyendo(true);
+    try {
+      p.alEnviar(m, await huella(archivo));
+    } catch {
+      setError(NO_SE_LEE);
+    } finally {
+      setLeyendo(false);
+    }
   }
   return (
     <div className="subform">
@@ -613,7 +622,7 @@ function MontoYDocumento(p: {
         </button>
       )}
       {archivo && <small>Documento: {archivo.name}</small>}
-      <button disabled={p.ocupado} onClick={enviar}>
+      <button disabled={p.ocupado || leyendo} onClick={enviar}>
         {p.boton}
         {p.destino && leido !== null && `: ${usdcExacto(leido)} USDC al propietario`}
       </button>
@@ -673,16 +682,19 @@ function OtraFecha(p: {
 }
 
 /** Un rubro del reclamo mientras se completa. */
-type Fila = { concepto: Concepto; monto: string; archivo?: File };
+type Fila = { id: number; concepto: Concepto; monto: string; archivo?: File };
 
 /**
  * El reclamo por rubros: cada uno con su concepto, su monto y su prueba. Solo
  * se guarda la huella de cada prueba.
  */
 function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro[]) => void }) {
-  const [filas, setFilas] = useState<Fila[]>([{ concepto: "Danos", monto: "" }]);
+  const [filas, setFilas] = useState<Fila[]>([{ id: 1, concepto: "Danos", monto: "" }]);
+  const ultimoId = useRef(1);
+  /** Mientras se calculan las huellas, para que un doble clic no mande dos transacciones. */
+  const [leyendo, setLeyendo] = useState(false);
   const [error, setError] = useState<string>();
-  const cambiar = (i: number, f: Partial<Fila>) => setFilas((fs) => fs.map((x, j) => (j === i ? { ...x, ...f } : x)));
+  const cambiar = (id: number, f: Partial<Fila>) => setFilas((fs) => fs.map((x) => (x.id === id ? { ...x, ...f } : x)));
   const montos = filas.map((f) => aUnidad(f.monto));
   const total = montos.reduce<bigint>((a, m) => a + (m ?? 0n), 0n);
 
@@ -691,13 +703,20 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
     if (montos.some((m) => m === null || m <= 0n)) return setError("Cada rubro necesita un monto mayor a 0.");
     if (total > p.maximo) return setError(`El total no puede pasar de ${usdcExacto(p.maximo)} USDC.`);
     if (filas.some((f) => !f.archivo)) return setError("Cada rubro necesita su prueba. Solo se guarda su huella.");
-    const rubros = await Promise.all(
-      filas.map(async (f, i) => ({ concepto: f.concepto, monto: montos[i]!, prueba: await huella(f.archivo!) })),
-    );
-    if (new Set(rubros.map((r) => hex(r.prueba))).size < rubros.length)
-      return setError("Cada rubro necesita su propia prueba: subiste el mismo archivo más de una vez.");
     setError(undefined);
-    p.alEnviar(rubros);
+    setLeyendo(true);
+    try {
+      const rubros = await Promise.all(
+        filas.map(async (f, i) => ({ concepto: f.concepto, monto: montos[i]!, prueba: await huella(f.archivo!) })),
+      );
+      if (new Set(rubros.map((r) => hex(r.prueba))).size < rubros.length)
+        return setError("Cada rubro necesita su propia prueba: subiste el mismo archivo más de una vez.");
+      p.alEnviar(rubros);
+    } catch {
+      setError(NO_SE_LEE);
+    } finally {
+      setLeyendo(false);
+    }
   }
 
   return (
@@ -707,8 +726,8 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
         facturas. El desgaste normal no se cobra.
       </small>
       {filas.map((f, i) => (
-        <div key={i} className="rubro">
-          <select aria-label={`Rubro ${i + 1}`} value={f.concepto} onChange={(e) => cambiar(i, { concepto: e.target.value as Concepto })}>
+        <div key={f.id} className="rubro">
+          <select aria-label={`Rubro ${i + 1}`} value={f.concepto} onChange={(e) => cambiar(f.id, { concepto: e.target.value as Concepto })}>
             {(Object.keys(CONCEPTOS) as Concepto[]).map((c) => (
               <option key={c} value={c}>
                 {CONCEPTOS[c]}
@@ -719,12 +738,13 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
             placeholder="Monto (USDC)"
             aria-label={`Monto del rubro ${i + 1}`}
             value={f.monto}
-            onChange={(e) => cambiar(i, { monto: e.target.value })}
+            onChange={(e) => cambiar(f.id, { monto: e.target.value })}
             inputMode="decimal"
           />
-          <input type="file" aria-label={`Prueba del rubro ${i + 1}`} onChange={(e) => cambiar(i, { archivo: e.target.files?.[0] })} />
+          <input type="file" aria-label={`Prueba del rubro ${i + 1}`} onChange={(e) => cambiar(f.id, { archivo: e.target.files?.[0] })} />
+          {f.archivo && <small className="col-span-full">Prueba: {f.archivo.name}</small>}
           {filas.length > 1 && (
-            <button type="button" className="secundario" onClick={() => setFilas((fs) => fs.filter((_, j) => j !== i))}>
+            <button type="button" className="secundario" onClick={() => setFilas((fs) => fs.filter((x) => x.id !== f.id))}>
               Quitar
             </button>
           )}
@@ -735,7 +755,7 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
           type="button"
           className="secundario"
           onClick={() =>
-            setFilas((fs) => fs.map((f, i) => f.archivo ? f : { ...f, archivo: documentoDeEjemplo(`prueba ${i + 1}`) }))
+            setFilas((fs) => fs.map((f) => f.archivo ? f : { ...f, archivo: documentoDeEjemplo(`prueba ${f.id}`) }))
           }
         >
           Usar pruebas de ejemplo
@@ -745,12 +765,15 @@ function Reclamo(p: { maximo: bigint; ocupado: boolean; alEnviar: (rubros: Rubro
         <button
           type="button"
           className="secundario"
-          onClick={() => setFilas((fs) => [...fs, { concepto: "Servicios", monto: "" }])}
+          onClick={() => {
+            const id = ++ultimoId.current;
+            setFilas((fs) => [...fs, { id, concepto: "Servicios", monto: "" }]);
+          }}
         >
           Agregar rubro
         </button>
       )}
-      <button disabled={p.ocupado} onClick={enviar}>
+      <button disabled={p.ocupado || leyendo} onClick={enviar}>
         Reclamar {usdcExacto(total)} USDC
       </button>
       <small>Lo que no reclames vuelve al inquilino en el acto.</small>
@@ -792,6 +815,7 @@ function Comprobar(p: {
   );
 }
 
+const NO_SE_LEE = "No pudimos leer el archivo. Elegilo de nuevo.";
 const NO_SE_ENTIENDE = "No se entiende el monto. Usá coma para los centavos, por ejemplo 1.200,50.";
 
 /** Los plazos que fija cada garantía, en segundos. */
