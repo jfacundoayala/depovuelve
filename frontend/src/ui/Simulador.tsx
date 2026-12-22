@@ -13,7 +13,7 @@ type Props = { serie: MesSimulado[]; mes: number; alMes: (n: number) => void; po
 /** El ejemplo de la consigna, para mover con la mano. Cuenta en el navegador: no firma ni lee nada. */
 export function Simulador({ serie, mes, alMes, porcentaje, alPorcentaje }: Props) {
   const hoy = serie[mes];
-  const techo = Number(serie[MESES].valor);
+  const techo = Number(serie[MESES].ganancia) || 1;
   const alto = (n: bigint) => `${(Number(n) / techo) * 100}%`;
 
   return (
@@ -27,7 +27,7 @@ export function Simulador({ serie, mes, alMes, porcentaje, alPorcentaje }: Props
         </label>
         <label>
           <span className="flex justify-between gap-3">
-            Lo que rinde cada mes <output>{porcentaje} %</output>
+            Lo que rinde por año <output>{porcentaje} %</output>
           </span>
           <input type="range" min={1} max={10} value={porcentaje} onChange={(e) => alPorcentaje(Number(e.target.value))} />
         </label>
@@ -45,7 +45,7 @@ export function Simulador({ serie, mes, alMes, porcentaje, alPorcentaje }: Props
         <figcaption className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <span className="text-[2.6rem] leading-none font-light tracking-[-0.045em] tabular-nums">{usdc(centavos(hoy.valor))}</span>
           <span className="flex gap-5 text-[0.95rem] text-suave">
-            <span className="inline-flex items-center gap-2"><i className="size-3 bg-petroleo" aria-hidden /> Pusiste {usdc(MONTO)}</span>
+            <span>Pusiste {usdc(MONTO)}</span>
             <span className="inline-flex items-center gap-2"><i className="size-3 bg-luz" aria-hidden /> Ganaste {usdc(centavos(hoy.ganancia))}</span>
           </span>
         </figcaption>
@@ -57,13 +57,12 @@ export function Simulador({ serie, mes, alMes, porcentaje, alPorcentaje }: Props
               className={`flex h-full cursor-pointer flex-col justify-end transition-opacity ${m.mes > mes ? "opacity-25" : ""}`}
             >
               <div className="bg-luz transition-[height] duration-300" style={{ height: alto(m.ganancia) }} />
-              <div className="bg-petroleo transition-[height] duration-300" style={{ height: alto(MONTO) }} />
             </div>
           ))}
         </div>
         <div className="mt-2 flex justify-between text-[0.9rem] text-suave" aria-hidden>
           <span>Depositás</span>
-          <span>12 meses</span>
+          <span>12 meses: cada barra es lo ganado hasta ahí</span>
         </div>
       </figure>
     </div>
