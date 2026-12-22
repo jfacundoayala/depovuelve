@@ -3,6 +3,7 @@ import { BLEND, blend, reparto100, sharesA, sharesParaCobrar, valorA, type Estad
 import { centavos, type Posicion } from "../dominio/vault";
 import { Ciudad } from "../ui/Ciudad";
 import { PrecioVivo, usePool, useTasaViva } from "../ui/PrecioVivo";
+import { MensajeError } from "../ui/MensajeError";
 import { ListaPestanas, Panel, Pestana, Pestanas } from "../ui/pestanas";
 import { EXPLORADOR, aUnidad, corta, mensajeDeError, usdc } from "../stellar";
 
@@ -288,7 +289,7 @@ export function Blend({ yo, version, alCambiar, alProbar }: Props) {
                     </a>
                   </p>
                 )}
-                {error && (mio || !yo) && <p className="error mt-4">{error}</p>}
+                {(mio || !yo) && <MensajeError texto={error} clase="error mt-4" />}
               </div>
             </div>
           </div>
