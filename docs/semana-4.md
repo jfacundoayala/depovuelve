@@ -5,7 +5,7 @@ Volver al [README](../README.md).
 > [!NOTE]
 > **Por qué existe:** esta parte del repo es la tarea de la **semana 4 del Pura Vida Bootcamp** (Stellar), consigna "Tu idea, con dinero adentro". Es un ejercicio del curso, en Testnet y con USDC de prueba.
 
-> Un contrato de Stellar guarda el depósito de garantía de un alquiler en USDC: no queda en manos del propietario ni de la inmobiliaria, solo sale por las reglas que firmaron todos y, si nadie reclama a tiempo, cualquiera lo devuelve entero al inquilino.
+> Un contrato de Stellar guarda el depósito de garantía de un alquiler en USDC: no queda en manos del propietario ni de la inmobiliaria, solo sale por las reglas que firmaron la inmobiliaria y el inquilino y, si nadie reclama a tiempo, cualquiera lo devuelve entero al inquilino.
 
 **[Video de dos minutos](depovuelve.mp4)** y **[presentación](presentacion.pdf)**: el problema, cómo funciona, cómo se cobra y qué falta.
 
@@ -24,8 +24,8 @@ garantía aparece en el capítulo de reglas especiales para la vivienda de cará
 Fuente: [texto de la Ley 7527 en Justia Costa Rica](https://costa-rica.justia.com/nacionales/leyes/ley-7527/gdoc)
 (copia no oficial; el texto oficial está en el SCIJ de la Procuraduría General de la República).
 
-**Para quién es.** Para las inmobiliarias de Costa Rica que alquilan en dólares: dejan de custodiar
-depósitos ajenos y pagan una tarifa fija por garantía. Para el inquilino, que ve su depósito a salvo
+**Para quién es.** Para las inmobiliarias de Costa Rica que alquilan en dólares: dejarían de custodiar
+depósitos ajenos, si hoy lo hacen, y pagarían una tarifa fija por garantía. Para el inquilino, que ve su depósito a salvo
 y lo recupera sin depender de nadie, y para el propietario que alquila directo, que hace él de inmobiliaria.
 
 **El caso de ejemplo.** Una inquilina deposita 1.200 USDC. Al terminar el alquiler la inmobiliaria
@@ -42,18 +42,18 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
 
 | Pide la consigna | Dónde está | Cómo comprobarlo |
 | :-- | :-- | :-- |
-| **Mecánica 1:** cobrar con `approve` + `transfer_from` | La tarifa en [`crear`](../contracts/garantia/src/lib.rs#L553) y el depósito en [`depositar`](../contracts/garantia/src/lib.rs#L617) | Tests [`deposito_con_approve_y_transfer_from_y_recibos`](../contracts/garantia/src/test.rs#L231) y [`sin_approve_o_con_approve_menor_el_deposito_falla`](../contracts/garantia/src/test.rs#L244) |
-| **Mecánica 2:** guardar fondos y pagarlos según tus reglas | El depósito lo maneja solo el contrato, que lo invierte en el vault, y sale solo por [`pagar`](../contracts/garantia/src/lib.rs#L1302) al cerrar | Saldo y totales en la [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) |
-| **Mecánica 3:** repartir o devolver según una condición | [`reclamar`](../contracts/garantia/src/lib.rs#L749) devuelve lo no reclamado; [`devolver_sin_reclamo`](../contracts/garantia/src/lib.rs#L735), el acuerdo, el acta y [`laudar`](../contracts/garantia/src/lib.rs#L981) reparten | Tests [`sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento`](../contracts/garantia/src/test.rs#L345), [`lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta`](../contracts/garantia/src/test.rs#L386) y [`sin_acuerdo_decide_el_arbitro`](../contracts/garantia/src/test.rs#L483) |
+| **Mecánica 1:** cobrar con `approve` + `transfer_from` | La tarifa en [`crear`](../contracts/garantia/src/lib.rs#L560) y el depósito en [`depositar`](../contracts/garantia/src/lib.rs#L624) | Tests [`deposito_con_approve_y_transfer_from_y_recibos`](../contracts/garantia/src/test.rs#L231) y [`sin_approve_o_con_approve_menor_el_deposito_falla`](../contracts/garantia/src/test.rs#L244) |
+| **Mecánica 2:** guardar fondos y pagarlos según tus reglas | El depósito lo maneja solo el contrato, que lo guarda o, si las partes lo eligieron, lo invierte en el vault. Sale solo por [`pagar`](../contracts/garantia/src/lib.rs#L1333) al cerrar | Saldo y totales en la [página de Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) |
+| **Mecánica 3:** repartir o devolver según una condición | [`reclamar`](../contracts/garantia/src/lib.rs#L756) devuelve lo no reclamado; [`devolver_sin_reclamo`](../contracts/garantia/src/lib.rs#L742), el acuerdo, el acta y [`laudar`](../contracts/garantia/src/lib.rs#L988) reparten | Tests [`sin_reclamo_a_tiempo_cualquiera_devuelve_el_cien_por_ciento`](../contracts/garantia/src/test.rs#L345), [`lo_no_reclamado_vuelve_en_el_acto_y_el_inquilino_acepta`](../contracts/garantia/src/test.rs#L386) y [`sin_acuerdo_decide_el_arbitro`](../contracts/garantia/src/test.rs#L483) |
 | **Mecánica 4:** token propio que solo tu contrato acuña | Recibo rDEPO: [`mint`](../contracts/recibo/src/lib.rs#L78) solo lo llama el contrato de garantías y [`transfer`](../contracts/recibo/src/lib.rs#L126) siempre falla | Tests [`el_recibo_lo_acuna_solo_este_contrato`](../contracts/garantia/src/test.rs#L183) y [`solo_el_admin_acuna_y_nadie_transfiere`](../contracts/recibo/src/lib.rs#L187) |
-| Un test en el que alguien sin permiso intenta mover fondos y falla | [`un_intruso_no_puede_mover_la_garantia`](../contracts/garantia/src/test.rs#L731), [`un_intruso_no_puede_sacar_usdc_del_contrato_por_el_token`](../contracts/garantia/src/test.rs#L762), [`un_intruso_no_puede_usar_el_approve_del_inquilino`](../contracts/garantia/src/test.rs#L773) y [`nadie_acuna_recibos_por_fuera_del_contrato`](../contracts/garantia/src/test.rs#L792) | `bash scripts/contratos.sh test`; además, tres intentos rechazados en Testnet en [`docs/testnet.md`](testnet.md) |
-| Página de transparencia con el saldo y los movimientos enlazados a Stellar Expert | [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) ([`Transparencia.tsx`](../frontend/src/pantallas/Transparencia.tsx)): saldo, totales, recibos en circulación y cada movimiento con su link "Ver" | Abrirla sin conectar nada; cada fila abre la transacción en Stellar Expert |
+| Un test en el que alguien sin permiso intenta mover fondos y falla | [`un_intruso_no_puede_mover_la_garantia`](../contracts/garantia/src/test.rs#L775), [`un_intruso_no_puede_sacar_usdc_del_contrato_por_el_token`](../contracts/garantia/src/test.rs#L806), [`un_intruso_no_puede_usar_el_approve_del_inquilino`](../contracts/garantia/src/test.rs#L817) y [`nadie_acuna_recibos_por_fuera_del_contrato`](../contracts/garantia/src/test.rs#L836) | `bash scripts/contratos.sh test`; además, tres intentos rechazados en Testnet en [`docs/testnet.md`](testnet.md) |
+| Página de transparencia con el saldo y los movimientos enlazados a Stellar Expert | [Transparencia](https://jfacundoayala.github.io/depovuelve/#/transparencia) ([`Transparencia.tsx`](../frontend/src/pantallas/Transparencia.tsx)): saldo, totales, recibos en circulación y cada movimiento con su enlace "Ver" | Abrirla sin conectar nada; cada fila abre la transacción en Stellar Expert |
 | El contrato en Testnet y el frontend en el repositorio | [Contrato en Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH) y [`frontend/`](../frontend/) | La web publicada lee ese contrato |
 | README con el problema, para quién es y por qué el dinero se mueve así | Arriba: "El problema" y "Para quién es"; abajo: "Por qué blockchain" | — |
 
 <p align="center"><img src="img/transparencia.png" alt="Página de Transparencia con el saldo, los totales y los movimientos" width="720" /></p>
 
-## Links
+## Enlaces
 
 | | |
 | :-- | :-- |
@@ -90,6 +90,8 @@ flowchart LR
 
 Lecturas sin firmar: `config`, `obtener`, `acuerdo`, `valor_actual`, `cantidad`, `totales`, `retirable` e `historial`, que muestra las garantías cerradas de cada inquilino e inmobiliaria.
 
+> Desde el 22/12/2026 el código del repo tiene arreglos que todavía no están desplegados: los contratos en Testnet siguen siendo los de la v3.0.0. El detalle está en la [auditoría, sección 14](auditoria.md#14-tercera-auditoría-22122026).
+
 **Resultados:** cuatro casos reales en Testnet, el 21/12/2026: 2.500 USDC depositados, 330 pagados a propietarios (150 por acta, 100 por laudo y 80 por acuerdo) y el resto devuelto a inquilinos, con el 1 % que rindió el vault en los tres que eligieron invertir. El caso 3 eligió que no: se repartieron los mismos 400 que entraron, sin ganar ni perder. El caso 4 terminó antes de lo pactado: la inmobiliaria rechazó una primera fecha y las dos partes firmaron la segunda. Los intentos sin permiso contra la red fueron rechazados. Queda abierta una garantía de 500 USDC, para ver plata guardada en Transparencia. 108 tests de contrato en verde. La revisión de seguridad y de la web está en [`docs/auditoria.md`](auditoria.md).
 
 ## Por qué blockchain
@@ -98,7 +100,7 @@ Lecturas sin firmar: `config`, `obtener`, `acuerdo`, `valor_actual`, `cantidad`,
 | :-- | :-- |
 | ¿Quién desconfía de quién? | El inquilino desconfía de que vuelva su depósito. El propietario desconfía de poder cobrar un daño real. La inmobiliaria no quiere quedar en el medio custodiando plata ajena |
 | ¿Qué evento dispara algo on-chain? | El depósito, un reclamo con prueba, el vencimiento de un plazo, un acuerdo firmado por los dos, el acta del conciliador o el laudo del árbitro |
-| ¿Qué pasa si alguien miente o no cumple? | Un reclamo sin prueba no existe, y nadie puede llevarse más de lo reclamado. Si la inmobiliaria calla, vuelve el 100 %. Si el inquilino calla, el reclamo queda firme. Si el árbitro no decide, todo vuelve al inquilino |
+| ¿Qué pasa si alguien miente o no cumple? | Todo reclamo lleva la huella de una prueba; si vale, lo decide un tercero. Nadie puede llevarse más de lo reclamado. Si la inmobiliaria calla, vuelve el 100 %. Si el inquilino calla, el reclamo queda firme. Si el árbitro no decide, todo vuelve al inquilino |
 | ¿Quién paga o cobra, y cuánto? | El inquilino deposita el monto pactado y nunca paga la tarifa. La inmobiliaria paga una tarifa fija (30 USDC en Testnet). El propietario cobra solo lo reconocido por aceptación, acuerdo, acta o laudo |
 
 Sin la cadena, el depósito sigue en manos de una de las partes o de un tercero con sus propias reglas. Con el contrato, nadie tiene la llave, las reglas son públicas y cada estado tiene una salida por defecto: nadie puede trabar la plata quedándose callado.
@@ -108,7 +110,7 @@ Sin la cadena, el depósito sigue en manos de una de las partes o de un tercero 
 Contratos, con Docker (en Windows, Control de aplicaciones puede bloquear `cargo test` nativo):
 
 ```bash
-bash scripts/contratos.sh test     # compila los wasm y corre los 108 tests
+bash scripts/contratos.sh test     # compila los wasm y corre los 113 tests
 bash scripts/contratos.sh build    # deja los wasm optimizados en wasm/
 ```
 
@@ -146,7 +148,7 @@ Friendbot, agrega la línea de confianza de USDC y enlaza el [faucet de Circle](
 ## Estructura
 
 ```
-contracts/garantia       contrato de garantías y sus 55 tests
+contracts/garantia       contrato de garantías y sus 60 tests
 contracts/recibo         token recibo rDEPO (SEP-41, no transferible) y su test
 contracts/vault          vault con shares y accrue, y sus 13 tests
 contracts/inversor       invierte en el vault y lee la posición, y sus 7 tests
