@@ -22,24 +22,31 @@ export function textoHistorial(h: Historial): string {
   return `${partes.join(" · ")} · ${disputas}.`;
 }
 
+type Props = {
+  cuenta: string;
+  titulo: string;
+  /** Cambia después de cada transacción, para volver a leerlo. */
+  version?: number;
+};
+
 /** Historial público de una cuenta, leído del contrato. Sin datos personales. */
-export function HistorialDe({ cuenta, titulo }: { cuenta: string; titulo: string }) {
-  const [h, setH] = useState<Historial>();
+export function HistorialDe({ cuenta, titulo, version }: Props) {
+  const [leido, setLeido] = useState<{ cuenta: string; h: Historial }>();
   useEffect(() => {
     let vivo = true;
-    setH(undefined);
     lectura
       .historial(cuenta)
-      .then((x) => vivo && setH(x))
+      .then((h) => vivo && setLeido({ cuenta, h }))
       .catch(() => undefined);
     return () => {
       vivo = false;
     };
-  }, [cuenta]);
-  if (!h) return null;
+  }, [cuenta, version]);
+  // Mientras se vuelve a leer queda el anterior, si es de la misma cuenta.
+  if (leido?.cuenta !== cuenta) return null;
   return (
     <small className="historial">
-      <strong>{titulo}:</strong> {textoHistorial(h)}
+      <strong>{titulo}:</strong> {textoHistorial(leido.h)}
     </small>
   );
 }
