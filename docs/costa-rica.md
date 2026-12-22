@@ -7,7 +7,7 @@ texto presentado del expediente 25.288. No reemplaza a un abogado.
 ## 1. El problema en una frase
 
 En Costa Rica el depósito de garantía del alquiler queda en manos del propietario, la ley no dice
-en qué plazo se devuelve ni qué se puede descontar, y reclamarlo cuesta más que el depósito.
+en qué plazo se devuelve ni qué se puede descontar, y reclamarlo puede costar más que el depósito.
 
 ## 2. Qué dice la ley
 
@@ -27,7 +27,7 @@ en qué plazo se devuelve ni qué se puede descontar, y reclamarlo cuesta más q
 
 - **374.709 viviendas alquiladas en 2026**, casi el **19,3 %** del parque habitacional, donde
   viven **más de un millón de personas** ([CRHoy, 29/10/2026](https://crhoy.com/economia/viviendas-pagadas-y-en-alquiler-aumentaron-en-costa-rica-en-2026/), con datos de la ENAHO).
-  Crecieron en 12.812 en un año.
+  El aumento en un año, 12.812, está **sin verificar**.
 - Extranjeros: nómadas digitales con visa de la Ley 10008 (589 aprobadas en 2022–2024 según
   [Delfino](https://delfino.cr/2025/11/en-el-2024-disminuyo-en-un-50-las-visas-aprobadas-de-extranjeros-como-nomadas-digitales);
   949 hasta septiembre de 2024 según [El Financiero](https://www.elfinancierocr.com/economia-y-politica/costa-rica-ha-dado-949-visas-a-nomadas-digitales/F6Q3WQ2MIFHNLFRSKBWUEBPLOU/story);
@@ -62,8 +62,8 @@ No encontramos una conciliación previa obligatoria por ley: es optativa.
 | Caushun (Nigeria, Stellar + Trustless Work) | Depósito en USDC en un escrow, con fotos y mediación | Pensado para Nigeria |
 | Deposhield, RentVault (prototipos en Soroban) | Depósito en escrow con arbitraje | Genéricos, en Testnet, sin reglas de ningún país |
 
-**El hueco:** en Costa Rica no hay nadie que custodie depósitos de alquiler. Y ninguno de los
-proyectos en Stellar sigue la ley ni las instituciones costarricenses.
+**El hueco:** no encontramos un servicio pensado para la vivienda de la Ley 7527. Trustless Work y
+SafeTrust, los dos de Costa Rica, están cerca: ver la [competencia](competencia.md#1-quién-más-guarda-depósitos-en-stellar).
 
 ## 6. Cripto en Costa Rica
 
