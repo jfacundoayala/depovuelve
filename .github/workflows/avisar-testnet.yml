@@ -44,6 +44,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ETIQUETA: ${{ inputs.etiqueta }}
           PAQUETE: ${{ matrix.paquete }}
+          TRABAJO: ${{ inputs.trabajo }}
           RUN: ${{ inputs.run }}
         run: |
           RELEASE=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
@@ -58,9 +59,9 @@ jobs:
           COMMIT=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
           JSON=$(jq -n \
             --arg repository "${{ github.server_url }}/${{ github.repository }}" \
-            --arg commitHash "$COMMIT" --arg jobId "${{ inputs.trabajo }}" --arg runId "$RUN" \
+            --arg commitHash "$COMMIT" --arg jobId "$TRABAJO" --arg runId "$RUN" \
             --arg contractHash "$HASH" --arg packageName "$PAQUETE" \
             '{repository:$repository, commitHash:$commitHash, jobId:$jobId, runId:$runId, contractHash:$contractHash, packageName:$packageName}')
           echo "$JSON"
-          curl -sS -X POST "https://api.stellar.expert/explorer/testnet/contract-validation/match" \
+          curl -sS --fail-with-body -X POST "https://api.stellar.expert/explorer/testnet/contract-validation/match" \
             -H "Content-Type: application/json" -d "$JSON" --max-time 30
