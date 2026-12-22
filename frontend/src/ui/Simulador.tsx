@@ -1,4 +1,4 @@
-import { simular, type MesSimulado } from "../dominio/simulador";
+import { enMeses, simular, type MesSimulado } from "../dominio/simulador";
 import { centavos } from "../dominio/vault";
 import { usdc } from "../stellar";
 
@@ -23,13 +23,13 @@ export function Simulador({ serie, mes, alMes, porcentaje, alPorcentaje }: Props
           <span className="flex justify-between gap-3">
             Meses que pasaron <output>{mes}</output>
           </span>
-          <input type="range" min={0} max={MESES} value={mes} onChange={(e) => alMes(Number(e.target.value))} />
+          <input type="range" min={0} max={MESES} value={mes} aria-valuetext={enMeses(mes)} onChange={(e) => alMes(Number(e.target.value))} />
         </label>
         <label>
           <span className="flex justify-between gap-3">
             Lo que rinde por año <output>{porcentaje} %</output>
           </span>
-          <input type="range" min={1} max={10} value={porcentaje} onChange={(e) => alPorcentaje(Number(e.target.value))} />
+          <input type="range" min={1} max={10} value={porcentaje} aria-valuetext={`${porcentaje} % por año`} onChange={(e) => alPorcentaje(Number(e.target.value))} />
         </label>
         <dl className="border-t border-linea pt-5 text-base!">
           <dt>Tus shares (no cambian)</dt>
