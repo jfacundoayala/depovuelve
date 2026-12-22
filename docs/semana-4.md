@@ -71,7 +71,7 @@ de [`docs/testnet.md`](testnet.md), con cada transacción.
    Mientras dura el alquiler, las dos partes pueden cambiar la fecha de fin con sus dos firmas (`proponer_fin` y `aceptar_fin`): antes, como salida anticipada, o después, como prórroga. Una propuesta se da de baja con `cancelar_fin`: la retira quien la hizo o la rechaza la otra parte.
 4. **Reclamar o devolver.** Después del fin, `reclamar` pide de 1 a 10 rubros (renta, servicios, daños o limpieza), cada uno con la huella SHA-256 de su prueba, y lo no reclamado vuelve en el acto. Si nadie reclama a tiempo, cualquiera ejecuta `devolver_sin_reclamo` y vuelve el 100 %.
 5. **Responder.** El inquilino llama a `aceptar_reclamo` o a `disputar`. Si calla, cualquiera ejecuta `ejecutar_reclamo_firme`. En cualquier momento de la disputa, `proponer_acuerdo` y `aceptar_acuerdo` cierran con un reparto firmado por las dos partes. Una propuesta vale solo en la etapa en que se hizo: al pasar a conciliación, al árbitro o al cerrar, se borra.
-6. **Conciliación y árbitro** (Ley 7727). El conciliador registra el acta con `registrar_acta` o certifica que no hubo acuerdo con `sin_acuerdo`; si vence la conciliación, `pasar_a_arbitraje`, y el plazo del árbitro corre desde ese vencimiento aunque nadie mueva la garantía a tiempo. El árbitro reparte entre 0 y lo reclamado con `laudar`. Si no decide a tiempo, `liquidar_sin_laudo` devuelve todo al inquilino. Desde el fin, los plazos no pueden sumar más de un año, el de prescripción (art. 120, Ley 7527). En el código, el conciliador se llama `mediador`.
+6. **Conciliación y árbitro** (Ley 7727). El conciliador registra el acta con `registrar_acta` o certifica que no hubo acuerdo con `sin_acuerdo`; si vence la conciliación, `pasar_a_arbitraje`, y el plazo del árbitro corre desde ese vencimiento aunque nadie mueva la garantía a tiempo; si el caso le llega tarde, igual tiene 7 días desde que le llega (o su plazo entero, si es más corto). El árbitro reparte entre 0 y lo reclamado con `laudar`. Si no decide a tiempo, `liquidar_sin_laudo` devuelve todo al inquilino. Desde el fin, los plazos no pueden sumar más de un año, el de prescripción (art. 120, Ley 7527). En el código, el conciliador se llama `mediador`.
 7. **Cobrar lo retenido.** Un pago que no pudo entrar (por ejemplo, sin línea de confianza de USDC) queda a nombre de su dueño y sale con `retirar`, cuando su cuenta vuelve a aceptar USDC. Una cuenta congelada por el emisor solo cobra en ella misma.
 
 ```mermaid
@@ -110,7 +110,7 @@ Sin la cadena, el depósito sigue en manos de una de las partes o de un tercero 
 Contratos, con Docker (en Windows, Control de aplicaciones puede bloquear `cargo test` nativo):
 
 ```bash
-bash scripts/contratos.sh test     # compila los wasm y corre los 113 tests
+bash scripts/contratos.sh test     # compila los wasm y corre los 136 tests
 bash scripts/contratos.sh build    # deja los wasm optimizados en wasm/
 ```
 
@@ -149,11 +149,11 @@ Friendbot, agrega la línea de confianza de USDC y enlaza el [faucet de Circle](
 
 ```
 contracts/garantia       contrato de garantías y sus 60 tests
-contracts/recibo         token recibo rDEPO (SEP-41, no transferible) y su test
-contracts/vault          vault con shares y accrue, y sus 13 tests
-contracts/inversor       invierte en el vault y lee la posición, y sus 7 tests
-contracts/vault-blend    vault que presta en Blend, y sus 22 tests
-contracts/puente         invierte los depósitos en el vault, y sus 8 tests
+contracts/recibo         token recibo rDEPO (SEP-41, no transferible) y sus 8 tests
+contracts/vault          vault con shares y accrue, y sus 17 tests
+contracts/inversor       invierte en el vault y lee la posición, y sus 10 tests
+contracts/vault-blend    vault que presta en Blend, y sus 27 tests
+contracts/puente         invierte los depósitos en el vault, y sus 12 tests
 contracts/boveda-prueba  bóveda de rendimiento simulada, solo para tests, y sus 2 tests
 frontend/                web (React, Vite, Stellar Wallets Kit) con la sección Transparencia
 scripts/                 Docker, despliegue y casos en Testnet
