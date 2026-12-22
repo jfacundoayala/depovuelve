@@ -37,6 +37,9 @@ export function aUnidad(texto: string): bigint | null {
 /** Un número común (días, minutos), leído con las mismas reglas que un monto. */
 export const aNumero = (texto: string): number => Number(leerNumero(texto) ?? NaN);
 
+/** 0,05 → "5,00 %". */
+export const porciento = (n: number) => `${(n * 100).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
+
 export const corta = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 export function duracion(segundos: number): string {
