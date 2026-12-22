@@ -4,8 +4,8 @@ use super::*;
 use garantia_boveda_prueba::{BovedaPrueba, BovedaPruebaClient};
 use soroban_sdk::{
     testutils::{
-        storage::Instance as _, Address as _, Events, IssuerFlags, Ledger, MockAuth,
-        MockAuthInvoke, StellarAssetContract,
+        storage::{Instance as _, Persistent as _},
+        Address as _, Events, IssuerFlags, Ledger, MockAuth, MockAuthInvoke, StellarAssetContract,
     },
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, IntoVal, Val, Vec,
@@ -588,6 +588,50 @@ fn si_la_boveda_pierde_la_perdida_es_del_inquilino_y_el_propietario_cobra_primer
     let _ = &t.banco;
 }
 
+/// Con reclamo parcial la regla es la misma: lo reclamado se cubre primero y
+/// la pérdida sale de la parte del inquilino.
+#[test]
+fn si_la_boveda_pierde_el_reclamo_parcial_tambien_cobra_primero() {
+    let t = armar(true);
+    let b = t.boveda.as_ref().unwrap();
+    let id = activa(&t);
+    b.perder(&(1_250 * USDC));
+    ir_a(&t, FIN);
+    t.c.reclamar(&id, &danos(&t, 1_000 * USDC, 2));
+    // Quedaban 1.250: 1.000 siguen guardados y al inquilino le vuelven 250.
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + 250 * USDC);
+    assert_eq!(t.c.valor_actual(&id), 1_000 * USDC);
+    cuadra(&t);
+    t.c.aceptar_reclamo(&id);
+    assert_eq!(t.usdc.balance(&t.propietario), 1_000 * USDC);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + 250 * USDC);
+    assert_eq!(t.c.obtener(&id).rendimiento, -1_250 * USDC);
+    let tot = t.c.totales();
+    assert_eq!((tot.en_guarda, tot.invertido), (0, 0));
+    cuadra(&t);
+}
+
+/// Si lo que queda no alcanza ni para lo reclamado, al inquilino no le vuelve
+/// nada al reclamar y el propietario cobra todo lo que hay.
+#[test]
+fn si_la_boveda_pierde_mas_que_lo_no_reclamado_el_inquilino_no_cobra() {
+    let t = armar(true);
+    let b = t.boveda.as_ref().unwrap();
+    let id = activa(&t);
+    b.perder(&(2_000 * USDC));
+    ir_a(&t, FIN);
+    t.c.reclamar(&id, &danos(&t, 1_000 * USDC, 2));
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO);
+    cuadra(&t);
+    // Si el inquilino gana la disputa, lo que quedó es suyo.
+    t.c.disputar(&id);
+    t.c.registrar_acta(&id, &0, &h(&t.env, 5));
+    assert_eq!(t.usdc.balance(&t.propietario), 0);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO + 500 * USDC);
+    assert_eq!(t.c.obtener(&id).rendimiento, -2_000 * USDC);
+    cuadra(&t);
+}
+
 /// Una bóveda con cuotas caras: el banco deposita 1 unidad y la bóveda rinde
 /// hasta que cada cuota vale medio depósito. La garantía recibe solo 2 cuotas.
 fn activa_con_cuotas_caras(t: &T) -> u64 {
@@ -1069,11 +1113,11 @@ fn el_plazo_del_arbitraje_corre_desde_que_vence_la_mediacion() {
     let t = setup();
     let id = reclamada(&t, 600 * USDC);
     t.c.disputar(&id);
-    // Nadie mueve la garantía hasta 40 días después de vencer la mediación.
-    ir_a(&t, FIN + 70 * DIA);
+    // Pasa 10 días tarde: esos días ya corrieron del plazo del árbitro.
+    ir_a(&t, FIN + 40 * DIA);
     t.c.pasar_a_arbitraje(&id);
     assert_eq!(t.c.obtener(&id).arbitraje_en, FIN + 30 * DIA);
-    // El plazo del árbitro (30 días) ya venció: todo vuelve al inquilino.
+    ir_a(&t, FIN + 60 * DIA);
     assert_eq!(
         t.c.try_laudar(&id, &USDC, &h(&t.env, 9)),
         Err(Ok(Error::FueraDePlazo))
@@ -1081,6 +1125,46 @@ fn el_plazo_del_arbitraje_corre_desde_que_vence_la_mediacion() {
     t.c.liquidar_sin_laudo(&id);
     assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
     cuadra(&t);
+}
+
+/// Demorar el pase al arbitraje no deja al propietario sin laudo: el árbitro
+/// tiene siempre una ventana desde que le llega el caso.
+#[test]
+fn aunque_pase_tarde_el_arbitro_tiene_su_ventana() {
+    for por_mediador in [true, false] {
+        let t = setup();
+        let id = reclamada(&t, 600 * USDC);
+        t.c.disputar(&id);
+        // 40 días después de vencer la mediación: el plazo de 30 ya habría pasado.
+        let tarde = FIN + 70 * DIA;
+        ir_a(&t, tarde);
+        if por_mediador {
+            t.c.sin_acuerdo(&id, &h(&t.env, 8));
+        } else {
+            t.c.pasar_a_arbitraje(&id);
+        }
+        assert_eq!(
+            t.c.try_liquidar_sin_laudo(&id),
+            Err(Ok(Error::TodaviaEnPlazo))
+        );
+        ir_a(&t, tarde + VENTANA_ARBITRO - 1);
+        t.c.laudar(&id, &(400 * USDC), &h(&t.env, 9));
+        assert_eq!(t.usdc.balance(&t.propietario), 400 * USDC);
+        cuadra(&t);
+    }
+    // Pasada la ventana sin laudo, todo vuelve al inquilino, como siempre.
+    let t = setup();
+    let id = reclamada(&t, 600 * USDC);
+    t.c.disputar(&id);
+    ir_a(&t, FIN + 70 * DIA);
+    t.c.pasar_a_arbitraje(&id);
+    ir_a(&t, FIN + 70 * DIA + VENTANA_ARBITRO);
+    assert_eq!(
+        t.c.try_laudar(&id, &USDC, &h(&t.env, 9)),
+        Err(Ok(Error::FueraDePlazo))
+    );
+    t.c.liquidar_sin_laudo(&id);
+    assert_eq!(t.usdc.balance(&t.inquilino), MONTO * 2);
 }
 
 #[test]
@@ -1100,6 +1184,52 @@ fn cada_cambio_de_estado_renueva_la_instancia() {
     // Disputar no mueve plata ni totales, pero igual renueva la configuración.
     t.c.disputar(&id);
     assert_eq!(ttl(), t.env.storage().max_ttl());
+}
+
+/// En un alquiler de años nadie toca la garantía: cualquiera la puede renovar.
+#[test]
+fn cualquiera_renueva_una_garantia_para_que_no_se_archive() {
+    let t = setup();
+    let id = activa(&t);
+    let key = DataKey::Garantia(id);
+    let ttl = || {
+        t.env
+            .as_contract(&t.c.address, || t.env.storage().persistent().get_ttl(&key))
+    };
+    let resto = ttl();
+    t.env
+        .ledger()
+        .with_mut(|l| l.sequence_number += resto - 100);
+    assert_eq!(ttl(), 100);
+    // Sin ninguna firma.
+    t.env.set_auths(&[]);
+    t.c.extender(&id);
+    assert_eq!(ttl(), t.env.storage().max_ttl());
+    assert_eq!(t.c.try_extender(&(id + 1)), Err(Ok(Error::NoExiste)));
+}
+
+#[test]
+fn un_reclamo_no_lleva_mas_rubros_que_el_tope() {
+    let t = setup();
+    let id = activa(&t);
+    ir_a(&t, FIN);
+    let rubros = |n: u32| {
+        let mut v = Vec::new(&t.env);
+        for i in 0..n {
+            v.push_back(Rubro {
+                concepto: Concepto::Danos,
+                monto: USDC,
+                prueba: h(&t.env, 10 + i as u8),
+            });
+        }
+        v
+    };
+    assert_eq!(
+        t.c.try_reclamar(&id, &rubros(MAX_RUBROS + 1)),
+        Err(Ok(Error::RubrosInvalidos))
+    );
+    t.c.reclamar(&id, &rubros(MAX_RUBROS));
+    assert_eq!(t.c.obtener(&id).reclamado, MAX_RUBROS as i128 * USDC);
 }
 
 // ------------------------------------- salida anticipada y prórroga
