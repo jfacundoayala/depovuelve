@@ -10,8 +10,8 @@ alguien quiere pagar por esto, y cuánto.
 ## 1. Qué vendemos
 
 A la inmobiliaria le vendemos **un depósito que no tiene que guardar ni defender**. El depósito
-queda en un contrato de Stellar, en USDC, con reglas de devolución que firmaron las dos partes y
-que se cumplen solas. Cada movimiento es público.
+queda en un contrato de Stellar, en USDC, con reglas de devolución que firmaron la inmobiliaria y el
+inquilino, y que cualquiera puede ejecutar al vencer el plazo. Cada movimiento es público.
 
 Nosotros nunca tenemos la plata ni las claves. El contrato no tiene administrador. Eso no alcanza para decir que la
 ley de activos virtuales no nos toca: cobramos una tarifa y operamos la web. Ver [costa-rica.md](costa-rica.md#6-cripto-en-costa-rica).
@@ -21,8 +21,8 @@ ley de activos virtuales no nos toca: cobramos una tarifa y operamos la web. Ver
 | Parte | Qué pone | Qué gana |
 | :-- | :-- | :-- |
 | **Inmobiliaria** (paga) | La garantía en cada contrato que administra, y la tarifa | No custodia efectivo **[S: no sabemos si hoy lo guarda ella o el propietario]**. Cierres de contrato con menos peleas. Un diferencial para captar propietarios e inquilinos |
-| **Inquilino** | El depósito de siempre, en USDC | Ve su plata en todo momento (recibo en su wallet). Sin reclamo a tiempo vuelve el 100 %. Nunca paga la tarifa |
-| **Propietario** | Las reglas, firmadas al inicio | El depósito existe y está bloqueado desde el primer día. Si el inquilino acepta el reclamo o no responde, cobra sin juicio |
+| **Inquilino** | El depósito de siempre, en USDC | Ve su plata en todo momento (recibo en su billetera). Sin reclamo a tiempo vuelve el 100 %. Nunca paga la tarifa |
+| **Propietario** | La cuenta donde cobra, que la inmobiliaria carga al crear. No firma en el contrato, salvo que alquile directo | El depósito existe y está bloqueado desde el primer día. Si el inquilino acepta el reclamo o no responde, cobra sin juicio |
 | **Mediador y árbitro** | Su intervención, solo si hay disputa | Casos ordenados, con la huella de cada prueba, y una forma de ejecutar el acuerdo o el laudo en el acto |
 
 ## 3. Cliente ideal
@@ -54,7 +54,7 @@ Después: alquileres de temporada en dólares y propietarios que alquilan direct
 
 Los precios de esta sección son cuentas; los gastos y los porcentajes de mercado son supuestos nuestros **[S]**.
 
-**Qué deja una garantía.** Si los USD 30 incluyen el IVA del 13 %, quedan USD 26,55. En un contrato de tres años son
+**Qué deja una garantía.** Si los USD 30 incluyen un IVA del 13 % **[S]**, quedan USD 26,55. En un contrato de tres años son
 unos **USD 8,85 por año**.
 
 **Cuántas hacen falta para no perder:**
@@ -74,7 +74,7 @@ todavía no existe, pesa más que la tarifa.
 
 **Gastos que todavía no están cotizados:** abogado, inscripción ante la SUGEF si corresponde, auditoría externa, control de
 identidad, soporte, conseguir clientes, la renta de almacenamiento y quien ejecute los vencimientos. La comisión de
-la red es despreciable. Quien entra y sale de colones paga dos cruces y la diferencia de cambio.
+la red tampoco la medimos. Quien entra y sale de colones paga dos cruces y la diferencia de cambio.
 
 **Contra la alternativa.** [Trustless Work cobra 0,3 %](https://www.trustlesswork.com/pricing) por liberación: USD 3 en un
 depósito de 1.000, contra nuestros 30. Los USD 30 solo se justifican por el servicio, no por el contrato.
@@ -102,9 +102,9 @@ resolver desacuerdos con un cobro que se repita.
 | :-- | :-- |
 | Fondos reales | Auditoría externa y período de prueba con montos chicos antes de mainnet |
 | Regulación | Dictamen de un abogado de Costa Rica antes de mainnet. Nada de admin ni de claves nuestras |
-| Moneda | USDC de Circle, el mismo en Testnet y en mainnet |
+| Moneda | USDC de Circle. El de Testnet es de prueba y no tiene valor; en mainnet sería el real |
 | Entrada y salida de dólares | Rampas que lleven dólares bancarios a USDC en Stellar **[S: relevar opciones y comisiones en Costa Rica]** |
-| Facilidad de uso | Wallets con passkeys y avisos de cada vencimiento |
+| Facilidad de uso | Billeteras con passkeys y avisos de cada vencimiento |
 | Rendimiento | Opcional por garantía, a elección de las partes y avisando el riesgo. Con interés real, recién en mainnet |
 
 ## 8. Qué tenemos que validar primero
