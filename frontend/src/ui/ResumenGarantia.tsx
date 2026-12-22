@@ -62,7 +62,7 @@ export function ResumenGarantia({ monto, tc, rinde, plazos }: Props) {
         <Paso que="Arbitraje" cuanto={plazos.arbitraje} condicional />
       </ol>
       <p className="mt-3 text-[0.86rem] text-niebla">
-        Los de punto hueco corren solo si hay reclamo.
+        Los de punto hueco corren solo si hay reclamo. Si el caso llega tarde al árbitro, igual tiene 7 días para decidir.
       </p>
       <p className="mt-4 flex items-baseline justify-between gap-4 border-t border-white/15 pt-3.5 font-semibold">
         <span>Total, como máximo</span>
