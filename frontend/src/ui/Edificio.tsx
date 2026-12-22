@@ -1,10 +1,10 @@
-// El edificio de DepoVuelve. Tiene 12 pisos: en Rendimiento cada uno es un mes,
-// y se encienden sus ventanas cuando el vault rinde. Los colores están en estilos.css.
+// El edificio de DepoVuelve. Tiene 12 pisos: en el ejemplo de la portada cada uno
+// es un mes; con una cuenta conectada, un accrue. Los colores están en estilos.css.
 
-export const MESES = 12;
+export const PISOS = 12;
 
-/** Cuántos pisos van encendidos: al cumplir el año el edificio queda entero y después vuelve a empezar. */
-export const encendidos = (accrues: number) => (accrues === 0 ? 0 : ((accrues - 1) % MESES) + 1);
+/** Cuántos pisos van encendidos: con 12 el edificio queda entero y después vuelve a empezar. */
+export const encendidos = (veces: number) => (veces === 0 ? 0 : ((veces - 1) % PISOS) + 1);
 
 const PISO = 40;
 const BASE = 560;
@@ -55,16 +55,16 @@ function Arbol({ x, r }: { x: number; r: number }) {
 }
 
 type Props = {
-  /** Cuántos accrues hubo. Sin este dato, el edificio se ve entero. */
-  meses?: number;
+  /** Cuántas veces se encendió un piso (meses o accrues). Sin este dato, el edificio se ve entero. */
+  veces?: number;
   noche?: boolean;
   /** Un departamento pintado con el color de la marca: piso (desde 0) y ventana. */
   marcado?: { piso: number; ventana: number };
   titulo?: string;
 } & React.SVGProps<SVGSVGElement>;
 
-export function Edificio({ meses = MESES, noche = false, marcado, titulo, className = "", ...svg }: Props) {
-  const n = encendidos(meses);
+export function Edificio({ veces = PISOS, noche = false, marcado, titulo, className = "", ...svg }: Props) {
+  const n = encendidos(veces);
   return (
     <svg
       viewBox="0 0 440 616"
@@ -86,7 +86,7 @@ export function Edificio({ meses = MESES, noche = false, marcado, titulo, classN
       <path className="e-frente" d="M70 80h240v532H70z" />
       <path className="e-losa" d="M64 72h304v8H64z" />
 
-      {Array.from({ length: MESES }, (_, f) => {
+      {Array.from({ length: PISOS }, (_, f) => {
         const y = BASE - (f + 1) * PISO;
         const prendido = f < n;
         return (
