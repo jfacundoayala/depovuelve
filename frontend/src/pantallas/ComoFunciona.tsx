@@ -1,16 +1,20 @@
 import { Check, Plus } from "lucide-react";
 import { Edificio } from "../ui/Edificio";
+import { EscenaPaso } from "../ui/EscenaPaso";
 
 const PASOS = [
   {
+    cuando: "Al firmar",
     titulo: "Depositás",
     texto: "El inquilino deja el depósito en el contrato, en USDC. Ni el propietario ni la inmobiliaria lo pueden mover.",
   },
   {
+    cuando: "Mientras alquilás",
     titulo: "Vivís tranquilo",
     texto: "Para descontar algo hay que reclamarlo por rubro y con su prueba. Lo que no se reclama vuelve en el acto.",
   },
   {
+    cuando: "Al entregar la llave",
     titulo: "Te vuelve",
     texto: "Si nadie reclama en el plazo que firmaron, por ejemplo 15 días, cualquiera puede ejecutar la devolución completa al inquilino.",
   },
@@ -97,11 +101,22 @@ export function ComoFunciona({ alProbar }: { alProbar?: () => void }) {
 
       <section className="franja">
         <h2>Del primer día al último</h2>
-        <ol className="mt-9 grid gap-x-12 gap-y-9 md:grid-cols-3">
-          {PASOS.map((p) => (
-            <li key={p.titulo}>
-              <h3 className="text-[1.45rem]">{p.titulo}</h3>
-              <p className="mt-2 text-suave">{p.texto}</p>
+        {/* La línea une los tres momentos: horizontal en pantalla grande, vertical en celular. */}
+        <ol className="mt-8 grid md:mt-10 md:grid-cols-3 md:gap-x-8">
+          {PASOS.map((p, i) => (
+            <li key={p.titulo} className="relative pb-11 pl-8 last:pb-0 md:pb-0 md:pl-0">
+              <EscenaPaso paso={i as 0 | 1 | 2} />
+              <span
+                className={`absolute bg-petroleo max-md:top-3 max-md:left-[0.4375rem] max-md:w-0.5 md:hidden ${i === PASOS.length - 1 ? "max-md:h-0" : "max-md:-bottom-3"}`}
+                aria-hidden
+              />
+              <p className="mt-5 font-semibold text-petroleo md:mt-6 md:flex md:items-center md:gap-3">
+                <i className="size-4 flex-none rounded-full border-[3px] border-petroleo bg-fondo max-md:absolute max-md:top-0 max-md:left-0" aria-hidden />
+                <span className="whitespace-nowrap">{p.cuando}</span>
+                {i < PASOS.length - 1 && <i className="h-0.5 flex-1 bg-petroleo max-md:hidden md:-mr-[1.25rem]" aria-hidden />}
+              </p>
+              <h3 className="mt-2 text-[1.6rem]! md:mt-3">{p.titulo}</h3>
+              <p className="mt-2 max-w-[40ch] text-suave">{p.texto}</p>
             </li>
           ))}
         </ol>
