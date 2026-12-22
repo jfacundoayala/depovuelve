@@ -45,22 +45,22 @@ La segunda la encontramos en nuestra propia revisión, antes de desplegar. Con 5
 
 ## 4. APY: de dónde sale el número
 
-El APY cuenta el interés sobre el interés. Tomamos cada `accrue` como un mes y repetimos el ritmo promedio doce meses:
+El APY cuenta el interés sobre el interés. Contamos cada `accrue` como un año y sacamos el ritmo promedio:
 
 ```
-APY = precio ^ (12 / cantidad de accrues) - 1
+APY = precio ^ (1 / cantidad de accrues) - 1
 ```
 
 | Accrues | Precio | Cuenta | APY |
 | :-- | --: | :-- | --: |
-| `accrue(5)` | 1,05 | 1,05^12 - 1 | 79,59 % |
-| `accrue(5)` y `accrue(1)` | 1,0605 | 1,0605^6 - 1 | 42,25 % |
+| `accrue(5)` | 1,05 | 1,05 - 1 | 5,00 % |
+| `accrue(5)` y `accrue(1)` | 1,0605 | 1,0605^(1/2) - 1 | 2,98 % |
 
-Sumar doce veces 5 % daría 60 %: eso es el interés simple (APR). La diferencia es el interés compuesto. Un 79,59 % anual no es un rendimiento realista: sale de simular un 5 % por mes.
+Hasta el 22/12/2026 contábamos cada `accrue` como un mes. Un 5 % por mes, con interés compuesto, es `1,05^12 - 1 = 79,59 %` por año: la cuenta estaba bien, pero nadie paga eso de forma segura. El contrato no sabe de meses ni de años, solo aplica el porcentaje, así que el cambio es de la web y no del vault. El 5 % sigue siendo un ejemplo, no un rendimiento observado.
 
 De dónde sale la plata importa más que el número. En el vault de la tarea **el interés lo pone el admin de su bolsillo**: no lo generan los depósitos. Y `accrue` paga un porcentaje sobre todo lo que hay en ese momento, así que quien deposita justo antes y retira después se lleva ese período entero sin haber esperado. En una simulación no molesta. Con plata real, el interés tiene que correr con el tiempo, como en Blend.
 
-El 10,62 % que medimos en Blend es otra cuenta: interés **simple**, extrapolado de dos lecturas separadas por 45 segundos en la red de prueba. No se puede comparar con el 79,59 % ni dice cuánto rendiría en la red principal.
+El 10,62 % que medimos en Blend es otra cuenta: interés **simple**, extrapolado de dos lecturas separadas por 45 segundos en la red de prueba. No se puede comparar con el 5 % del ejemplo ni dice cuánto rendiría en la red principal.
 
 ## 5. Composabilidad: contratos que usan contratos
 
