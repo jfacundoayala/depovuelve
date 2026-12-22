@@ -13,7 +13,7 @@ type Props = { yo?: string; version: number; alCambiar: () => void; alProbar?: (
 type Mio = { de: string; posicion: Posicion; saldo: bigint };
 
 /** Lo que se compra de una vez para probar: el USDC de Blend es escaso en el DEX. */
-const COMPRA = "10";
+const COMPRA = "5";
 const CADA_MS = 15_000;
 
 const enXlm = (n: number) => Math.round(n).toLocaleString("es-AR");
