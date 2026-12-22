@@ -6,8 +6,8 @@ performance de Cloudflare. Lo que se corrigió está en el código, en los tests
 Testnet [`CCPK…Q4OV`](https://stellar.expert/explorer/testnet/contract/CCPKXPUXPQ5774Z6JI3XRQADDLUPYAFPA6QQZDMYAJIXCBEWSN37Q4OV),
 desplegado el 7/12/2026 con los cuatro casos de nuevo (`docs/testnet-2026-12-09.md`).
 
-> El contrato actual es otro: [`CCOR…AZCH`](https://stellar.expert/explorer/testnet/contract/CCORDH4PCUJUDX335IA7YAMHJWMT63PLITZBUNBSBPG2HC36SDNFAZCH),
-> del 21/12/2026, compilado en el release v3.0.0. Invierte los depósitos de quienes lo eligen y trae los arreglos de la
+> El contrato actual es otro: [`CAQC…DFUJ`](https://stellar.expert/explorer/testnet/contract/CAQCRSO3ZLLW5V6VQ3LSAJ2ZFBC5ORFLE6KN6KZZPC7OTVUIYVTRDFUJ),
+> del 22/12/2026, compilado en el release v3.1.0. Invierte los depósitos de quienes lo eligen y trae los arreglos de la
 > [sección 9](#9-el-puente-y-el-cambio-de-fecha-20122026). Las secciones 1 a 8 quedan como se escribieron en su fecha, con dos
 > cambios: se quitó la 5, que no tenía resultados, y los códigos repetidos ahora son únicos (V-08 y V-09 en la sección 8,
 > BL-01 a BL-05 en la 11).
@@ -351,23 +351,20 @@ Ley 7527 y el costo del arbitraje; y no está resuelto si DepoVuelve debe inscri
 
 Cuatro revisores de IA que no habían escrito el código miraron por separado los contratos, la web, los documentos y
 el repositorio. No apareció ninguna forma de robar ni de trabar plata. Sí dos fallas medias en la garantía, que
-quedaron corregidas en el código.
-
-**El código del repo va una versión adelante de lo desplegado.** Los contratos en Testnet siguen siendo los de la
-v3.0.0, con las dos fallas de abajo. Los arreglos se despliegan con la próxima versión.
+quedaron corregidas y desplegadas el mismo día en la v3.1.0.
 
 ### Contratos
 
 | | Hallazgo | Estado |
 | :-- | :-- | :-- |
-| Media | **C-01.** Con un reclamo parcial y el vault en pérdida, el propietario no cobraba primero. Depósito de 2.500, el vault pierde 1.250, reclamo de 1.000: cobraba 500 y el inquilino 750. Los documentos y la web decían lo contrario. El test solo probaba el reclamo del 100 % | **Corregido en el código:** al reclamar solo se devuelve lo que sobra después de cubrir lo reclamado. Ahora cobran 1.000 y 250. Dos tests nuevos. Falta desplegar |
-| Media | **C-02.** El plazo del árbitro corre desde que vence la conciliación. Si el caso pasaba tarde, el arbitraje nacía vencido y el propietario perdía todo sin laudo | **Corregido en el código:** el árbitro tiene siempre 7 días desde que le llega el caso, o su plazo entero si es más corto. Solo en ese caso el total puede pasar el año: los 7 días corren desde el pase, así que conviene pasar el caso apenas vence la conciliación (lo puede hacer cualquiera). Falta desplegar |
-| Baja | **C-03.** El evento de un pago retenido no decía de qué garantía era ni por qué | **Corregido en el código:** lleva el número y el motivo. Falta desplegar |
-| Baja | **C-04.** En el vault de Blend, un permiso con un vencimiento más largo que el que guarda la red fallaba con un error interno | **Corregido en el código:** lo rechaza con `VencimientoInvalido`. Falta desplegar |
+| Media | **C-01.** Con un reclamo parcial y el vault en pérdida, el propietario no cobraba primero. Depósito de 2.500, el vault pierde 1.250, reclamo de 1.000: cobraba 500 y el inquilino 750. Los documentos y la web decían lo contrario. El test solo probaba el reclamo del 100 % | **Corregido:** al reclamar solo se devuelve lo que sobra después de cubrir lo reclamado. Ahora cobran 1.000 y 250. Dos tests nuevos. Desplegado en la v3.1.0 |
+| Media | **C-02.** El plazo del árbitro corre desde que vence la conciliación. Si el caso pasaba tarde, el arbitraje nacía vencido y el propietario perdía todo sin laudo | **Corregido:** el árbitro tiene siempre 7 días desde que le llega el caso, o su plazo entero si es más corto. Solo en ese caso el total puede pasar el año: los 7 días corren desde el pase, así que conviene pasar el caso apenas vence la conciliación (lo puede hacer cualquiera). Desplegado en la v3.1.0 |
+| Baja | **C-03.** El evento de un pago retenido no decía de qué garantía era ni por qué | **Corregido:** lleva el número y el motivo. Desplegado en la v3.1.0 |
+| Baja | **C-04.** En el vault de Blend, un permiso con un vencimiento más largo que el que guarda la red fallaba con un error interno | **Corregido:** lo rechaza con `VencimientoInvalido`. Desplegado en la v3.1.0 |
 | Baja | **C-05.** El vault de Blend responde `BlendRechazo` también cuando a quien cobra le falta la línea de confianza, y el comentario no lo decía | **Corregido** el comentario |
 | Baja | **C-06.** El historial decía contar al propietario, y solo cuenta a quien administra | **Corregido** el comentario |
 | Baja | **C-07.** `scripts/testnet.sh` anotaba «Rechazado» ante cualquier falla, también un corte de red | **Corregido:** exige que lo haya rechazado el contrato o que falte una firma |
-| Info | **C-08.** Faltan tests: una pérdida real de Blend (que baje `b_rate`) y la vida en la red (TTL) de vault, inversor, puente y recibo | Pendiente. Se sumaron los de `extender` y el tope de rubros |
+| Info | **C-08.** Faltan tests: una pérdida real de Blend (que baje `b_rate`) y la vida en la red (TTL) de vault, inversor, puente y recibo | **Corregido:** 23 tests nuevos, más los de `extender` y el tope de rubros |
 
 Siguen anotados para la próxima versión N-01 y N-02, y R-01 antes de usar Blend con las garantías.
 
@@ -389,6 +386,8 @@ vencimiento del almacenamiento en el vault, el inversor, el puente y el recibo.
 | Media | **W-22.** El foco del teclado casi no se veía sobre el fondo oscuro | **Corregido:** contorno claro |
 | Media | **W-23.** Un piso del edificio era un mes en la portada y un `accrue` con cuenta, sin aclararlo | **Corregido:** lo dice al lado del edificio en cada caso |
 | Baja | **W-24.** Diez detalles: error que quedaba en pantalla, datos de la cuenta anterior al cambiar, corte de red leído como saldo 0, doble clic al reclamar, lecturas sin tiempo límite, pantalla de Blend que se redibujaba entera, contraste en celular y controles sin texto para lectores de pantalla | **Corregidos** |
+| Baja | **W-25.** Al cerrar una garantía, «Tu historial» seguía mostrando lo de antes hasta recargar | **Corregido:** se vuelve a leer después de cada transacción |
+| Baja | **W-26.** El USDC de prueba de Blend se encareció en Testnet: 10 USDC costaban más de la mitad de los XLM de una cuenta nueva | **Corregido:** la web compra de a 5 |
 
 Verificación (22/12): 77 tests de la web. Lo que firma (comprar USDC, empezar de cero, reclamar) no se volvió a probar con cuentas reales.
 
