@@ -152,16 +152,17 @@ rubros() {
   echo "${json}]"
 }
 
+# El cuarto dato dice si el depósito se invierte (por defecto, sí).
 terminos() {
   cat <<JSON
-{"propietario":"$(dir gu-propietario)","inquilino":"$(dir gu-inquilino)","mediador":"$(dir gu-mediador)","arbitro":"$(dir gu-arbitro)","monto":"$2","fin":$1,"plazos":{"reclamo":$PLAZO,"respuesta":$PLAZO,"mediacion":$PLAZO,"arbitraje":$PLAZO},"hash_contrato":"$(hash_de "contrato de alquiler $3")","acta_entrada":"$(hash_de "acta de entrada $3")"}
+{"propietario":"$(dir gu-propietario)","inquilino":"$(dir gu-inquilino)","invertir":${4:-true},"mediador":"$(dir gu-mediador)","arbitro":"$(dir gu-arbitro)","monto":"$2","fin":$1,"plazos":{"reclamo":$PLAZO,"respuesta":$PLAZO,"mediacion":$PLAZO,"arbitraje":$PLAZO},"hash_contrato":"$(hash_de "contrato de alquiler $3")","acta_entrada":"$(hash_de "acta de entrada $3")"}
 JSON
 }
 
 # Crea una garantía y el inquilino la deposita. Devuelve el id.
 abrir() {
-  local fin="$1" monto="$2" nombre="$3" t id
-  t=$(terminos "$fin" "$monto" "$nombre")
+  local fin="$1" monto="$2" nombre="$3" invertir="${4:-true}" t id
+  t=$(terminos "$fin" "$monto" "$nombre" "$invertir")
   id=$(invocar gu-inmobiliaria "${nombre}: la inmobiliaria crea la garantía y paga la tarifa" \
     crear --administra "$(dir gu-inmobiliaria)" --terminos "$t" | tr -d '"')
   aprobar gu-inquilino "$monto" "${nombre}: el inquilino aprueba al contrato por el monto"
@@ -192,11 +193,16 @@ casos() {
   aprobar gu-inmobiliaria $((4 * TARIFA)) "La inmobiliaria aprueba al contrato por cuatro tarifas"
   c1=$(abrir "$fin" 12000000000 "Caso 1 (1.200 USDC)")
   c2=$(abrir "$fin" 6000000000 "Caso 2 (600 USDC)")
-  c3=$(abrir "$fin" 4000000000 "Caso 3 (400 USDC)")
+  # En el caso 3 las partes eligieron no invertir: el depósito queda en el contrato.
+  c3=$(abrir "$fin" 4000000000 "Caso 3 (400 USDC, sin invertir)" false)
   # El caso 4 estaba pactado para más tarde: las dos partes firman salir antes.
   c4=$(abrir "$((fin + 86400))" 3000000000 "Caso 4 (300 USDC)")
 
-  invocar gu-inquilino "Caso 4: el inquilino propone la salida anticipada" \
+  invocar gu-inquilino "Caso 4: el inquilino propone una fecha" \
+    proponer_fin --id "$c4" --por "$(dir gu-inquilino)" --fin "$((fin + 43200))" >/dev/null
+  invocar gu-inmobiliaria "Caso 4: la inmobiliaria la rechaza" \
+    cancelar_fin --id "$c4" --por "$(dir gu-inmobiliaria)" >/dev/null
+  invocar gu-inquilino "Caso 4: el inquilino propone salir antes" \
     proponer_fin --id "$c4" --por "$(dir gu-inquilino)" --fin "$fin" >/dev/null
   invocar gu-inmobiliaria "Caso 4: la inmobiliaria firma la misma fecha" \
     aceptar_fin --id "$c4" --por "$(dir gu-inmobiliaria)" --fin "$fin" >/dev/null
