@@ -1224,8 +1224,9 @@ fn lado(g: &Garantia, quien: &Address) -> Result<bool, Error> {
 ///
 /// Si la garantía pasa tarde, el árbitro igual tiene `VENTANA_ARBITRO` (o su
 /// plazo entero, si es más corto) desde este momento: demorar el pase no deja
-/// al propietario sin laudo. Solo en ese caso el total puede pasarse del año,
-/// y como mucho por esa ventana.
+/// al propietario sin laudo. Solo en ese caso el total puede pasarse del año:
+/// la ventana corre desde el pase, que puede hacer cualquiera apenas vence la
+/// conciliación.
 fn a_arbitraje(env: &Env, id: u64, g: &mut Garantia, hash: Option<BytesN<32>>) {
     let p = &g.terminos.plazos;
     let t = ahora(env);
