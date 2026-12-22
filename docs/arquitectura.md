@@ -73,7 +73,7 @@ sequenceDiagram
 
 ## Lo que tiene que valer siempre
 
-Son las reglas que sostienen el sistema. Cada una se prueba con secuencias al azar (`proptest`) y con los contratos publicados.
+Son las reglas que sostienen el sistema. La mayoría se prueba con secuencias al azar (`proptest`), y varias se controlan además en los contratos publicados con `npm run salud`. La tabla dice cuáles.
 
 | Regla | Prueba al azar | En Testnet |
 | :-- | :-- | :-- |
