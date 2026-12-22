@@ -1,8 +1,8 @@
-# DepoVuelve: grilling de 90 preguntas
+# Preguntas difíciles
 
-Preguntas duras para antes del pitch, cada una con la mirada de quien la haría. Las respuestas salen
-solo de los archivos del repo: `README.md`, `docs/competencia.md`, `docs/costa-rica.md`,
-`docs/testnet.md`, `contracts/garantia/src/lib.rs`, `scripts/testnet.sh` y `frontend/src`. Cómo
+Son 90, para antes del pitch, cada una con la mirada de quien la haría. Las respuestas salen
+solo de los archivos del repo: `README.md`, `docs/semana-4.md`, `docs/negocio.md`, `docs/competencia.md`,
+`docs/costa-rica.md`, `docs/auditoria.md`, `docs/testnet.md`, `contracts/garantia/src/lib.rs`, `scripts/testnet.sh` y `frontend/src`. Cómo
 usarlo: leé una pregunta, contestala en voz alta sin mirar y después compará. Las marcadas con ⚠️
 no tienen respuesta resuelta (actualizado el 21/12/2026 con los contratos de la v3.0.0, ver
 `docs/auditoria.md`): o no lo sabemos, o no está investigado, o el código no lo cubre. No
@@ -27,18 +27,18 @@ de acciones para cerrarlas.
 ## 1. Jurado del bootcamp
 
 **1. La consigna pide dos mecánicas de dinero. ¿Cuáles usan?**
-Respuesta: Las cuatro. Cobrar con `approve` + `transfer_from` (`crear` y `depositar`), guardar y pagar según reglas (el saldo queda hasta `liberar`, `reclamar`, acuerdo, acta o laudo), repartir o devolver según una condición (`devolver_sin_reclamo`, `ejecutar_reclamo_firme`, `liquidar_sin_laudo`) y un token propio que solo el contrato acuña (rDEPO). Está en la tabla "Mecánicas de la consigna" del README.
+Respuesta: Las cuatro. Cobrar con `approve` + `transfer_from` (`crear` y `depositar`), guardar y pagar según reglas (el saldo queda hasta `liberar`, `reclamar`, acuerdo, acta o laudo), repartir o devolver según una condición (`devolver_sin_reclamo`, `ejecutar_reclamo_firme`, `liquidar_sin_laudo`) y un token propio que solo el contrato acuña (rDEPO). Está en `docs/semana-4.md`, tabla "La consigna, punto por punto".
 
 **2. ¿Dónde veo un `approve` + `transfer_from` de verdad, en la red?**
-Respuesta: En `docs/testnet.md`: la inmobiliaria aprueba por cuatro tarifas y cada `crear` las cobra; el inquilino aprueba por el monto y `depositar` lo cobra. En `lib.rs`, `crear` y `depositar` llaman a `transfer_from` del token. Cada paso tiene su link a Stellar Expert.
+Respuesta: En `docs/testnet.md`: la inmobiliaria aprueba por cuatro tarifas y cada `crear` las cobra; el inquilino aprueba por el monto y `depositar` lo cobra. En `lib.rs`, `crear` y `depositar` llaman a `transfer_from` del token. Cada paso tiene su enlace a Stellar Expert.
 
 **3. ¿Qué test prueba que nadie mueve plata sin permiso?**
 Respuesta: Los tests firman solo con la cuenta del intruso (`mock_auths`) y comprueban que falla y que no se movió nada. Por ejemplo `un_intruso_no_puede_mover_la_garantia`, `un_intruso_no_puede_usar_el_approve_del_inquilino`, `nadie_acuna_recibos_por_fuera_del_contrato` y `ni_el_propietario_ni_el_mediador_hacen_de_arbitro`. Hay 108 tests de contratos, 55 de ellos en la garantía.
 
 **4. ¿Y en Testnet? ¿Puedo ver el intento rechazado en Stellar Expert?** ⚠️
-Respuesta: `scripts/testnet.sh` repite tres intentos contra la red (el inquilino transfiere su recibo, el conciliador libera, el propietario lauda) y `docs/testnet.md` los anota como "Rechazado". Pero no tienen link: una llamada rechazada no deja transacción para mostrar. Hay que mostrarlo en vivo o con la salida del script.
+Respuesta: `scripts/testnet.sh` repite tres intentos contra la red (el inquilino transfiere su recibo, el conciliador libera, el propietario lauda) y `docs/testnet.md` los anota como "Rechazado". Pero no tienen enlace: una llamada rechazada no deja transacción para mostrar. Hay que mostrarlo en vivo o con la salida del script.
 
-**5. ¿Cómo sigo la plata sin conectar una wallet?**
+**5. ¿Cómo sigo la plata sin conectar una billetera?**
 Respuesta: La sección Transparencia lee el saldo del contrato, los `totales`, los recibos en circulación y cada movimiento con su enlace. La historia completa sale de la API de Stellar Expert y los últimos días, del RPC. Si una fuente falla, usa la otra y lo avisa.
 
 **6. ¿Está desplegado?**
@@ -59,7 +59,7 @@ Respuesta: Los contratos de la v3.0.0 figuran verificados en Stellar Expert (SEP
 ## 2. Inquilino en Costa Rica
 
 **11. ¿Quién tiene mi plata mientras vivo en la casa?**
-Respuesta: El contrato, no el propietario ni la inmobiliaria. No tiene `admin` ni `upgrade`, y la configuración se fija al desplegar (`__constructor` en `lib.rs`). Solo sale por las reglas que firmaron todos.
+Respuesta: El contrato, no el propietario ni la inmobiliaria. No tiene `admin` ni `upgrade`, y la configuración se fija al desplegar (`__constructor` en `lib.rs`). Solo sale por las reglas que firmaron la inmobiliaria y vos.
 
 **12. Si no hay daños, ¿la plata vuelve sola?**
 Respuesta: Casi. Pasado el fin y el plazo de reclamo (15 días por defecto en la web) cualquiera puede ejecutar `devolver_sin_reclamo`, incluso el inquilino, pero alguien tiene que tocar el botón. Ojo: el contrato mira la fecha, no si la vivienda se entregó.
@@ -77,7 +77,7 @@ Respuesta: No. La paga la inmobiliaria o el propietario en `crear`, y queda rete
 Respuesta: En dólares sí; en colones depende del tipo de cambio. Si el colón se aprecia, el depósito alcanza para menos colones, y si se deprecia, para más. La web lo dice en Crear y en Cómo funciona.
 
 **17. ¿Qué es el recibo rDEPO que me llega?**
-Respuesta: Un token que solo el contrato acuña, por el monto que depositaste, y que se quema a medida que la plata sale. No se transfiere ni se vende (`contracts/recibo`, error `NoTransferible`). Sirve para ver en tu wallet cuánto tenés guardado.
+Respuesta: Un token que solo el contrato acuña, por el monto que depositaste, y que se quema a medida que la plata sale. No se transfiere ni se vende (`contracts/recibo`, error `NoTransferible`). Sirve para ver en tu billetera cuánto tenés guardado.
 
 **18. ¿El historial público expone mis datos?**
 Respuesta: En la cadena solo quedan montos, direcciones y huellas, nunca nombres ni archivos. `historial` cuenta garantías cerradas, devueltas completas y disputas. Pero es público: quien conozca tu dirección lo ve.
@@ -85,7 +85,7 @@ Respuesta: En la cadena solo quedan montos, direcciones y huellas, nunca nombres
 **19. ¿Y si el árbitro no decide nunca?**
 Respuesta: Vencido su plazo, cualquiera ejecuta `liquidar_sin_laudo` y todo vuelve al inquilino. Además nadie puede darle al propietario más de lo que reclamó con prueba: `laudar`, `registrar_acta` y `aceptar_acuerdo` tienen ese tope.
 
-**20. ¿Qué pasa si pierdo la clave de mi wallet?** ⚠️
+**20. ¿Qué pasa si pierdo la clave de mi billetera?** ⚠️
 Respuesta: No está resuelto. Los pagos van a la dirección del inquilino y `retirar` exige su firma; no hay recuperación de cuenta en el contrato ni en la web.
 
 ## 3. Dueño o propietario
@@ -147,10 +147,10 @@ Respuesta: No. La tarifa es fija por despliegue y nadie la cambia después (`Con
 Respuesta: Una cuenta de Stellar con línea de confianza de USDC, USDC para la tarifa y XLM para las comisiones de red. La web activa la cuenta y agrega la línea de confianza; el USDC de prueba sale del faucet de Circle.
 
 **39. ¿Quién elige al conciliador y al árbitro?**
-Respuesta: Las partes, al firmar el contrato de alquiler. DepoVuelve no los elige (README, "Qué no hace"). El contrato exige que sean cuentas distintas de las partes y entre sí (`PartesRepetidas`).
+Respuesta: Las partes, al firmar el contrato de alquiler. DepoVuelve no los elige (`docs/semana-4.md`, "Límites"). El contrato exige que sean cuentas distintas de las partes y entre sí (`PartesRepetidas`).
 
 **40. Ya uso Trustless Work. ¿Por qué otro contrato?** ⚠️
-Respuesta: No está decidido. Construir sobre Trustless Work daría afinidad con el ecosistema, pero se pierden el recibo, la tarifa y las reglas propias (`docs/costa-rica.md`, punto 8). El README lo presenta como "el camino natural" para llegar a esas plataformas, sin plan concreto.
+Respuesta: No está decidido. Construir sobre Trustless Work daría afinidad con el ecosistema, pero se pierden el recibo, la tarifa y las reglas propias (`docs/costa-rica.md`, punto 8). Tampoco hay un plan concreto para integrarse.
 
 ## 5. Abogado costarricense
 
@@ -193,7 +193,7 @@ Respuesta: Cada función exige la firma de su rol: `administra` en `crear`, `can
 Respuesta: No. El contrato no tiene `admin` ni `upgrade` y su `Config` es fija. La contracara: un error no se arregla, hay que desplegar otro contrato, como ya pasó varias veces en Testnet.
 
 **53. ¿Lo auditó alguien externo?** ⚠️
-Respuesta: No hubo una firma auditora. Hay revisiones propias (`docs/auditoria.md`), con asistencia de IA, publicadas con sus hallazgos, 108 tests y los intentos rechazados en Testnet.
+Respuesta: No hubo una firma auditora. Hay revisiones propias (`docs/auditoria.md`), con asistencia de IA, publicadas con sus hallazgos, 113 tests y los intentos rechazados en Testnet.
 
 **54. ¿Hay algún estado donde la plata quede trabada?** ⚠️
 Respuesta: Con depósito, no: cada estado tiene una salida por plazo (`devolver_sin_reclamo`, `ejecutar_reclamo_firme`, `pasar_a_arbitraje`, `liquidar_sin_laudo`). Pero en `Creada` solo `administra` puede `cancelar`: si pierde la clave, la tarifa queda en el contrato para siempre.
@@ -204,8 +204,8 @@ Respuesta: `pagar` usa `try_transfer`; si falla, el monto queda a nombre de la c
 **56. ¿Quién fija los plazos y cuál es el mínimo?**
 Respuesta: Los fija la administradora en `crear` y el inquilino los acepta al depositar, porque `depositar` exige los mismos términos (`TerminosDistintos`). La web se los muestra antes de firmar y avisa si tiene menos de 3 días para responder. El mínimo lo fija el despliegue: 60 segundos en Testnet; en mainnet serían 3 días (`MIN_PLAZO_PRODUCCION`), pero el contrato no lo exige.
 
-**57. ¿La bóveda de rendimiento es segura?** ⚠️
-Respuesta: Cada garantía elige si invierte. Si invierte y la bóveda falla, la pérdida la absorbe el inquilino; el propietario cobra primero. Lo que no se invierte no se toca. En Testnet la bóveda es el vault de la semana 5, a través del `puente`. Hay otro vault que presta en Blend, pero los alquileres no van ahí: antes hay que resolver qué pasa si no hay plata libre (R-01 en `docs/auditoria.md`).
+**57. ¿El vault donde rinde el depósito es seguro?** ⚠️
+Respuesta: Cada garantía elige si invierte. Si invierte y el vault falla, la pérdida la absorbe el inquilino; el propietario cobra primero. Lo que no se invierte no se toca. En Testnet es el de la semana 5, a través del `puente`. Hay otro vault que presta en Blend, pero los alquileres no van ahí: antes hay que resolver qué pasa si no hay plata libre (R-01 en `docs/auditoria.md`).
 
 **58. ¿Qué impide que el conciliador o el árbitro se queden del lado de uno?**
 Respuesta: Nada en la cadena más allá del tope: reparten entre 0 y lo reclamado, sin la firma de las partes en `registrar_acta` ni en `laudar`. La defensa es que los eligen las partes al firmar y que su decisión queda pública con la huella del acta o del laudo.
@@ -234,7 +234,7 @@ Respuesta: Nada técnico. La diferencia son las reglas por defecto de la ley cos
 Respuesta: Con una tarifa fija que paga la inmobiliaria. Las cuentas están en `docs/negocio.md`, y con la tarifa sola no cierran: USD 30 en un contrato de tres años son unos USD 9 por año. Haría falta un cobro que se repita.
 
 **66. ¿Por qué Stellar?**
-Respuesta: USDC de Circle vía su Stellar Asset Contract, contratos Soroban, Stellar Expert para que cualquiera vea la plata, y un ecosistema de escrow que nació en Costa Rica (Trustless Work). También hay wallets listas con Stellar Wallets Kit.
+Respuesta: USDC de Circle vía su Stellar Asset Contract, contratos Soroban, Stellar Expert para que cualquiera vea la plata, y un ecosistema de escrow que nació en Costa Rica (Trustless Work). También hay billeteras listas con Stellar Wallets Kit.
 
 **67. ¿Qué tracción tienen?** ⚠️
 Respuesta: Ninguna fuera de Testnet: cuatro casos propios y la web. No hubo conversaciones con corredores, propietarios ni inquilinos.
@@ -246,12 +246,12 @@ Respuesta: Facundo Ayala, en el Pura Vida Bootcamp (firma del README). Los archi
 Respuesta: Porque la ley no fija plazo ni descuentos, hay un proyecto de ley para castigar a quien retiene el depósito y el bootcamp apunta a Costa Rica. El contrato vino del pivote desde Argentina sin cambios de fondo: cambian los valores por defecto y el usuario (`docs/costa-rica.md`, punto 7).
 
 **70. ¿El rendimiento es el gancho?**
-Respuesta: No. La bóveda es opcional, y en Testnet el rendimiento de los alquileres es simulado: lo pone el admin del vault. Blendlord y Pledge ya prueban el depósito que rinde; no es la diferencia de DepoVuelve.
+Respuesta: No. Invertir es opcional, y en Testnet el rendimiento de los alquileres es simulado: lo pone el admin del vault. Blendlord y Pledge ya prueban el depósito que rinde; no es la diferencia de DepoVuelve.
 
 ## 8. Producto y UX
 
-**71. ¿Un inquilino sin wallet puede usarlo de verdad?** ⚠️
-Respuesta: En Testnet sí, con "Probar sin billetera". En producción no hay camino sin wallet: no hay passkeys ni cuentas creadas por la app. Pledge, un competidor, ya usa passkeys.
+**71. ¿Un inquilino sin billetera puede usarlo de verdad?** ⚠️
+Respuesta: En Testnet sí, con "Probar sin billetera". En producción no hay camino sin billetera: no hay passkeys ni cuentas creadas por la app. Pledge, un competidor, ya usa passkeys.
 
 **72. ¿Es seguro "Probar sin billetera"?**
 Respuesta: Para Testnet sí: las claves quedan en el `localStorage` del navegador y no tienen valor (`demo.ts`, `App.tsx`). No sirve para mainnet.
@@ -307,7 +307,7 @@ Respuesta: Cualquiera puede, pero nadie lo hace solo. No hay un proceso que llam
 Respuesta: Un dictamen legal, una auditoría externa, desplegar con `min_plazo` de 3 días, resolver N-01 y N-02 y definir tarifa y tesorería. Los scripts de hoy son solo para Testnet.
 
 **89. ¿Qué pasa con los impuestos de la tarifa y del rendimiento?** ⚠️
-Respuesta: Sin investigar. No hay nada sobre impuestos en los archivos.
+Respuesta: Sin investigar. Lo único que hay es un supuesto: las cuentas de `docs/negocio.md` descuentan un IVA del 13 % de la tarifa, sin confirmarlo con un contador. Sobre el rendimiento no hay nada.
 
 **90. ¿Aguanta muchas garantías?**
 Respuesta: Un solo contrato guarda todas, con ids de 1 a `cantidad`, y cada garantía tiene su propia entrada. La web lee de a 40 y muestra hasta 1.000 movimientos de la historia.
@@ -322,6 +322,6 @@ Respuesta: Un solo contrato guarda todas, con ids de 1 a `cantidad`, y cada gara
 | Regulación y mainnet | 81, 82, 83, 86, 89 | En el pitch decir "Testnet; regulación sin investigar". Después, armar una lista con Ley 10961, KYC, impuestos y poderes del emisor de USDC, y consultarla antes de mainnet. |
 | Huecos del contrato | 23, 27, 54, 59 | Decidir en `docs/diseno.md`: que el propietario pueda reclamar si la administradora no lo hace, qué hacer con la prórroga automática de la ley y cómo leer el historial (una cuenta nueva no prueba nada). |
 | Operación automática | 14, 60, 87 | Para mainnet, un proceso que ejecute los plazos vencidos y renueve el almacenamiento, y avisos al inquilino cuando le reclaman. |
-| Confianza técnica | 4, 53, 57, 88 | Mostrar en vivo un intento rechazado. Decir que no hay auditoría y que la bóveda no se usa con plata real hasta tener una. |
-| Producto para el público real | 20, 71, 75, 79 | Decir en el pitch que la entrada sin wallet y en inglés es el próximo paso; evaluar passkeys (como Pledge) y una rampa con SINPE ya confirmada sobre Stellar. |
+| Confianza técnica | 4, 53, 57, 88 | Mostrar en vivo un intento rechazado. Decir que no hay auditoría y que el vault no se usa con plata real hasta tener una. |
+| Producto para el público real | 20, 71, 75, 79 | Decir en el pitch que la entrada sin billetera y en inglés es el próximo paso; evaluar passkeys (como Pledge) y una rampa con SINPE ya confirmada sobre Stellar. |
 | Estrategia y equipo | 25, 40, 64, 68 | Decidir el tope de un mes (contrato o web) y la relación con Trustless Work antes de presentar, y tener una frase sobre el equipo y la dedicación. |
