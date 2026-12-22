@@ -6,6 +6,7 @@ export * from "./argumentos";
 export * from "./errores";
 export * from "./formato";
 export * from "./lecturas";
+export * from "./saldos";
 export * from "./billetera";
 export * from "./escrituras";
 export * from "./eventos";
